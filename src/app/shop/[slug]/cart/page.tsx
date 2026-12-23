@@ -1,0 +1,29 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { CartPageView, ShoppingBagProvider, ShoppingBagToggle } from '@/components/theme-demo/shopping-bag';
+import { defaultStorefrontCartSettings, type StorefrontCartSettings } from '@/lib/storefront-cart';
+import { formatMoney } from '@/lib/format';
+import { storefrontThemeClass, type StorefrontDesign } from '@/lib/hyperion';
+import { buildStorefrontBagProducts } from '@/lib/storefront-bag';
+import { StoreNavigation } from '@/components/store-navigation';
+import type { CanvasMenuItem } from '@/components/storefront/storefront-canvas';
+import { resolveStoreNavigation } from '@/lib/store-navigation';
+
+interface PublicCartStore {
+  name: string; currency: string; navigation?: CanvasMenuItem[]; pages?: { handle: string; title: string }[]; theme: { cartSettings?: StorefrontCartSettings; design?: StorefrontDesign };
+  products: { handle: string; title: string; price_cents: string | null; variants?: { id: string; title: string; price_cents: string; available: number }[] }[];
+}
+
+export default async function PublicCartPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params; const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+  const response = await fetch(`${apiUrl}/public/stores/${encodeURIComponent(slug)}`, { cache: 'no-store' });
+  if (response.status === 404) notFound();
+  if (!response.ok) throw new Error('Unable to load store cart');
+  const store: PublicCartStore = await response.json(); const base = `/shop/${encodeURIComponent(slug)}`;
+  const products = buildStorefrontBagProducts(slug, store.products);
+  const navLinks = resolveStoreNavigation(store.navigation, base, [{ href: `${base}/products`, label: 'Shop' }, { href: `${base}/collections`, label: 'Collections' }, ...(store.pages ?? []).map((page) => ({ href: `${base}/pages/${encodeURIComponent(page.handle)}`, label: page.title }))]);
+  return <ShoppingBagProvider storeSlug={slug} products={products} currency={store.currency.trim()} settings={{ ...defaultStorefrontCartSettings, ...store.theme.cartSettings }} themeClass={storefrontThemeClass(store.theme.design?.theme)}>
+    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 px-6 py-5"><Link href={base} className="font-semibold">{store.name}</Link><div className="flex items-center gap-4"><StoreNavigation links={navLinks}/><ShoppingBagToggle /></div></header>
+    <CartPageView />
+  </ShoppingBagProvider>;
+}
