@@ -1,0 +1,11 @@
+import { api } from '@/lib/api';
+import { Card, EmptyState, ErrorState, PageHeader } from '@/components/ui/ui';
+import Link from 'next/link';
+
+type Themes = { themes: { id: string; name: string; slug: string; description:string; preview_image:string|null; developer: string; status: string; version: string | null; price_cents: number; currency: string }[] };
+export default async function AdminThemesPage() {
+  const result = await api<Themes>('/platform/themes');
+  return <><PageHeader title="Theme Management" description="Manage the themes listed in the live SnapShop catalog." />
+    {!result.ok ? <ErrorState message={result.status === 403 ? 'Your platform role does not include theme access.' : 'Themes could not be loaded.'} /> : result.data.themes.length === 0 ? <EmptyState title="No themes found" description="Theme catalog entries will appear here when available." /> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{result.data.themes.map((theme) => <Card key={theme.id} className="overflow-hidden p-0"><div className="grid h-36 place-items-center bg-gradient-to-br from-orange-50 to-stone-100">{theme.preview_image ? <img src={theme.preview_image} alt="" className="h-full w-full object-cover"/> : <span className="text-4xl font-semibold tracking-tight text-brand-300">{theme.name.slice(0,1)}</span>}</div><div className="p-4"><div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">{theme.name}</h2><p className="mt-1 text-xs text-gray-500">{theme.developer} · {theme.slug}</p></div><span className={`rounded-full px-2 py-1 text-xs ${theme.status==='published'?'bg-emerald-50 text-emerald-700':'bg-gray-100 text-gray-600'}`}>{theme.status}</span></div><p className="mt-3 line-clamp-2 min-h-10 text-sm text-gray-500">{theme.description || 'No description has been added.'}</p><div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3"><span className="text-xs text-gray-500">v{theme.version ?? '—'} · {theme.price_cents===0?'Free':`${theme.currency} ${(theme.price_cents/100).toFixed(2)}`}</span><Link href={`/admin/themes/${theme.id}`} className="rounded-lg bg-brand-500 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-600">Manage theme</Link></div></div></Card>)}</div>}
+  </>;
+}

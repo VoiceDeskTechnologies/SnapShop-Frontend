@@ -1,0 +1,11 @@
+import { api } from '@/lib/api';
+import { Card, EmptyState, ErrorState, PageHeader } from '@/components/ui/ui';
+import Link from 'next/link';
+
+type Domains = { domains: { id: string; hostname: string; is_primary: boolean; status: string; verified_at: string | null; verification_attempted_at:string|null;verification_error:string|null;created_at: string; store_name: string; store_id: string; merchant_email: string }[] };
+export default async function AdminDomainsPage() {
+  const result = await api<Domains>('/platform/domains');
+  return <><PageHeader title="Domains" description="Custom domains and DNS verification status from registered stores." />
+    {!result.ok ? <ErrorState message={result.status === 403 ? 'Your platform role does not include domain access.' : 'Domain records could not be loaded.'} /> : result.data.domains.length === 0 ? <EmptyState title="No custom domains" description="Domains added by merchants will appear here." /> : <Card><div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead className="text-xs text-gray-500"><tr><th className="pb-3">Domain</th><th>Merchant</th><th>Store</th><th>Verification</th><th>Primary</th><th>Last verified</th><th/></tr></thead><tbody>{result.data.domains.map((domain) => <tr key={domain.id} className="border-t border-gray-100"><td className="py-3 font-medium">{domain.hostname}</td><td>{domain.merchant_email}</td><td>{domain.store_name}</td><td><span className={`rounded-full px-2 py-1 text-xs capitalize ${domain.status==='verified'?'bg-emerald-50 text-emerald-700':domain.status==='failed'?'bg-rose-50 text-rose-700':'bg-amber-50 text-amber-800'}`}>{domain.status}</span>{domain.verification_error&&<span className="ml-2 text-xs text-rose-700">{domain.verification_error}</span>}</td><td>{domain.is_primary ? 'Yes' : 'No'}</td><td className="text-gray-500">{domain.verification_attempted_at ? new Date(domain.verification_attempted_at).toLocaleDateString() : 'Not checked'}</td><td><Link href={`/admin/domains/${domain.id}`} className="font-semibold text-brand-700 hover:underline">Inspect</Link></td></tr>)}</tbody></table></div><p className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-500">SSL provisioning and custom-hostname routing are not tracked by the current infrastructure.</p></Card>}
+  </>;
+}

@@ -1,0 +1,32 @@
+import { api } from '@/lib/api';
+import { Card, EmptyState, ErrorState, PageHeader } from '@/components/ui/ui';
+import { createAnnouncement, deleteAnnouncement, toggleAnnouncement } from '@/app/admin/actions';
+
+type Result = { announcements: { id:string;title:string;message:string;kind:string;audience:string;starts_at:string;expires_at:string|null;active:boolean;dismissible:boolean }[] };
+type Targets = { merchants:{id:string;email:string;full_name:string|null}[]; plans:{id:string;name:string}[] };
+export default async function AnnouncementsPage({ searchParams }: { searchParams:Promise<{saved?:string;error?:string}> }) {
+  const query=await searchParams;
+  const [result,targetResult]=await Promise.all([api<Result>('/platform/announcements'),api<Targets>('/platform/announcement-targets')]);
+  return <>
+    <PageHeader title="Announcements" description="Publish notices inside merchant dashboards."/>
+    {query.saved&&<p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">Announcement changes saved.</p>}
+    {query.error&&<div className="mb-4"><ErrorState message={`Announcement action failed (${query.error}).`}/></div>}
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,.8fr)]">
+      <div className="space-y-4">{!result.ok?<ErrorState message="Announcements could not be loaded."/>:result.data.announcements.length===0?<EmptyState title="No announcements" description="Create a notice for merchants with a start and expiry date."/>:result.data.announcements.map((item)=><Card key={item.id}>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">{item.title}</h2><p className="mt-1 text-xs capitalize text-gray-500">{item.kind} · audience: {item.audience.replace('_',' ')} · starts {new Date(item.starts_at).toLocaleString()} · {item.expires_at?`expires ${new Date(item.expires_at).toLocaleString()}`:'no expiry'}</p></div><span className={`rounded-full px-2 py-1 text-xs ${item.active?'bg-emerald-50 text-emerald-700':'bg-gray-100 text-gray-600'}`}>{item.active?'Active':'Inactive'}</span></div>
+        <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-700">{item.message}</p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3 text-xs text-gray-500"><span>{item.dismissible?'Merchant can dismiss':'Persistent notice'}</span><div className="flex flex-wrap items-center gap-3"><form action={toggleAnnouncement}><input type="hidden" name="id" value={item.id}/><input type="hidden" name="active" value={String(!item.active)}/><button className="font-semibold text-brand-700 hover:underline">{item.active?'Deactivate':'Activate'}</button></form><form action={deleteAnnouncement} className="flex items-center gap-2"><input type="hidden" name="id" value={item.id}/><label className="flex items-center gap-1"><input required type="checkbox" name="confirm" value="yes"/>Confirm delete</label><button className="font-semibold text-rose-700 hover:underline">Delete</button></form></div></div>
+      </Card>)}</div>
+      <Card><h2 className="font-semibold">Create announcement</h2><form action={createAnnouncement} className="mt-4 space-y-3"><input type="hidden" name="returnTo" value="/admin/announcements"/>
+        <label className="block text-sm font-medium">Title<input name="title" maxLength={160} required className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"/></label>
+        <label className="block text-sm font-medium">Message<textarea name="message" maxLength={5000} rows={5} required className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"/></label>
+        <div className="grid grid-cols-2 gap-3"><label className="block text-sm font-medium">Type<select name="kind" className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"><option value="info">Information</option><option value="success">Success</option><option value="warning">Warning</option><option value="critical">Critical</option></select></label><label className="block text-sm font-medium">Audience<select name="audience" className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"><option value="all">All merchants</option><option value="selected_merchants">Selected merchants</option><option value="selected_plans">Selected plans</option></select></label></div>
+        {!targetResult.ok?<p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800">Audience targets unavailable; only all merchants can be selected.</p>:<><label className="block text-sm font-medium">Merchant targets <span className="font-normal text-gray-500">(used for selected merchants)</span><select name="merchantIds" multiple size={4} className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2 text-sm">{targetResult.data.merchants.map((merchant)=><option key={merchant.id} value={merchant.id}>{merchant.full_name??merchant.email} · {merchant.email}</option>)}</select></label><label className="block text-sm font-medium">Plan targets <span className="font-normal text-gray-500">(used for selected plans)</span><select name="planIds" multiple size={3} className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2 text-sm">{targetResult.data.plans.map((plan)=><option key={plan.id} value={plan.id}>{plan.name}</option>)}</select></label></>}
+        <label className="block text-sm font-medium">Starts at<input name="startsAt" type="datetime-local" defaultValue={new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16)} className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"/></label>{/* eslint-disable-line react-hooks/purity -- Prefill the admin form with the request-time local clock. */}
+        <label className="block text-sm font-medium">Expires at<input name="expiresAt" type="datetime-local" className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"/></label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked/>Publish when start date is reached</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="dismissible" defaultChecked/>Allow merchants to dismiss</label>
+        <button className="w-full rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white">Create announcement</button>
+      </form></Card>
+    </div>
+  </>;
+}
