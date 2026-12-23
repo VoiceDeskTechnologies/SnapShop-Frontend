@@ -59,7 +59,7 @@ export function PricingPlans({ compact = false, plans: catalogPlans, purchasePat
       {plans.map((plan, index) => {
         const price = annual ? plan.annual : plan.monthly;
         const isCurrent = Boolean(plan.id && currentPlanId === plan.id);
-        const href = purchasePath && plan.id ? `${purchasePath}?purpose=plan&id=${encodeURIComponent(plan.id)}&interval=${annual ? 'annual' : 'monthly'}` : '/login';
+        const href = purchasePath && plan.id ? `${purchasePath}?purpose=plan&id=${encodeURIComponent(plan.id)}&interval=${annual ? 'annual' : 'monthly'}` : '/register';
         return <article key={plan.slug} className={`${styles.planCard} ${plan.popular ? styles.popularCard : ''}`} style={{ '--card-index': index } as CSSProperties}>
           {isCurrent ? <div className={styles.popularRibbon}>Current plan</div> : plan.popular && <div className={styles.popularRibbon}><Sparkles size={13} fill="currentColor" aria-hidden="true" /> Most popular</div>}
           <div className={styles.planTop}><p className={styles.planAudience}>{plan.audience}</p><h3>{plan.name}</h3><p className={styles.planDescription}>{plan.description}</p></div>
