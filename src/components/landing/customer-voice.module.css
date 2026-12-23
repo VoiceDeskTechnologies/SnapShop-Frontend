@@ -1,0 +1,12 @@
+.track {
+  display: flex;
+  width: max-content;
+  gap: 1rem;
+  padding-inline: 1.25rem;
+  animation: voice-marquee 46s linear infinite;
+}
+.track:hover,
+.track:focus-within { animation-play-state: paused; }
+@keyframes voice-marquee { to { transform: translateX(-50%); } }
+@media (min-width: 768px) { .track { gap: 1.25rem; padding-inline: 2rem; } }
+@media (prefers-reduced-motion: reduce) { .track { animation: none; } }
