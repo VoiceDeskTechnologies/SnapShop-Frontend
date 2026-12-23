@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+
+@theme static {
+  --color-brand-50: #fff5f1;
+  --color-brand-100: #ffe6dc;
+  --color-brand-300: #ffc2aa;
+  --color-brand-500: #ffa07a;
+  --color-brand-600: #a04023;
+  --color-brand-700: #923e23;
+  --color-brand-hover: #f28a62;
+  --color-brand-foreground: #202020;
+}
+
+body {
+  background: #f6f6f9;
+  color: #111827;
+}
+
+.snap-icon-hover { transition: color 160ms ease, transform 160ms ease; }
+.snap-icon-hover:hover { color: var(--snap-icon-hover); }
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-700);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--color-brand-500);
+}
+
+.mobile-swipe-hint { display: none; }
+
+@keyframes welcome-in {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 767px) {
+  html, body, body * { scrollbar-width: none; -ms-overflow-style: none; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar, body *::-webkit-scrollbar { display: none; }
+
+  .mobile-product-rail[tabindex] {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 3px 3px 16px;
+    scroll-snap-type: x mandatory;
+  }
+  .mobile-product-rail[tabindex] > * { flex: 0 0 min(72%, 18rem); scroll-snap-align: start; }
+  .mobile-swipe-hint { display: block; margin: 0 0 10px; font-size: 12px; opacity: .7; }
+}

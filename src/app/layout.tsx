@@ -1,0 +1,23 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import './globals.css';
+import '@/components/storefront/storefront-canvas.css';
+import '@/components/storefront/storefront-canvas-enhancements.css';
+import '@/components/storefront/storefront-themes.css';
+import '@/components/storefront/storefront-theme-personalities.css';
+import '@/components/storefront/catalog-themes.css';
+import '@/components/storefront/integrated-themes.css';
+import '@/components/theme-demo/shopping-bag.css';
+
+export const metadata: Metadata = {
+  title: { default: 'SnapShop', template: '%s · SnapShop' },
+  description: 'Build, launch and grow your business with SnapShop.',
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body className="font-sans antialiased">{children}</body>
+    </html>
+  );
+}
