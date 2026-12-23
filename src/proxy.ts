@@ -1,0 +1,79 @@
+import { createServerClient } from '@supabase/ssr';
+import { NextResponse, type NextRequest } from 'next/server';
+
+const PUBLIC_PATHS = ['/login', '/register', '/auth', '/api/auth/email-status', '/api/auth/account-status', '/pricing', '/shop/', '/theme-demos/', '/theme-assets/', '/icon.svg'];
+
+// Refreshes the Supabase session cookie and gates the merchant dashboard behind authentication.
+export async function proxy(request: NextRequest) {
+  const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
+  const storefrontHost = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.snapshop\.com$/i.exec(request.nextUrl.hostname);
+  if (storefrontHost) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/shop/${storefrontHost[1]!.toLowerCase()}${request.nextUrl.pathname === '/' ? '' : request.nextUrl.pathname}`;
+    return NextResponse.rewrite(url);
+  }
+
+  const hostname = request.nextUrl.hostname.toLowerCase();
+  const platformHost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.snapshop.com') || hostname.endsWith('.snapshop.app');
+  if (!platformHost && !request.nextUrl.pathname.startsWith('/_next/') && !request.nextUrl.pathname.startsWith('/api/') && /^[a-z0-9.-]+$/.test(hostname)) {
+    try {
+      const response = await fetch(`${apiBase}/public/domains/${encodeURIComponent(hostname)}`, { cache:'no-store', signal:AbortSignal.timeout(1500) });
+      if (response.ok) {
+        const result = await response.json() as { slug?:unknown };
+        if (typeof result.slug === 'string' && /^[a-z0-9-]{3,63}$/.test(result.slug)) {
+          const url = request.nextUrl.clone();
+          url.pathname = `/shop/${result.slug}${request.nextUrl.pathname === '/' ? '' : request.nextUrl.pathname}`;
+          return NextResponse.rewrite(url);
+        }
+      }
+    } catch { /* Unmapped custom hostnames continue through normal app routing. */ }
+  }
+
+  if (request.nextUrl.pathname === '/') return NextResponse.next();
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl?.trim() || !supabaseKey?.trim()) {
+    if (['/pricing', '/shop/', '/theme-demos/', '/theme-assets/', '/icon.svg'].some((path) => request.nextUrl.pathname.startsWith(path))) return NextResponse.next();
+    return new NextResponse('Sign-in is temporarily unavailable. Please try again later.', {
+      status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(supabaseUrl, supabaseKey, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (items) => {
+        items.forEach(({ name, value }) => request.cookies.set(name, value));
+        response = NextResponse.next({ request });
+        items.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+      },
+    },
+  });
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const isPublic = PUBLIC_PATHS.some((p) => request.nextUrl.pathname.startsWith(p));
+  if (!user && !isPublic) {
+    const url = request.nextUrl.clone();
+    const next = request.nextUrl.pathname + request.nextUrl.search;
+    url.pathname = '/login';
+    url.search = '';
+    url.searchParams.set('next', next);
+    return NextResponse.redirect(url);
+  }
+  if (user && request.nextUrl.pathname === '/login') {
+    const url = request.nextUrl.clone();
+    url.pathname = '/dashboard';
+    url.search = '';
+    return NextResponse.redirect(url);
+  }
+  return response;
+}
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+};

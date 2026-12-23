@@ -1,0 +1,59 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { proxy } from './proxy';
+
+const auth = vi.hoisted(() => ({ getUser: vi.fn() }));
+vi.mock('@supabase/ssr', () => ({ createServerClient: vi.fn(() => ({ auth })) }));
+
+beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'test-anon-key');
+  auth.getUser.mockReset();
+  auth.getUser.mockResolvedValue({ data: { user: null } });
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe('public landing and protected dashboard', () => {
+  it('lets visitors view the landing page without contacting auth', async () => {
+    const response = await proxy(new NextRequest('http://localhost:3000/'));
+    expect(response.status).toBe(200);
+    expect(auth.getUser).not.toHaveBeenCalled();
+  });
+
+  it('redirects unauthenticated dashboard visitors to login with a return path', async () => {
+    const response = await proxy(new NextRequest('http://localhost:3000/dashboard?days=7'));
+    const location = new URL(response.headers.get('location')!);
+    expect(location.pathname).toBe('/login');
+    expect(location.searchParams.get('next')).toBe('/dashboard?days=7');
+  });
+
+  it('sends signed-in users from login to the dashboard', async () => {
+    auth.getUser.mockResolvedValue({ data: { user: { id: 'user' } } });
+    const response = await proxy(new NextRequest('http://localhost:3000/login'));
+    expect(new URL(response.headers.get('location')!).pathname).toBe('/dashboard');
+  });
+
+  it.each(['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY'])(
+    'shows a neutral sign-in availability message when %s is missing',
+    async (missing) => {
+      vi.stubEnv(missing, '  ');
+      for (const path of ['/login', '/dashboard', '/auth/callback']) {
+        const response = await proxy(new NextRequest(`http://localhost:3000${path}`));
+        expect(response.status).toBe(503);
+        expect(await response.text()).toBe('Sign-in is temporarily unavailable. Please try again later.');
+        expect(response.headers.get('cache-control')).toBe('no-store');
+      }
+      expect(auth.getUser).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps public storefronts and theme demos available without Supabase credentials', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    for (const path of ['/shop/example', '/theme-demos/origin', '/theme-assets/origin-hero.png']) {
+      expect((await proxy(new NextRequest(`http://localhost:3000${path}`))).status).toBe(200);
+    }
+    expect(auth.getUser).not.toHaveBeenCalled();
+  });
+
+});
