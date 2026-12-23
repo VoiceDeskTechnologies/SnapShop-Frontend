@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 380" role="img" aria-label="Amber striped T-shirt illustration">
+  <rect width="320" height="380" fill="#f1f1f1"/>
+  <path d="m103 79 35-19c12 17 32 17 44 0l35 19 55 47-29 38-29-20v154H106V144l-29 20-29-38z" fill="#d99a3e" stroke="#b77727" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M138 60c2 20 9 31 22 31s20-11 22-31" fill="none" stroke="#8a5a28" stroke-width="12"/>
+  <path d="M107 129h106M106 157h107M106 185h107M106 213h107M106 241h107M106 269h107" stroke="#efbd69" stroke-width="12" opacity=".8"/>
+  <path d="M107 298h106" stroke="#ae7029" stroke-width="7"/>
+</svg>

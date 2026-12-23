@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 380" role="img" aria-label="Teal pocket T-shirt illustration">
+  <rect width="320" height="380" fill="#f1f1f1"/>
+  <path d="m104 80 35-19c12 17 31 17 43 0l35 19 55 46-29 39-29-20v153H106V145l-29 20-29-39z" fill="#4b9893" stroke="#337873" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M139 61c2 20 9 31 21 31s20-11 22-31" fill="none" stroke="#276964" stroke-width="12"/>
+  <path d="M178 157h24v29h-24z" fill="#66aaa4" stroke="#337873" stroke-width="3"/><path d="M107 246h106M107 269h106" stroke="#347f7b" stroke-width="9" opacity=".75"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 380" role="img" aria-label="Rose pink dress illustration">
+  <rect width="320" height="380" fill="#f1f1f1"/>
+  <path d="m126 60 34 14 34-14 23 53 29 40-24 20-20-22 32 146H86l32-146-20 22-24-20 29-40z" fill="#e88a9c" stroke="#c86b7e" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M126 60c5 20 16 29 34 29s29-9 34-29M160 90v39M117 172h86" fill="none" stroke="#a94f65" stroke-width="7" stroke-linecap="round"/>
+  <path d="M105 204h110M99 232h122M93 260h134" stroke="#f4b5c0" stroke-width="8" opacity=".8"/>
+</svg>

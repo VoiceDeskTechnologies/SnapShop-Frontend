@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 380" role="img" aria-label="Charcoal graphic T-shirt illustration">
+  <rect width="320" height="380" fill="#f1f1f1"/>
+  <path d="m104 80 35-19c12 17 31 17 43 0l35 19 55 46-29 39-29-20v153H106V145l-29 20-29-39z" fill="#777d81" stroke="#565b5f" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M139 61c2 20 9 31 21 31s20-11 22-31" fill="none" stroke="#363b3e" stroke-width="12"/>
+  <circle cx="160" cy="204" r="37" fill="#df806c"/><path d="M131 190h58M126 204h68M131 218h58" stroke="#f1b09f" stroke-width="7"/>
+</svg>
