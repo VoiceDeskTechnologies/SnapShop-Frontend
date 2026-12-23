@@ -1,0 +1,39 @@
+import type { ReactNode } from 'react';
+import { Sidebar } from '@/components/shell/sidebar';
+import { Topbar } from '@/components/shell/topbar';
+import { api } from '@/lib/api';
+import { getContext } from '@/lib/session';
+import { PlatformAnnouncements } from '@/components/platform-announcements';
+import { SubscriptionAccessGate, type SubscriptionAccess } from '@/components/subscription-access-gate';
+import Link from 'next/link';
+import { Clock3 } from 'lucide-react';
+import { GlobalBackButton } from '@/components/shell/global-back-button';
+
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  const ctx = await getContext();
+  const [orders, storefront, subscriptionAccess] = await Promise.all([
+    api<{ unfulfilledOrders: number }>(`/stores/${ctx.store.id}/overview?days=1`),
+    api<{ published_at: string | null }>(`/stores/${ctx.store.id}/storefront`),
+    api<SubscriptionAccess>(`/stores/${encodeURIComponent(ctx.store.id)}/billing/access`),
+  ]);
+  const paymentSettings = await api<{ values: Record<string, unknown> }>(`/stores/${ctx.store.id}/settings/payments`);
+  const snapPaymentsEnabled = paymentSettings.ok && (paymentSettings.data.values.payment_snap_enabled === true || paymentSettings.data.values.payment_snap_enabled === 'true');
+  const openOrders = orders.ok ? orders.data.unfulfilledOrders : 0;
+  const storefrontPublished = storefront.ok && storefront.data.published_at !== null;
+  return <SubscriptionAccessGate access={subscriptionAccess.ok ? subscriptionAccess.data : null}>
+    <div className="flex min-h-screen">
+      <Sidebar openOrders={openOrders} storefrontPublished={storefrontPublished} storeSlug={ctx.store.slug} snapPaymentsEnabled={snapPaymentsEnabled} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar ctx={ctx} openOrders={openOrders} storefrontPublished={storefrontPublished} snapPaymentsEnabled={snapPaymentsEnabled} />
+        <main className="flex-1 p-4 md:p-8"><PlatformAnnouncements storeId={ctx.store.id}/>{subscriptionAccess.ok && subscriptionAccess.data.isTrial && subscriptionAccess.data.canAccessWorkspace && subscriptionAccess.data.trialEndsAt && <TrialBanner trialEndsAt={subscriptionAccess.data.trialEndsAt}/>}<GlobalBackButton />{children}</main>
+      </div>
+    </div>
+  </SubscriptionAccessGate>;
+}
+
+function TrialBanner({ trialEndsAt }: { trialEndsAt: string }) {
+  const end = new Date(trialEndsAt);
+  const days = Math.max(1, Math.ceil((end.getTime() - Date.now()) / 86400000)); // eslint-disable-line react-hooks/purity -- Server-render the trial countdown against the request-time clock.
+  return <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f1d0bd] bg-[#fff8f3] px-4 py-3"><div className="flex items-center gap-2.5"><span className="grid size-8 place-items-center rounded-lg bg-white text-[#a94a2e]"><Clock3 className="size-4"/></span><p className="text-sm text-[#654637]"><strong>{days} {days===1?'day':'days'} left</strong> in your free trial <span className="text-[#8b6d5c]">· Ends {new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(end)}</span></p></div><Link href="/billing-plan" className="text-sm font-semibold text-[#a94a2e] hover:underline">Explore plans</Link></div>;
+}
+
