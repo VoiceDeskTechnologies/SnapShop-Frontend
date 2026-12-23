@@ -1,0 +1,1 @@
+export default function AppDetailsLoading(){return <div className="mx-auto max-w-6xl animate-pulse space-y-5"><div className="h-5 w-32 rounded bg-gray-200"/><div className="grid gap-5 lg:grid-cols-[1fr_300px]"><div className="h-48 rounded-xl bg-white"/><div className="h-64 rounded-xl bg-white"/></div><div className="h-96 rounded-xl bg-white"/></div>;}

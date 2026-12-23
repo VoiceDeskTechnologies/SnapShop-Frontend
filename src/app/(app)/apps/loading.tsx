@@ -1,0 +1,1 @@
+export default function AppsLoading(){return <div className="mx-auto max-w-7xl animate-pulse space-y-5"><div className="h-8 w-48 rounded bg-gray-200"/><div className="h-14 rounded-xl bg-white"/><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{Array.from({length:8},(_,i)=><div key={i} className="h-48 rounded-xl border border-gray-100 bg-white"/>)}</div></div>;}
