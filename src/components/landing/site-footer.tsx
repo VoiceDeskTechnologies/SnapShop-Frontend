@@ -13,7 +13,7 @@ export function SiteFooter() {
             <SnapShopLogo markClassName="grid size-8 place-items-center rounded-[10px] bg-brand-500 text-brand-foreground" wordmarkClassName="ml-2 text-lg font-extrabold tracking-tight text-white" dotClassName="text-brand-500" />
           </Link>
           <p className="mt-3 max-w-xs text-sm leading-6 text-[#c9c1ba]">Everything you need to build and grow your online store.</p>
-          <Link href="/login" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-500 px-3.5 text-sm font-semibold text-[#272320] transition hover:bg-brand-hover">
+          <Link href="/register" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-500 px-3.5 text-sm font-semibold text-[#272320] transition hover:bg-brand-hover">
             Get started <ArrowUpRight size={15} aria-hidden="true" />
           </Link>
         </div>
