@@ -51,7 +51,7 @@ export default async function LandingPage() {
           </nav>
           <div className={styles.navActions}>
             <Link href="/login" className={styles.signIn}>Log in</Link>
-            <Link href="/login" className={styles.navButton}>Get started <ArrowUpRight size={15} /></Link>
+            <Link href="/register" className={styles.navButton}>Get started <ArrowUpRight size={15} /></Link>
             <MobileMenu label="navigation" panelClassName="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-gray-200 bg-white p-2 shadow-xl">
               <nav aria-label="Mobile navigation" className="flex flex-col text-sm font-semibold">
                 <a className="rounded-lg px-3 py-3 hover:bg-gray-50" href="#snapbot">SnapBot AI</a>
@@ -129,7 +129,7 @@ export default async function LandingPage() {
               <h2 id="snapbot-title">Your AI website builder.<br/><em>Your vision, brought to life.</em></h2>
               <p>Describe what you want to build, start from a template, or share a reference. SnapBot helps shape your storefront so you can focus on your business.</p>
               <div className={styles.promptIdeas}><span>Try asking...</span><span>Build a skincare store</span><span>Create a fashion boutique</span><span>Design a tech gadgets shop</span></div>
-              <Link href="/login" className={styles.inlineLink}>Start building with SnapBot <ArrowUpRight size={18}/></Link>
+              <Link href="/register" className={styles.inlineLink}>Start building with SnapBot <ArrowUpRight size={18}/></Link>
             </div>
             <div className={styles.builderPreview} aria-label="SnapBot website builder preview">
               <div className={styles.builderTop}><span className={styles.botMark}><Bot size={15}/></span><strong>SnapBot</strong><span>AI Website Builder</span><i>Preview</i></div>
@@ -187,7 +187,7 @@ export default async function LandingPage() {
                 <div><span>02</span><p><strong>Bring your ideas in</strong><small>Add products, customers, and the people you work with.</small></p></div>
                 <div><span>03</span><p><strong>Put it out there</strong><small>Publish your storefront and share your own link.</small></p></div>
               </div>
-              <Link href="/login" className={styles.inlineLink}>Make your first move <ArrowUpRight size={18} /></Link>
+              <Link href="/register" className={styles.inlineLink}>Make your first move <ArrowUpRight size={18} /></Link>
             </div>
           </div>
         </section>
@@ -198,7 +198,7 @@ export default async function LandingPage() {
             <span className={styles.visionLabel}><Sparkles size={14} /> THE BIGGER PICTURE</span>
             <h2>Built for today.<br /><em>Dreaming of tomorrow.</em></h2>
             <p>We&apos;re building toward a world where more people can create, sell, and grow on their own terms. This is just the beginning.</p>
-            <Link href="/login" className={styles.visionButton}>Come build with us <ArrowUpRight size={18} /></Link>
+            <Link href="/register" className={styles.visionButton}>Come build with us <ArrowUpRight size={18} /></Link>
             <span className={styles.visionSparkle} aria-hidden="true">✳</span>
           </div>
         </section>
