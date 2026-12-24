@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { formatMoney } from '../../lib/format';
 import { defaultStorefrontCartSettings, type StorefrontCartSettings } from '../../lib/storefront-cart';
 import { usePathname } from 'next/navigation';
+import { create } from 'zustand';
 
 export interface BagProduct { id: string; title: string; variantTitle?: string; priceCents: number | null; href: string; available?: number; legacy?: boolean }
 type Quantities = Record<string, number>;
@@ -22,6 +23,12 @@ const BagContext = createContext<BagContextValue | null>(null);
 const EMPTY = '{}';
 const UNAVAILABLE = 'storage-unavailable';
 const eventName = 'snapshop-bag-changed';
+
+type BagDrawerState = { openByStore: Record<string, boolean>; setOpen: (storeSlug: string, open: boolean) => void };
+const useBagDrawerStore = create<BagDrawerState>((set) => ({
+  openByStore: {},
+  setOpen: (storeSlug, open) => set((state) => ({ openByStore: { ...state.openByStore, [storeSlug]: open } })),
+}));
 
 function analyticsSessionId(slug: string) {
   const key = `snapshop-analytics-session:${slug}`;
@@ -78,7 +85,8 @@ export function ShoppingBagProvider({ storeSlug, products, currency, settings = 
   const raw = useSyncExternalStore(subscribe, snapshot, () => EMPTY);
   const quantities = useMemo(() => readQuantities(raw), [raw]);
   const changedBeforeSync = useRef(false);
-  const [open, setOpen] = useState(false);
+  const open = useBagDrawerStore((state) => state.openByStore[storeSlug] ?? false);
+  const setOpen = useCallback((next: boolean) => useBagDrawerStore.getState().setOpen(storeSlug, next), [storeSlug]);
   const [message, setMessage] = useState<string | null>(null);
 
   const serverCartUrl = `/api/storefront/${encodeURIComponent(storeSlug)}/cart`;
