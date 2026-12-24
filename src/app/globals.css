@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@puckeditor/core/puck.css';
 
 @theme static {
   --color-brand-50: #fff5f1;
@@ -47,3 +48,4 @@ body {
   .mobile-product-rail[tabindex] > * { flex: 0 0 min(72%, 18rem); scroll-snap-align: start; }
   .mobile-swipe-hint { display: block; margin: 0 0 10px; font-size: 12px; opacity: .7; }
 }
+@import '@puckeditor/core/puck.css';
