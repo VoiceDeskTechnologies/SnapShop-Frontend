@@ -30,7 +30,7 @@ export default async function StorefrontPage({ params }: { params: Promise<{ slu
   const base = `/shop/${encodeURIComponent(slug)}`;
   if (store.custom_html !== null) return <main dangerouslySetInnerHTML={{ __html: store.custom_html }} />;
 
-  const sourceSections = store.theme.sections?.length ? store.theme.sections : createFashionThemeSections(
+  const sourceSections = store.theme.sections ?? createFashionThemeSections(
     store.theme.headline,
     store.theme.description,
     store.theme.design?.theme === 'fashion-snapshop' ? store.theme.design.layout : 'bold-streetwear',
