@@ -8,6 +8,7 @@ import '@/components/storefront/storefront-theme-personalities.css';
 import '@/components/storefront/catalog-themes.css';
 import '@/components/storefront/integrated-themes.css';
 import '@/components/theme-demo/shopping-bag.css';
+import './responsive.css';
 
 export const metadata: Metadata = {
   title: { default: 'SnapShop', template: '%s · SnapShop' },
