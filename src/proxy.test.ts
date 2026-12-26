@@ -11,9 +11,33 @@ beforeEach(() => {
   auth.getUser.mockReset();
   auth.getUser.mockResolvedValue({ data: { user: null } });
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('public landing and protected dashboard', () => {
+  it.each(['cart', 'checkout/quote', 'newsletter', 'stripe/payment-intents', 'paypal/orders'])(
+    'keeps guest storefront requests out of merchant sign-in for %s', async path => {
+      const response = await proxy(new NextRequest('http://localhost:3000/api/storefront/sample/' + path, { method: 'POST' }));
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+      expect(auth.getUser).not.toHaveBeenCalled();
+    });
+
+  it.each(['sample.snapshop.com', 'shop.example.org'])('routes only the mapped shop on %s', async host => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ slug: 'sample' })));
+    const visit = (path: string) => proxy(new NextRequest('https://' + host + path));
+    const clean = await visit('/products/item?color=blue');
+    expect(clean.headers.get('x-middleware-rewrite')).toBe('https://' + host + '/shop/sample/products/item?color=blue');
+    for (const path of ['/shop/sample/media/image', '/shop/sample/cart', '/api/storefront/sample/cart']) {
+      expect((await visit(path)).headers.get('x-middleware-next')).toBe('1');
+    }
+    expect((await visit('/shop/another/cart')).status).toBe(404);
+    expect((await visit('/api/storefront/another/cart')).status).toBe(404);
+  });
+
+  it('still gates merchant API paths', async () => {
+    const response = await proxy(new NextRequest('http://localhost:3000/api/admin/error-count'));
+    expect(new URL(response.headers.get('location')!).pathname).toBe('/login');
+  });
+
   it('lets visitors view the landing page without contacting auth', async () => {
     const response = await proxy(new NextRequest('http://localhost:3000/'));
     expect(response.status).toBe(200);

@@ -3,33 +3,43 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 const PUBLIC_PATHS = ['/login', '/register', '/auth', '/api/auth/email-status', '/api/auth/account-status', '/pricing', '/shop/', '/theme-demos/', '/theme-assets/', '/icon.svg'];
 
+function routeStorefront(request: NextRequest, slug: string) {
+  const { pathname } = request.nextUrl;
+  const prefix = '/shop/' + slug;
+  if (pathname.startsWith('/shop/') || pathname.startsWith('/api/storefront/')) {
+    if (pathname === prefix || pathname.startsWith(prefix + '/') || pathname.startsWith('/api/storefront/' + slug + '/')) {
+      return NextResponse.next();
+    }
+    return new NextResponse(null, { status: 404 });
+  }
+  if (pathname.startsWith('/theme-assets/') || pathname === '/icon.svg') return NextResponse.next();
+  const url = request.nextUrl.clone();
+  url.pathname = prefix + (pathname === '/' ? '' : pathname);
+  return NextResponse.rewrite(url);
+}
+
 // Refreshes the Supabase session cookie and gates the merchant dashboard behind authentication.
 export async function proxy(request: NextRequest) {
   const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
   const storefrontHost = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.snapshop\.com$/i.exec(request.nextUrl.hostname);
-  if (storefrontHost) {
-    const url = request.nextUrl.clone();
-    url.pathname = `/shop/${storefrontHost[1]!.toLowerCase()}${request.nextUrl.pathname === '/' ? '' : request.nextUrl.pathname}`;
-    return NextResponse.rewrite(url);
-  }
+  if (storefrontHost) return routeStorefront(request, storefrontHost[1]!.toLowerCase());
 
   const hostname = request.nextUrl.hostname.toLowerCase();
   const platformHost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.snapshop.com') || hostname.endsWith('.snapshop.app');
-  if (!platformHost && !request.nextUrl.pathname.startsWith('/_next/') && !request.nextUrl.pathname.startsWith('/api/') && /^[a-z0-9.-]+$/.test(hostname)) {
+  const publicStoreApi = request.nextUrl.pathname.startsWith('/api/storefront/');
+  if (!platformHost && !request.nextUrl.pathname.startsWith('/_next/') && (publicStoreApi || !request.nextUrl.pathname.startsWith('/api/')) && /^[a-z0-9.-]+$/.test(hostname)) {
     try {
       const response = await fetch(`${apiBase}/public/domains/${encodeURIComponent(hostname)}`, { cache:'no-store', signal:AbortSignal.timeout(1500) });
       if (response.ok) {
         const result = await response.json() as { slug?:unknown };
         if (typeof result.slug === 'string' && /^[a-z0-9-]{3,63}$/.test(result.slug)) {
-          const url = request.nextUrl.clone();
-          url.pathname = `/shop/${result.slug}${request.nextUrl.pathname === '/' ? '' : request.nextUrl.pathname}`;
-          return NextResponse.rewrite(url);
+          return routeStorefront(request, result.slug);
         }
       }
     } catch { /* Unmapped custom hostnames continue through normal app routing. */ }
   }
 
-  if (request.nextUrl.pathname === '/') return NextResponse.next();
+  if (request.nextUrl.pathname === '/' || publicStoreApi) return NextResponse.next();
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
