@@ -70,7 +70,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <>
       {header}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div role="region" aria-label="Store metrics" tabIndex={0} className="snap-metrics grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((c) => (
           <Card key={c.label}>
             <p className="text-sm text-gray-500">{c.label}</p>
@@ -89,7 +89,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <h2 className="font-semibold">Setup checklist</h2>
           <p className="mb-3 text-sm text-gray-500">{done} of {o.setupChecklist.length} completed</p>
           <div className="mb-4 h-1.5 rounded-full bg-gray-100">
-            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(done / o.setupChecklist.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(done / Math.max(1, o.setupChecklist.length)) * 100}%` }} />
           </div>
           <ul className="space-y-3">
             {o.setupChecklist.map((item) => (
@@ -116,7 +116,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           {o.recentOrders.length === 0 ? (
             <p className="py-6 text-center text-sm text-gray-500">No orders yet. Orders placed on your storefront will appear here.</p>
           ) : (
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto" role="region" aria-label="Recent orders" tabIndex={0}><table className="w-full text-sm">
               <thead className="text-left text-xs text-gray-500">
                 <tr><th className="pb-2 font-medium">Order</th><th className="pb-2 font-medium">Customer</th><th className="pb-2 font-medium">Total</th><th className="pb-2 font-medium">Status</th><th className="pb-2 font-medium">Date</th></tr>
               </thead>
@@ -131,7 +131,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </Card>
         <Card>
