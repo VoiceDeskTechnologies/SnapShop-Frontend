@@ -6,7 +6,7 @@ import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type Col
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays } from 'lucide-react';
 import { Badge } from '@/components/ui/ui';
 import { formatMoney } from '@/lib/format';
-import { confirmManualPayment } from '@/app/actions';
+import { MarkPaidButton } from '@/components/orders/mark-paid-button';
 
 export interface OrdersTableRow {
   id: string;
@@ -38,7 +38,7 @@ export function OrdersTable({ rows }: { rows: OrdersTableRow[] }) {
     { accessorKey: 'payment_status', header: 'Payment', cell: ({ getValue }) => <Badge value={getValue<string>()}/> },
     { accessorKey: 'fulfilment_status', header: 'Fulfillment', cell: ({ getValue }) => <Badge value={getValue<string>()}/> },
     { accessorKey: 'status', header: 'Order status', cell: ({ getValue }) => <Badge value={getValue<string>()}/> },
-    { id: 'action', header: 'Action', enableSorting: false, cell: ({ row }) => row.original.payment_method && row.original.payment_status === 'pending' ? <form action={confirmManualPayment}><input type="hidden" name="orderId" value={row.original.id}/><button className="whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold hover:border-emerald-300 hover:bg-emerald-50">Mark paid</button></form> : <span className="text-xs text-gray-400">—</span> },
+    { id: 'action', header: 'Action', enableSorting: false, cell: ({ row }) => row.original.payment_method && row.original.payment_status === 'pending' ? <MarkPaidButton order={row.original}/> : <span className="text-xs text-gray-400">—</span> },
   ], []);
   const table = useReactTable({ data: rows, columns, state: { sorting }, onSortingChange: setSorting, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
   return <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[980px] text-left text-sm"><thead className="bg-gray-50 text-xs text-gray-500">{table.getHeaderGroups().map((group) => <tr key={group.id}>{group.headers.map((header) => <th key={header.id} className="px-3 py-3">{header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}</th>)}</tr>)}</thead><tbody className="divide-y divide-gray-100">{table.getRowModel().rows.map((row) => <tr key={row.id} className="hover:bg-[#fffaf7]">{row.getVisibleCells().map((cell) => <td key={cell.id} className="px-3 py-3">{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>)}</tr>)}</tbody></table></div>;
