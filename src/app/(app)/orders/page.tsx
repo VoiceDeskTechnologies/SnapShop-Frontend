@@ -41,7 +41,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const activeTab = fulfilmentStatus === 'unfulfilled' ? 'Unfulfilled' : paymentStatus === 'pending' ? 'Unpaid' : status === 'open' ? 'Open' : 'All orders';
   const hasFilters = Boolean(q || status || paymentStatus || fulfilmentStatus);
   return <>
-    <PageHeader title="Orders" description="Track payments, fulfillment, and every order placed on your storefront." actions={<AddOrderDialog products={productRes.ok ? productRes.data.items : []}/>}/>
+    <PageHeader title="Orders" description="Track payments, fulfillment, and every order placed on your storefront." actions={<>
+      <Link href="/orders/payment-review" className="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold hover:bg-gray-50">Payment review</Link>
+      <AddOrderDialog products={productRes.ok ? productRes.data.items : []}/>
+    </>}/>
     {manualPaymentConfirmed && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Manual payment marked as received.</p>}
     {paymentError && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{paymentError === 'insufficient_inventory' ? 'Payment was not marked as received because the order items no longer have enough available stock. Reconcile inventory or update the order before confirming payment.' : `Could not update the payment (${paymentError}). Refresh and try again.`}</p>}
     <Card className="overflow-hidden p-0">

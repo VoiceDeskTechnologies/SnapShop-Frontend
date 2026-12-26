@@ -8,6 +8,7 @@ import { expect, it, vi } from 'vitest';
 import Dashboard from './(app)/dashboard/page';
 import OrderDetailPage from './(app)/orders/[orderId]/page';
 import OrdersPage from './(app)/orders/page';
+import PaymentReview from './(app)/orders/payment-review/page';
 import { VisualEditor } from './(app)/online-store/editor/visual-editor';
 import { StorefrontCanvas } from '@/components/storefront/storefront-canvas';
 import { createFashionThemeSections } from '@/lib/storefront-sections';
@@ -30,7 +31,14 @@ vi.mock('@/lib/api', () => ({ api: async (path: string) => path.includes('/order
     fulfilment_status: 'unfulfilled', status: 'open', placed_at: '2026-01-01', total_cents: 2400,
     email: 'buyer@example.test', customer_note: 'A'.repeat(100),
   }] },
-} : path.endsWith('/order-products') ? { ok: true, data: { items: [] } } : ({
+} : path.includes('/orders/payment-review?') ? { ok: true, data: {
+  checked: 3, flagged: 1, offset: 0, limit: 20,
+  totals: [
+    { provider: 'paypal', currency: 'JMD', orders: 1, gross: '9007199254740993', refunds: '0', net: '9007199254740993' },
+    { provider: 'stripe', currency: 'USD', orders: 1, gross: '2400', refunds: '600', net: '1800' },
+  ],
+  items: [{ id: 'example', number: 312, placed: '2026-01-01', provider: 'paypal', issues: ['refund_records'] }],
+} } : path.endsWith('/order-products') ? { ok: true, data: { items: [] } } : ({
   ok: true, data: {
     order: {
       id: 'order', order_number: 1234, currency: 'USD', payment_method: 'stripe', payment_status: 'partially_refunded',
@@ -57,6 +65,7 @@ const products = Array.from({ length: 6 }, (_, i) => ({
 const common = { storeName: 'Sample shop', policies: [], pages: [], products };
 
 async function renderFixture() {
+  const review = await PaymentReview({ searchParams: Promise.resolve({}) });
   const orders = await OrdersPage({ searchParams: Promise.resolve({}) });
   const detail = await OrderDetailPage({ params: Promise.resolve({ orderId: 'order' }), searchParams: Promise.resolve({}) });
   const dashboard = await Dashboard({ searchParams: Promise.resolve({ from: '2026-01-01', to: '2026-01-10' }) });
@@ -71,6 +80,7 @@ async function renderFixture() {
     <div className="snap-workspace">
       <main className="p-4">{dashboard}</main>
       <div id="order-list" className="p-4">{orders}</div>
+      <div id="review" className="p-4">{review}</div>
       <div id="order-detail" className="p-4">{detail}</div>
       <VisualEditor {...common} storeSlug="sample" storeUrl="/shop/sample" currency="USD"
         customCodeActive={false} design={{ theme: 'fashion-snapshop', layout: 'bold-streetwear' }}
@@ -89,6 +99,9 @@ it('renders the editor tools, page selector and accessible product rails', async
   expect(markup.indexOf('Shipment created')).toBeGreaterThan(markup.indexOf('Payment received'));
   expect(markup).not.toContain('Shipment email sent');
   expect(markup).toContain('max="18.00"');
+  expect(markup).toContain('90,071,992,547,409.93');
+  expect(markup).toContain('PayPal refund receipts disagree');
+  expect(markup).toContain('href="/orders/example"');
   expect(markup).toContain('aria-haspopup="listbox"');
   expect(markup).toContain('class="ssc-product-grid" role="region"');
 });
@@ -102,6 +115,38 @@ it.runIf(process.env.CHROME_BIN)('keeps swipe gestures inside the rails on narro
       .map(name => readFileSync(join(chunks, name), 'utf8'))
       .sort((a,b) => Number(a.includes('.snap-workspace')) - Number(b.includes('.snap-workspace'))).join('\n');
     const fixture = '<style>' + styles + '</style>' + await renderFixture();
+    if (process.env.SNAPSHOP_PHONE_CHECK === '1') {
+      const page = await PaymentReview({ searchParams: Promise.resolve({}) });
+      const markup = renderToStaticMarkup(<div className="snap-workspace"><main className="p-4">{page}</main></div>);
+      // Standalone fixture for a phone without a development server or merchant credentials.
+      writeFileSync('payment-review-phone.html', `<!doctype html><html lang="en"><head>
+        <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+        <title>SnapShop phone check</title><style>${styles}</style></head><body>
+        <aside class="bg-gray-900 p-4 text-sm text-white"><b>Phone check · sample data</b>
+        <p>Swipe between the payment cards. Rotate the phone and check the width again. Links are disabled.</p>
+        <output id="result" aria-live="polite"></output></aside>${markup}
+        <script>
+          const rail = document.querySelector('[aria-label="Totals by provider and currency"]');
+          const result = document.getElementById('result');
+          document.querySelectorAll('a').forEach(link => link.removeAttribute('href'));
+          let touched = false, moved = false, start = 0;
+          function measure() {
+            const width = document.documentElement.clientWidth;
+            const fits = document.documentElement.scrollWidth <= width && window.scrollX === 0;
+            const state = rail.scrollWidth <= rail.clientWidth ? 'Cards fit side by side'
+              : moved ? 'Touch scroll detected' : 'Waiting for a swipe';
+            result.textContent = width + 'px · ' + (fits ? 'Page fits' : 'Page overflows') + ' · ' + state;
+          }
+          rail.addEventListener('touchstart', () => { touched = true; start = rail.scrollLeft; }, { passive: true });
+          rail.addEventListener('scroll', () => {
+            if (touched && Math.abs(rail.scrollLeft - start) > 30) moved = true;
+            measure();
+          }, { passive: true });
+          window.addEventListener('resize', () => { touched = moved = false; measure(); });
+          measure();
+        </script></body></html>`);
+    }
     const file = join(dir, 'layout.html');
     writeFileSync(file, `<!doctype html><body><script>
       const failures = [];
@@ -117,6 +162,14 @@ it.runIf(process.env.CHROME_BIN)('keeps swipe gestures inside the rails on narro
         const editor = doc.querySelector('.ssc-editor-shell');
         const check = (ok, label) => { if (!ok) failures.push(width + ' ' + label); };
         check(doc.documentElement.scrollWidth <= width, 'page');
+        const review = doc.querySelector('#review');
+        const totals = review.querySelector('[role="region"]');
+        check(review.scrollWidth <= review.clientWidth, 'review width');
+        for (const card of totals.children) check(card.scrollWidth <= card.clientWidth, 'payment card');
+        if (width < 600) {
+          totals.scrollLeft = totals.scrollWidth;
+          check(totals.scrollLeft > 0 && doc.documentElement.scrollLeft === 0, 'payment totals swipe');
+        }
         const views = doc.querySelector('nav[aria-label="Order views"]');
         check(views.clientWidth > 0 && views.clientWidth <= width, 'order tabs');
         if (width === 320) {
