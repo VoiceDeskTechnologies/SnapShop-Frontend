@@ -28,7 +28,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   ]);
   const urlFor = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(changes)) value ? next.set(key, value) : next.delete(key);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
     if (!('offset' in changes)) next.set('offset', '0');
     return `/orders?${next}`;
   };
