@@ -1,0 +1,84 @@
+.ssc-theme-origin{--ssc-paper:#fff;--ssc-ink:#252523;--ssc-muted:#6f6d68}
+.ssc-theme-mode{--ssc-paper:#f5f0e9;--ssc-ink:#29201c;--ssc-muted:#75695e}
+.ssc-theme-glow{--ssc-paper:#fcf2ef;--ssc-ink:#39292c;--ssc-muted:#857075}
+.ssc-theme-techline{--ssc-paper:#f1f5f6;--ssc-ink:#1b2931;--ssc-muted:#687982}
+.ssc-theme-haven{--ssc-paper:#f6f3eb;--ssc-ink:#33342c;--ssc-muted:#77766a}
+.ssc-theme-freshmart{--ssc-paper:#f6f8ef;--ssc-ink:#263a29;--ssc-muted:#687a68}
+.ssc-theme-luxe{--ssc-paper:#fbf7f0;--ssc-ink:#352b24;--ssc-muted:#85755f}
+.ssc-theme-active{--ssc-paper:#f6f3ed;--ssc-ink:#24231f;--ssc-muted:#6b655d}
+.ssc-theme-pixel{--ssc-paper:#f6f3fd;--ssc-ink:#272039;--ssc-muted:#746b8a}
+.ssc-theme-bloom{--ssc-paper:#fff7f5;--ssc-ink:#402e33;--ssc-muted:#937680}
+.ssc-theme-urban{--ssc-paper:#eeeeea;--ssc-ink:#171a19;--ssc-muted:#666965}
+.ssc-theme-craft{--ssc-paper:#f8f2e8;--ssc-ink:#3a2920;--ssc-muted:#837261}
+.ssc-theme-vogue{--ssc-paper:#f5f2ed;--ssc-ink:#201e1c;--ssc-muted:#77716d}
+.ssc-theme-monochrome{--ssc-paper:#f2f2ef;--ssc-ink:#171717;--ssc-muted:#737373}
+.ssc-theme-skinlab{--ssc-paper:#faf8ef;--ssc-ink:#302d25;--ssc-muted:#837b66}
+.ssc-theme-sneakerhead{--ssc-paper:#f4efe9;--ssc-ink:#24201e;--ssc-muted:#776b61}
+.ssc-theme-electron{--ssc-paper:#edf2f2;--ssc-ink:#16252a;--ssc-muted:#607277}
+.ssc-theme-casa{--ssc-paper:#f8f2eb;--ssc-ink:#36291f;--ssc-muted:#827363}
+.ssc-theme-velocity{--ssc-paper:#171b20;--ssc-ink:#f2f3f1;--ssc-muted:#a7adb2}
+.ssc-theme-aurelia{--ssc-paper:#f8f3ea;--ssc-ink:#332b26;--ssc-muted:#897d6c}
+.ssc-theme-nexus{--ssc-paper:#f2f2ed;--ssc-ink:#262c25;--ssc-muted:#74786e}
+.ssc-theme-noir{--ssc-paper:#171716;--ssc-ink:#f4efe7;--ssc-muted:#b7aa99}
+.ssc-theme-impact{--ssc-paper:#fbf3ee;--ssc-ink:#281e1c;--ssc-muted:#82726d}
+.ssc-theme-atelier{--ssc-paper:#f5f0e9;--ssc-ink:#2c2521;--ssc-muted:#86786d}
+.ssc-theme-dynasty{--ssc-paper:#f7f3ec;--ssc-ink:#29241f;--ssc-muted:#827667}
+.ssc-theme-hyperion{--ssc-paper:#171522;--ssc-ink:#f5f2ff;--ssc-muted:#b8afd1}
+.ssc-theme-obsession{--ssc-paper:#241a17;--ssc-ink:#f8eee3;--ssc-muted:#c6ae9b}
+.ssc-theme-infinity{--ssc-paper:#f2eee7;--ssc-ink:#25221e;--ssc-muted:#81786a}
+.ssc-theme-luxious{--ssc-paper:#f7f2ea;--ssc-ink:#30241f;--ssc-muted:#766657}
+.ssc-theme-beauty,.ssc-theme-atelier-beauty{--ssc-paper:#fbf5f3;--ssc-ink:#3f3535;--ssc-muted:#857575}
+.ssc-theme-paperform{--ssc-paper:#f7f4ef;--ssc-ink:#24231f;--ssc-muted:#756d63}
+.ssc-theme-freshmarket{--ssc-paper:#fff8eb;--ssc-ink:#202019;--ssc-muted:#70695d}
+.ssc-storefront[class*=ssc-theme-]{color:var(--ssc-ink);background:var(--ssc-paper)}
+.ssc-storefront[class*=ssc-theme-] .ssc-header{background:var(--ssc-paper);border-color:color-mix(in srgb,var(--ssc-ink) 14%,transparent)}
+.ssc-storefront[class*=ssc-theme-] .ssc-button{background:var(--ssc-ink);color:var(--ssc-paper)}
+.ssc-storefront[class*=ssc-theme-] .ssc-product-meta,.ssc-storefront[class*=ssc-theme-] .ssc-section-heading{color:var(--ssc-ink)}
+.ssc-theme-mode,.ssc-theme-vogue,.ssc-theme-luxious,.ssc-theme-aurelia,.ssc-theme-dynasty,.ssc-theme-luxe,.ssc-theme-bloom,.ssc-theme-casa,.ssc-theme-atelier,.ssc-theme-infinity{font-family:Georgia,'Times New Roman',serif}
+.ssc-theme-techline,.ssc-theme-electron,.ssc-theme-hyperion,.ssc-theme-impact .ssc-product-image{font-family:Arial,Helvetica,sans-serif}
+.ssc-theme-mode .ssc-hero,.ssc-theme-vogue .ssc-hero,.ssc-theme-urban .ssc-hero,.ssc-theme-dynasty .ssc-hero,.ssc-theme-luxious .ssc-hero,.ssc-theme-aurelia .ssc-hero{min-height:640px}
+.ssc-theme-mode .ssc-hero h1,.ssc-theme-vogue .ssc-hero h1,.ssc-theme-luxious .ssc-hero h1,.ssc-theme-aurelia .ssc-hero h1,.ssc-theme-dynasty .ssc-hero h1,.ssc-theme-casa .ssc-hero h1,.ssc-theme-haven .ssc-hero h1,.ssc-theme-atelier .ssc-hero h1,.ssc-theme-infinity .ssc-hero h1{font-size:clamp(48px,7vw,92px);line-height:.98;font-weight:400}
+.ssc-theme-glow .ssc-hero,.ssc-theme-skinlab .ssc-hero,.ssc-theme-beauty .ssc-hero{background:#f3e6e3}
+.ssc-theme-techline .ssc-product-image,.ssc-theme-electron .ssc-product-image,.ssc-theme-hyperion .ssc-product-image,.ssc-theme-impact .ssc-product-image{aspect-ratio:1.12;background:linear-gradient(145deg,#e6ebee,#cdd5da)}
+.ssc-theme-hyperion .ssc-product-image{background:linear-gradient(145deg,#29243b,#171522)}
+.ssc-theme-velocity .ssc-product-image,.ssc-theme-noir .ssc-product-image,.ssc-theme-obsession .ssc-product-image{background:linear-gradient(145deg,#302c29,#171716)}
+.ssc-theme-freshmart .ssc-announcement,.ssc-theme-freshmarket .ssc-announcement{background:#f4ad08!important;color:#202019!important;text-transform:uppercase;letter-spacing:.1em}
+.ssc-theme-freshmart .ssc-button,.ssc-theme-freshmarket .ssc-button{background:#f4ad08;color:#202019;font-weight:800}
+.ssc-theme-pixel .ssc-button,.ssc-theme-hyperion .ssc-button,.ssc-theme-noir .ssc-button,.ssc-theme-velocity .ssc-button{background:var(--ssc-ink);color:var(--ssc-paper)}
+.ssc-theme-active .ssc-product-image,.ssc-theme-sneakerhead .ssc-product-image{aspect-ratio:1;background:#e9e2d8}
+.ssc-theme-bloom .ssc-collection-list a,.ssc-theme-luxe .ssc-collection-list a,.ssc-theme-aurelia .ssc-collection-list a{border-color:#d7c8b6;letter-spacing:.04em}
+.ssc-theme-craft .ssc-image-text,.ssc-theme-casa .ssc-image-text,.ssc-theme-haven .ssc-image-text,.ssc-theme-infinity .ssc-image-text{background:#eae4d9}
+.ssc-theme-urban .ssc-button,.ssc-theme-active .ssc-button,.ssc-theme-impact .ssc-button,.ssc-theme-sneakerhead .ssc-button{background:#cc4e28}
+.ssc-theme-origin .ssc-button{background:#252523}
+.storefront-theme-origin{--ssc-paper:#fff;--ssc-ink:#252523;--ssc-muted:#6f6d68}
+.storefront-theme-mode{--ssc-paper:#f5f0e9;--ssc-ink:#29201c;--ssc-muted:#75695e}
+.storefront-theme-glow,.storefront-theme-atelier-beauty{--ssc-paper:#fcf2ef;--ssc-ink:#39292c;--ssc-muted:#857075}
+.storefront-theme-techline{--ssc-paper:#f1f5f6;--ssc-ink:#1b2931;--ssc-muted:#687982}
+.storefront-theme-haven{--ssc-paper:#f6f3eb;--ssc-ink:#33342c;--ssc-muted:#77766a}
+.storefront-theme-freshmart{--ssc-paper:#f6f8ef;--ssc-ink:#263a29;--ssc-muted:#687a68}
+.storefront-theme-luxe,.storefront-theme-aurelia{--ssc-paper:#fbf7f0;--ssc-ink:#352b24;--ssc-muted:#85755f}
+.storefront-theme-active{--ssc-paper:#f6f3ed;--ssc-ink:#24231f;--ssc-muted:#6b655d}
+.storefront-theme-pixel{--ssc-paper:#f6f3fd;--ssc-ink:#272039;--ssc-muted:#746b8a}
+.storefront-theme-hyperion{--ssc-paper:#171522;--ssc-ink:#f5f2ff;--ssc-muted:#b8afd1}
+.storefront-theme-bloom{--ssc-paper:#fff7f5;--ssc-ink:#402e33;--ssc-muted:#937680}
+.storefront-theme-urban{--ssc-paper:#eeeeea;--ssc-ink:#171a19;--ssc-muted:#666965}
+.storefront-theme-craft,.storefront-theme-atelier{--ssc-paper:#f8f2e8;--ssc-ink:#3a2920;--ssc-muted:#837261}
+.storefront-theme-vogue,.storefront-theme-dynasty{--ssc-paper:#f5f2ed;--ssc-ink:#201e1c;--ssc-muted:#77716d}
+.storefront-theme-monochrome{--ssc-paper:#f2f2ef;--ssc-ink:#171717;--ssc-muted:#737373}
+.storefront-theme-skinlab{--ssc-paper:#faf8ef;--ssc-ink:#302d25;--ssc-muted:#837b66}
+.storefront-theme-sneakerhead{--ssc-paper:#f4efe9;--ssc-ink:#24201e;--ssc-muted:#776b61}
+.storefront-theme-electron{--ssc-paper:#edf2f2;--ssc-ink:#16252a;--ssc-muted:#607277}
+.storefront-theme-casa,.storefront-theme-infinity{--ssc-paper:#f8f2eb;--ssc-ink:#36291f;--ssc-muted:#827363}
+.storefront-theme-velocity{--ssc-paper:#171b20;--ssc-ink:#f2f3f1;--ssc-muted:#a7adb2}
+.storefront-theme-nexus{--ssc-paper:#f2f2ed;--ssc-ink:#262c25;--ssc-muted:#74786e}
+.storefront-theme-noir{--ssc-paper:#171716;--ssc-ink:#f4efe7;--ssc-muted:#b7aa99}
+.storefront-theme-impact{--ssc-paper:#fbf3ee;--ssc-ink:#281e1c;--ssc-muted:#82726d}
+.storefront-theme-luxious,.storefront-theme-obsession{--ssc-paper:#f7f2ea;--ssc-ink:#30241f;--ssc-muted:#766657}
+.storefront-theme-paperform{--ssc-paper:#f7f4ef;--ssc-ink:#24231f;--ssc-muted:#756d63}
+.storefront-theme-freshmarket{--ssc-paper:#fff8eb;--ssc-ink:#202019;--ssc-muted:#70695d}
+[class*="storefront-theme-"] main:not(.ssc-storefront){background:var(--ssc-paper);color:var(--ssc-ink)}
+[class*="storefront-theme-"] .snap-cart-panel{background:var(--ssc-paper);color:var(--ssc-ink)}
+.ssc-storefront.home-2 .ssc-hero{justify-content:center;text-align:center}
+.ssc-storefront.home-2 .ssc-hero-copy{margin-inline:auto}
+.ssc-storefront.home-3 .ssc-hero{min-height:720px}
+.ssc-storefront.home-3 .ssc-hero h1{font-size:clamp(52px,8vw,104px)}
