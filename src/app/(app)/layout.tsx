@@ -21,7 +21,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const openOrders = orders.ok ? orders.data.unfulfilledOrders : 0;
   const storefrontPublished = storefront.ok && storefront.data.published_at !== null;
   return <SubscriptionAccessGate access={subscriptionAccess.ok ? subscriptionAccess.data : null}>
-    <div className="snap-workspace flex min-h-screen">
+    <div className="snap-workspace snap-merchant flex min-h-screen">
       <Sidebar openOrders={openOrders} storefrontPublished={storefrontPublished} storeSlug={ctx.store.slug} snapPaymentsEnabled={snapPaymentsEnabled} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar ctx={ctx} openOrders={openOrders} storefrontPublished={storefrontPublished} snapPaymentsEnabled={snapPaymentsEnabled} />

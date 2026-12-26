@@ -1,3 +1,4 @@
+import { WorkspaceSearch } from './workspace-search';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -39,7 +40,7 @@ export async function AdminShell({ children }: { children: ReactNode }) {
     : item.icon==='security' ? {...item,badge:errorSummary?.ok?errorSummary.data.count:0} : item);
   const initials = (user.name ?? user.email ?? '?').slice(0, 2).toUpperCase();
   const stores = me.ok ? me.data.stores : [];
-  return <div className="snap-workspace flex min-h-screen bg-gray-50">
+  return <div className="snap-workspace snap-admin flex min-h-screen bg-gray-50">
     <aside className="hidden w-60 shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
       <div className="flex h-14 items-center px-4"><Link href="/dashboard" aria-label="SnapShop" className="flex items-center gap-2"><SnapShopLogo markClassName="grid size-[34px] place-items-center rounded-[11px] bg-brand-500 text-brand-foreground [transform:rotate(-7deg)] [&_svg]:[transform:rotate(7deg)]" wordmarkClassName="font-extrabold tracking-[-1.5px]" dotClassName="text-brand-700" /></Link></div>
       <div className="px-3 py-2"><span className="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700">Admin View · {access.data.role}</span></div>
@@ -47,11 +48,12 @@ export async function AdminShell({ children }: { children: ReactNode }) {
       <div className="border-t border-gray-100 px-3 py-3"><Link href="/dashboard" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-100"><ArrowLeft className="size-4" aria-hidden />Merchant View</Link></div>
     </aside>
     <div className="flex min-w-0 flex-1 flex-col">
-      <header className="flex h-14 items-center gap-3 border-b border-gray-200 bg-white px-3 md:px-5">
-        <div className="flex items-center gap-2 md:hidden"><SnapShopLogo markClassName="grid size-8 place-items-center rounded-lg bg-brand-500 text-brand-foreground" wordmarkClassName="font-extrabold tracking-tight" dotClassName="text-brand-700" /><AdminNavigation items={navItems} /></div>
-        <span className="hidden text-xs font-semibold text-brand-700 md:block">Platform administration</span>
-        <details className="relative ml-auto"><summary aria-label="Account menu" className="grid size-9 cursor-pointer list-none place-items-center rounded-full bg-brand-500 text-sm font-semibold text-brand-foreground">{initials}</summary>
-          <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
+      <header className="flex h-16 items-center gap-3 border-b border-gray-200 bg-white px-3 md:px-5">
+        <div className="flex items-center gap-2 md:hidden"><AdminNavigation items={navItems} mobile/><SnapShopLogo markClassName="grid size-8 place-items-center rounded-lg bg-brand-500 text-brand-foreground" wordmarkClassName="font-extrabold tracking-tight" dotClassName="text-brand-700" /></div>
+        <WorkspaceSearch admin pages={navItems.map(({ label, href }) => ({ label, href }))}/>
+        <span className="ml-auto hidden items-center gap-2 text-xs font-semibold text-stone-600 lg:flex"><Shield size={15}/>Platform administration</span>
+        <details className="relative lg:ml-0 ml-auto"><summary aria-label="Account menu" className="grid size-9 cursor-pointer list-none place-items-center rounded-full bg-brand-500 text-sm font-semibold text-brand-foreground">{initials}</summary>
+          <div className="absolute right-0 z-20 mt-2 max-h-[75dvh] max-w-[calc(100vw-2rem)] overflow-y-auto w-64 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
             <p className="truncate px-2 py-1 text-sm font-medium">{user.name ?? 'Account'}</p><p className="truncate px-2 pb-2 text-xs text-gray-500">{user.email}</p>
             <p className="border-t border-gray-100 px-2 pt-2 text-xs font-medium uppercase text-gray-400">Your stores</p>
             {stores.map((store) => <form key={store.id} action={switchAdminStore}><input type="hidden" name="storeId" value={store.id}/><button className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-gray-100"><span className="flex items-center gap-2"><Store className="size-4"/>{store.name}</span><span className="text-xs text-gray-400">{store.role}</span></button></form>)}

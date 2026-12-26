@@ -1,5 +1,7 @@
+import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowDown, ArrowUpRight, Bot, Boxes, Check, Globe2, LayoutGrid, MousePointer2, Package, Send, Sparkles, Store, Users, WandSparkles } from 'lucide-react';
+import { ArrowUpRight, Bot, Check, Globe2, Package, Send, Sparkles, Store, Users, WandSparkles } from 'lucide-react';
+import { StoreBuilder } from '@/components/landing/store-builder';
 import { MobileMenu } from '@/components/ui/mobile-menu';
 import { SnapShopLogo } from '@/components/brand/snapshop-logo';
 import { PricingPlans, type PricingCatalogPlan } from '@/components/pricing/pricing-plans';
@@ -14,22 +16,22 @@ const features = [
   {
     number: '01',
     icon: Store,
-    title: 'Make it yours.',
-    description: 'Give your business a place to call home. Create a storefront, share your story, and put your products out into the world.',
+    title: 'Design your storefront.',
+    description: 'Start with a theme, arrange your sections and preview each page on a phone or desktop.',
     tag: 'YOUR STOREFRONT',
   },
   {
     number: '02',
     icon: Package,
-    title: 'Keep it together.',
-    description: 'Products, customers, and your store details, all in one thoughtful workspace. Less tab-hopping, more doing.',
+    title: 'Run your shop.',
+    description: 'Track stock, review payments and send customers their tracking details when an order ships.',
     tag: 'YOUR WORKSPACE',
   },
   {
     number: '03',
     icon: Users,
-    title: 'Bring your people.',
-    description: 'Invite your team, give them the right access, and build something bigger together.',
+    title: 'Work as a team.',
+    description: 'Invite staff and choose who can edit products, manage orders and change your store settings.',
     tag: 'YOUR TEAM',
   },
 ];
@@ -67,59 +69,15 @@ export default async function LandingPage() {
 
       <main>
         <section className={styles.hero} aria-labelledby="hero-title">
-          <div className={styles.heroGlow} aria-hidden="true" />
           <div className={styles.heroInner}>
             <div className={styles.heroCopy}>
-              <div className={styles.eyebrow}><span className={styles.eyebrowDot} /> YOUR STORE, WITH A SMARTER START <Sparkles size={14} /></div>
-              <h1 id="hero-title">Build. Sell.<br /><span>Grow.</span></h1>
-              <p>Bring your idea to life with an online store, powerful business tools, and SnapBot AI by your side.</p>
+              <a href="#snapbot" className={styles.eyebrow}><Sparkles size={15}/> Meet SnapBot, your AI store builder <ArrowUpRight size={14}/></a>
+              <h1 id="hero-title">Build your store.<br/><em>Make it yours.</em></h1>
+              <p>Design your storefront, take payments and manage every order in one place.</p>
               <StartBuildingEntry />
-              <div className={styles.heroNote}><span className={styles.noteIcon}><Sparkles size={14} /></span> Your next big thing starts here.</div>
             </div>
-
-            <div className={styles.heroVisual} aria-label="Illustration of a SnapShop storefront">
-              <span className={styles.orbitOne} aria-hidden="true" />
-              <span className={styles.orbitTwo} aria-hidden="true" />
-              <div className={styles.visualTag}><span /> YOUR SPACE TO CREATE <Sparkles size={13} /></div>
-              <div className={styles.browser}>
-                <div className={styles.browserBar}>
-                  <div className={styles.browserDots}><i /><i /><i /></div>
-                  <div className={styles.browserAddress}><span /> your own little corner of the internet</div>
-                  <LayoutGrid size={14} />
-                </div>
-                <div className={styles.storePreview}>
-                  <div className={styles.previewNav}><strong>goodthings<span>.</span></strong><div><span>THE COLLECTION</span><span>OUR STORY</span></div><span className={styles.previewBag}><Store size={13} /></span></div>
-                  <div className={styles.previewHero}>
-                    <div className={styles.previewCopy}>
-                      <span>A LITTLE MORE JOY, EVERY DAY</span>
-                      <strong>Good things<br /><em>live here.</em></strong>
-                      <p>Thoughtful finds for your everyday.</p>
-                      <span className={styles.previewButton}>EXPLORE THE COLLECTION <ArrowUpRight size={12} /></span>
-                    </div>
-                    <div className={styles.productArt} aria-hidden="true">
-                      <div className={styles.artHalo} />
-                      <div className={styles.artCircle} />
-                      <div className={styles.artStem} />
-                      <div className={styles.artLeafOne} />
-                      <div className={styles.artLeafTwo} />
-                      <div className={styles.artVase} />
-                      <div className={styles.artShadow} />
-                    </div>
-                  </div>
-                  <div className={styles.previewFooter}><span>MADE WITH INTENTION</span><span>✳</span><span>FOUND WITH LOVE</span></div>
-                </div>
-              </div>
-              <div className={styles.floatingCard}>
-                <span className={styles.floatingIcon}><Check size={18} strokeWidth={2.5} /></span>
-                <div><strong>All yours.</strong><small>Made to feel like you.</small></div>
-                <Sparkles size={17} className={styles.cardSparkle} />
-              </div>
-              <div className={styles.cursorBadge}><MousePointer2 size={15} fill="currentColor" /><span>your vision</span></div>
-              <span className={styles.visualStar} aria-hidden="true">✳</span>
-              <div className={styles.previewCaption}>A LITTLE STOREFRONT INSPIRATION <span>↗</span></div>
-            </div>
+            <StoreBuilder/>
           </div>
-          <div className={styles.heroBottom}><span>BUILD. SELL. GROW. WITH SNAPSHOP.</span><span className={styles.bottomLine} /><a href="#snapbot">MEET YOUR AI BUILDER <ArrowDown size={13} /></a></div>
         </section>
 
         <section id="snapbot" className={styles.snapbotSection} aria-labelledby="snapbot-title">
@@ -136,7 +94,7 @@ export default async function LandingPage() {
               <div className={styles.builderBody}>
                 <div className={styles.builderSuggestion}><span>Build a modern skincare store with warm colors and a clean product layout.</span><span>Create a boutique for my new collection</span></div>
                 <div className={styles.botReply}><span className={styles.botMark}><Sparkles size={14}/></span><div><strong>Let&apos;s bring your idea to life.</strong><p>I can help you shape the look and feel of your storefront. Start with a description and refine it as you go.</p><ul><li><Check size={13}/> A layout that fits your brand</li><li><Check size={13}/> Product and story sections</li><li><Check size={13}/> A mobile-friendly storefront</li></ul></div></div>
-                <div className={styles.builderPrompt}><span>Tell SnapBot what you&apos;re imagining...</span><button type="button" aria-label="Send a prompt"><Send size={15}/></button></div>
+                <div className={styles.builderPrompt}><span>Start your own store with SnapBot</span><Link href="/register" aria-label="Sign up to start with SnapBot"><Send size={15}/></Link></div>
                 <div className={styles.builderFoot}><WandSparkles size={13}/> Your store. Your style. A smarter way to start.</div>
               </div>
             </div>
@@ -145,15 +103,15 @@ export default async function LandingPage() {
 
         <section id="features" className={styles.features} aria-labelledby="features-title">
           <div className={styles.sectionIntro}>
-            <div><span className={styles.sectionLabel}><span>✳</span> A LITTLE MORE POSSIBILITY</span><h2 id="features-title">Your thing deserves<br /><em>its own space.</em></h2></div>
-            <p>From the first spark to the next chapter, we&apos;re building a simpler way to bring your business to life.</p>
+            <div><span className={styles.sectionLabel}><span>✳</span> STORE TOOLS</span><h2 id="features-title">From first design<br /><em>to first delivery.</em></h2></div>
+            <p>Give customers a place to shop and your team a place to manage the work behind each order.</p>
           </div>
-          <div className={styles.featureGrid}>
+          <div className={styles.featureGrid} role="region" aria-label="Store tools" tabIndex={0}>
             {features.map(({ number, icon: Icon, title, description, tag }) => (
               <article className={styles.featureCard} key={number}>
                 <div className={styles.featureTop}><span className={styles.featureIcon}><Icon size={22} strokeWidth={1.7} /></span><span>{number} / 03</span></div>
                 <h3>{title}</h3><p>{description}</p>
-                <div className={styles.featureFooter}><span>{tag}</span><ArrowUpRight size={17} /></div>
+                <div className={styles.featureFooter}><span>{tag}</span></div>
               </article>
             ))}
           </div>
@@ -173,21 +131,20 @@ export default async function LandingPage() {
 
         <section id="how-it-works" className={styles.howSection}>
           <div className={styles.howInner}>
-            <div className={styles.howArt} aria-hidden="true">
-              <div className={styles.howCircle}><Sparkles size={38} /><span>MADE FOR<br />MAKING MOVES</span></div>
-              <div className={styles.howSticker}><Boxes size={19} /> a place for all your ideas <ArrowUpRight size={15} /></div>
-              <span className={styles.howStar}>✳</span>
+            <div className={styles.howArt}>
+              <Image src="/theme-assets/craft-hero.webp" alt="Handmade ceramics and tools on a potter&apos;s workbench" fill unoptimized className="object-cover"/>
+              <div className={styles.howSticker}><Check size={18}/> Store published</div>
             </div>
             <div className={styles.howCopy}>
-              <span className={styles.sectionLabel}><span>✳</span> THE BEAUTY OF BEGINNING</span>
-              <h2>One place.<br /><em>So much possibility.</em></h2>
-              <p>Start with the essentials, make it your own, and find your rhythm as you grow. There&apos;s room for every version of your idea here.</p>
+              <span className={styles.sectionLabel}><span>✳</span> HOW IT WORKS</span>
+              <h2>Open your shop<br /><em>in three steps.</em></h2>
+              <p>Build at your own pace. Your draft stays private until you publish.</p>
               <div className={styles.steps}>
                 <div><span>01</span><p><strong>Create your space</strong><small>Set up your account and give your store a name.</small></p></div>
-                <div><span>02</span><p><strong>Bring your ideas in</strong><small>Add products, customers, and the people you work with.</small></p></div>
-                <div><span>03</span><p><strong>Put it out there</strong><small>Publish your storefront and share your own link.</small></p></div>
+                <div><span>02</span><p><strong>Set up your catalog</strong><small>Add photos and prices, then set up payments and delivery.</small></p></div>
+                <div><span>03</span><p><strong>Launch your store</strong><small>Publish your storefront and share your own link.</small></p></div>
               </div>
-              <Link href="/register" className={styles.inlineLink}>Make your first move <ArrowUpRight size={18} /></Link>
+              <Link href="/register" className={styles.inlineLink}>Create your store <ArrowUpRight size={18} /></Link>
             </div>
           </div>
         </section>

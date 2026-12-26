@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNo
 import { cn } from '@/lib/format';
 
 export function Card({ children, className, ...props }: HTMLAttributes<HTMLElement>) {
-  return <section {...props} className={cn('min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm', className)}>{children}</section>;
+  return <section {...props} className={cn('snap-card min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm', className)}>{children}</section>;
 }
 
 export function Button({

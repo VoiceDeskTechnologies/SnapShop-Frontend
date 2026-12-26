@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import Dashboard from './(app)/dashboard/page';
+import AdminOverview from './admin/page';
+import { AdminShell } from '@/components/shell/admin-shell';
 import OrderDetailPage from './(app)/orders/[orderId]/page';
 import OrdersPage from './(app)/orders/page';
 import PaymentReview from './(app)/orders/payment-review/page';
@@ -15,17 +17,26 @@ import { createFashionThemeSections } from '@/lib/storefront-sections';
 import { defaultCatalogFilterSettings } from '@/lib/catalog-filter-settings';
 import { defaultStorefrontCartSettings } from '@/lib/storefront-cart';
 
+vi.mock('@/app/admin/actions', () => ({ switchAdminStore: async () => {} }));
 vi.mock('@/app/actions', () => ({
+  signOut: async () => {},
   fulfillOrder: async () => {}, retryFulfillmentEmail: async () => {},
   createManualOrder: async () => ({}), confirmManualPayment: async () => {},
 }));
 vi.mock('next/navigation', async importOriginal => ({
   ...await importOriginal<typeof import('next/navigation')>(), useRouter: () => ({ refresh: vi.fn() }),
+  usePathname: () => '/admin',
 }));
-vi.mock('@/lib/session', () => ({ getContext: async () => ({
+vi.mock('@/lib/session', () => ({ getIdentity: async () => ({ user: { name: 'Admin', email: 'owner@example.test' } }), getContext: async () => ({
   store: { id: 'demo', name: 'A'.repeat(100) }, user: { name: 'Owner' },
 }) }));
-vi.mock('@/lib/api', () => ({ api: async (path: string) => path.includes('/orders?') ? {
+vi.mock('@/lib/api', () => ({ api: async (path: string) => path === '/platform/me' ? {
+  ok: true, data: { authorized: true, role: 'Analyst', permissions: ['platform.dashboard.view', 'platform.merchants.view'] },
+} : path === '/me' ? { ok: true, data: { stores: [{ id: '1', name: 'S'.repeat(90), role: 'owner' }] } }
+: path.startsWith('/platform/overview?') ? { ok: true, data: {
+  metrics: { totalMerchants: 1250, activeStores: 984, newMerchants30d: 12, totalOrders: 25000, domainsPending: 17 },
+  series: [], recentMerchants: [{ id: '1', full_name: 'Merchant', email: 'x'.repeat(60) + '@example.test', created_at: '2026-01-01' }],
+} } : path.includes('/orders?') ? {
   ok: true, data: { total: 1, items: [{
     id: 'one', order_number: 1111, currency: 'USD', payment_method: 'Manual', payment_status: 'pending',
     fulfilment_status: 'unfulfilled', status: 'open', placed_at: '2026-01-01', total_cents: 2400,
@@ -65,6 +76,7 @@ const products = Array.from({ length: 6 }, (_, i) => ({
 const common = { storeName: 'Sample shop', policies: [], pages: [], products };
 
 async function renderFixture() {
+  const admin = await AdminShell({ children: await AdminOverview({ searchParams: Promise.resolve({}) }) });
   const review = await PaymentReview({ searchParams: Promise.resolve({}) });
   const orders = await OrdersPage({ searchParams: Promise.resolve({}) });
   const detail = await OrderDetailPage({ params: Promise.resolve({ orderId: 'order' }), searchParams: Promise.resolve({}) });
@@ -88,11 +100,15 @@ async function renderFixture() {
         catalogFilterSettings={defaultCatalogFilterSettings} cartSettings={defaultStorefrontCartSettings}
         headline="New arrivals" description="Our latest collection"/>
     </div>
+    {admin}
   </>);
 }
 
 it('renders the editor tools, page selector and accessible product rails', async () => {
   const markup = await renderFixture();
+  expect(markup).toContain('aria-label="Search workspace"');
+  expect(markup).toContain('href="/admin/merchants"');
+  expect(markup).not.toMatch(/href="\/admin\/(support|settings|themes)/);
   expect(markup).toContain('aria-controls="editor-panel"');
   expect(markup).toContain('aria-label="Order history"');
   expect(markup.indexOf('Payment received')).toBeGreaterThan(markup.indexOf('Order placed'));
@@ -115,6 +131,12 @@ it.runIf(process.env.CHROME_BIN)('keeps swipe gestures inside the rails on narro
       .map(name => readFileSync(join(chunks, name), 'utf8'))
       .sort((a,b) => Number(a.includes('.snap-workspace')) - Number(b.includes('.snap-workspace'))).join('\n');
     const fixture = '<style>' + styles + '</style>' + await renderFixture();
+    if (process.env.SNAPSHOP_ADMIN_PREVIEW === '1') {
+      const admin = await AdminShell({ children: await AdminOverview({ searchParams: Promise.resolve({}) }) });
+      writeFileSync(join(tmpdir(), 'snapshop-admin-preview.html'),
+        '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+        styles + '</style><body>' + renderToStaticMarkup(admin));
+    }
     if (process.env.SNAPSHOP_PHONE_CHECK === '1') {
       const page = await PaymentReview({ searchParams: Promise.resolve({}) });
       const markup = renderToStaticMarkup(<div className="snap-workspace"><main className="p-4">{page}</main></div>);
@@ -162,6 +184,13 @@ it.runIf(process.env.CHROME_BIN)('keeps swipe gestures inside the rails on narro
         const editor = doc.querySelector('.ssc-editor-shell');
         const check = (ok, label) => { if (!ok) failures.push(width + ' ' + label); };
         check(doc.documentElement.scrollWidth <= width, 'page');
+        const admin = doc.querySelector('.snap-admin main');
+        check(admin.scrollWidth <= admin.clientWidth, 'admin overview');
+        if (width < 600) {
+          const metrics = admin.querySelector('.snap-admin-metrics');
+          metrics.scrollLeft = metrics.scrollWidth;
+          check(metrics.scrollLeft > 0, 'admin metrics swipe');
+        }
         const review = doc.querySelector('#review');
         const totals = review.querySelector('[role="region"]');
         check(review.scrollWidth <= review.clientWidth, 'review width');

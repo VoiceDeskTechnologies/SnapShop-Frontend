@@ -181,3 +181,43 @@
 }
 .ssc-interactive [data-insert=before]::after { top: 0; }
 .ssc-interactive [data-insert=after]::after { bottom: 0; }
+
+/* Shared chrome stays outside the storefront preview and its theme styles. */
+:is(.snap-admin,.snap-merchant) { background:#f5f5f3; color:#232422; }
+:is(.snap-admin,.snap-merchant) > aside { position:sticky;top:0;height:100dvh;background:#fff;border-color:#e7e6e2; }
+:is(.snap-admin,.snap-merchant) > aside nav { min-height:0;overflow-y:auto;scrollbar-width:thin }
+:is(.snap-admin,.snap-merchant) > aside nav a { transition:background-color .15s; }
+:is(.snap-admin,.snap-merchant) > aside nav a[aria-current=page] { background:#282623;color:#fff;box-shadow:0 2px 4px #281e1014; }
+:is(.snap-admin,.snap-merchant) > aside nav a[aria-current=page] svg { color:#ffa07a }
+:is(.snap-admin,.snap-merchant) > div > header { min-height:64px; background:#fff;border-color:#e8e6e2 }
+:is(.snap-admin,.snap-merchant) > div > main {width:100%;min-width:0}
+.snap-admin > div > main {max-width:1560px;margin-inline:auto}
+:is(.snap-admin,.snap-merchant) .snap-page-header { align-items:center;gap:16px;margin-bottom:22px }
+:is(.snap-admin,.snap-merchant) .snap-page-header h1 {font-size:clamp(1.5rem,2.1vw,1.9rem);letter-spacing:-.04em;line-height:1.18;color:#242320}
+:is(.snap-admin,.snap-merchant) .snap-page-header p {color:#666661;line-height:1.5}
+:is(.snap-admin,.snap-merchant) .snap-card {border-color:#e4e3df;border-radius:16px;box-shadow:0 1px 3px #211c1508,0 2px 8px #211c1503}
+:is(.snap-admin,.snap-merchant) .snap-card h2 {letter-spacing:-.024em}
+.snap-admin .snap-card thead {background:#f8f8f7;color:#5b5a56}
+.snap-admin .snap-card :is(th,td) {padding:12px 14px;vertical-align:middle}
+.snap-admin .snap-card tbody tr:hover {background:#fff9f5}
+.snap-admin .snap-admin-metrics .snap-card {padding:18px}
+.snap-admin .snap-admin-metrics .snap-card>p:first-of-type {font-size:clamp(1.35rem,1.9vw,1.8rem);letter-spacing:-.045em;line-height:1.22;font-variant-numeric:tabular-nums}
+.snap-admin .snap-admin-metrics .snap-card:first-child {color:#fff;background:#262523;border-color:#262523}
+.snap-admin .snap-admin-metrics .snap-card:first-child :is(.text-gray-500,svg){color:#ffd4be}
+.snap-admin .snap-admin-metrics .snap-card>div {gap:6px}
+.snap-admin .snap-admin-metrics svg{flex-shrink:0}
+@media(min-width:640px) and (max-width:1150px){
+ .snap-admin .snap-admin-metrics {display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding-bottom:10px}
+ .snap-admin .snap-admin-metrics>* {flex:0 0 212px;scroll-snap-align:start}
+}
+@media(max-width:767px) {
+ :is(.snap-admin,.snap-merchant) .snap-page-header {align-items:flex-start;gap:12px;margin-bottom:18px}
+ :is(.snap-admin,.snap-merchant) .snap-page-header>* {max-width:100%}
+ :is(.snap-admin,.snap-merchant) .snap-page-header p {font-size:13px}
+ :is(.snap-admin,.snap-merchant) .snap-card.p-5 {padding:16px}
+ :is(.snap-admin,.snap-merchant) > div > header {gap:8px}
+ .snap-admin > div > header > div:first-child {gap:2px}
+ .snap-admin .snap-card > .flex {flex-wrap:wrap;gap:8px}
+ .snap-admin .snap-card :is(input:not([type=checkbox],[type=radio]),select,button){min-height:42px}
+}
+@media(max-width:374px){.snap-admin > div > header > div:first-child > span:last-child{display:none}}

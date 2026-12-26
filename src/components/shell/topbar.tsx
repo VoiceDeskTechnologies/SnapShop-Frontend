@@ -1,4 +1,6 @@
-import { Check, ChevronDown, LogOut, Plus, Search, Settings2, Shield } from 'lucide-react';
+import { NAV, SETTINGS_NAV } from './nav';
+import { WorkspaceSearch } from './workspace-search';
+import { Check, ChevronDown, LogOut, Plus, Settings2, Shield } from 'lucide-react';
 import Link from 'next/link';
 import { signOut, switchStore } from '@/app/actions';
 import type { AppContext } from '@/lib/session';
@@ -9,17 +11,13 @@ export function Topbar({ ctx, openOrders, storefrontPublished, snapPaymentsEnabl
   return (
     <header className="flex h-14 items-center gap-2 border-b border-gray-200 bg-white px-3 md:gap-3 md:px-4">
       <MobileNav openOrders={openOrders} storefrontPublished={storefrontPublished} storeSlug={ctx.store.slug} snapPaymentsEnabled={snapPaymentsEnabled} />
-      {/* Global search currently searches the product catalogue. */}
-      <form action="/products" role="search" className="relative min-w-12 max-w-xl flex-1">
-        <Search className="absolute left-3 top-2.5 size-4 text-gray-400" aria-hidden />
-        <input
-          name="q"
-          type="search"
-          aria-label="Search products"
-          placeholder="Search products…"
-          className="w-full min-w-0 rounded-lg border border-transparent bg-gray-100 py-2 pl-9 pr-3 text-sm focus:border-brand-500 focus:bg-white"
-        />
-      </form>
+      <WorkspaceSearch pages={[
+        ...[...NAV, SETTINGS_NAV].filter(item => item.implemented && (item.slug !== 'payouts' || snapPaymentsEnabled))
+          .map(({ href, label }) => ({ href, label })),
+        { href: '/orders/payment-review', label: 'Payment review' },
+        { href: '/online-store/editor', label: 'Website editor' },
+        { href: '/collections', label: 'Collections' },
+      ]}/>
 
       <details className="relative ml-auto">
         <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium hover:bg-gray-50">
