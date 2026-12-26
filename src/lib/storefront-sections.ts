@@ -1,6 +1,8 @@
 export type StorefrontSectionType = 'announcement' | 'header' | 'hero' | 'slideshow' | 'featured-products' | 'collection-grid' | 'collection-list' | 'fashion-categories' | 'rich-text' | 'image-text' | 'video' | 'image-gallery' | 'benefits' | 'faq' | 'testimonials' | 'product-ratings' | 'promotional-banner' | 'logo-showcase' | 'socials' | 'footer';
+import { commerceSlots } from '@snapshop/theme-contract';
 import { getDemoTheme } from './demo-themes';
 export interface StorefrontSection {
+  name?: string;
   id: string;
   type: StorefrontSectionType;
   enabled: boolean;
@@ -53,9 +55,15 @@ export function getLegacyThemeContract(themeId: string, name: string, version: s
     category: section.category,
     component: section.type,
     templates: [...storefrontSectionTemplates[section.type]],
-    settings: Object.entries(section.settings).map(([id, fallback]) => {
+    settings: Object.entries({
+      ...section.settings,
+      ...(['featured-products', 'collection-grid', 'collection-list'].includes(section.type)
+        ? { swipeOnMobile: true } : {}),
+      ...(!['header', 'footer'].includes(section.type)
+        ? { showOnMobile: true, showOnTablet: true, showOnDesktop: true } : {}),
+    }).map(([id, fallback]) => {
       const type = fieldTypes[id] ?? (typeof fallback === 'boolean' ? 'checkbox' : typeof fallback === 'number' ? 'number' : 'text');
-      const setting: Record<string, unknown> = { id, label: id.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()), type: storefrontSettingTypes[type], default: fallback, responsive: id === 'showOnMobile', dynamicSources: [] };
+      const setting: Record<string, unknown> = { id, label: id.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()), type: storefrontSettingTypes[type], default: fallback, responsive: ['swipeOnMobile', 'showOnMobile', 'showOnTablet', 'showOnDesktop'].includes(id), dynamicSources: [] };
       if (type === 'select') setting.options = (id === 'motion' ? ['still','scroll'] : id === 'align' ? ['left','center','right'] : []).map((value) => ({ label: value[0]!.toUpperCase() + value.slice(1), value }));
       if (type === 'number') setting.validation = { min: id === 'height' ? 28 : 0, max: id === 'columns' ? 6 : id === 'count' ? 100 : id === 'height' ? 2000 : 1000 };
       if (type === 'image') setting.dynamicSources = ['store','product','collection','page'];
@@ -76,10 +84,13 @@ export function getLegacyThemeContract(themeId: string, name: string, version: s
     groups: ['header','footer'],
     assignable: type === 'product' || type === 'collection',
   }]));
+  for (const slot of commerceSlots) {
+    templates[slot.key] = { ...templates[slot.type]!, name: slot.name, groups: [] };
+  }
   return {
     schemaVersion: 1,
     theme: { id: themeId, name, version, editorContract: '1.x', description: '' },
-    capabilities: { productTemplates: true, collectionTemplates: true, cartPresentation: ['page','drawer','popover'], appBlocks: false, appEmbeds: false, dynamicSources: [], customCss: false, responsiveOverrides: false },
+    capabilities: { productTemplates: true, collectionTemplates: true, cartPresentation: ['page','drawer','popover'], appBlocks: false, appEmbeds: false, dynamicSources: [], customCss: false, responsiveOverrides: true },
     templates,
     sectionGroups: {
       header: { type: 'header', name: 'Header', sections: [], shared: true },

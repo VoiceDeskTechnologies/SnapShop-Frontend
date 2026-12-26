@@ -7,7 +7,7 @@ const expected = [
   'mode', 'glow', 'techline', 'haven', 'freshmart', 'luxe', 'active', 'pixel', 'bloom', 'urban', 'craft',
   'vogue', 'monochrome', 'skinlab', 'sneakerhead', 'electron', 'casa', 'velocity', 'aurelia', 'nexus',
   'noir', 'impact', 'atelier', 'dynasty', 'hyperion', 'obsession', 'infinity',
-  'kaira', 'furni', 'gymlife', 'tailstore', 'electro', 'sarab', 'frozenyogurtshop', 'logistica', 'stylish',
+  'kaira', 'furni', 'gymlife', 'tailstore', 'electro', 'sarab', 'frozenyogurtshop', 'logistica', 'stylish', 'fashion-snapshop',
 ];
 
 describe('theme demo collection', () => {
@@ -15,7 +15,7 @@ describe('theme demo collection', () => {
     const themes = listDemoThemes();
     expect(themes.map((theme) => theme.slug).sort()).toEqual([...expected].sort());
     const compositions = new Set(themes.map((theme) => [theme.header, theme.hero, theme.section, theme.cards].join(':')));
-    expect(compositions.size).toBe(36);
+    expect(compositions.size).toBe(expected.length);
     for (const theme of themes) {
       expect(getDemoTheme(theme.slug)?.name).toBe(theme.name);
       const products = getShowcaseProducts(theme.industry);
