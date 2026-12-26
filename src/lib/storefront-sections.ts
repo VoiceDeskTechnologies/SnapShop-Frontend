@@ -144,7 +144,7 @@ export type FashionLayoutPreset = 'editorial-luxe' | 'bold-streetwear' | 'modern
 const fashionPhotos = {
   campaign: '/theme-assets/pretty-n-pink/photo-1529139574466-a303027c1d8b.jpg',
   woman: '/theme-assets/pretty-n-pink/photo-1539109136881-3be0616acf4b.jpg',
-  man: '/theme-assets/pretty-n-pink/photo-1506629905607-d9f0d2a4d42f.jpg',
+  man: '/theme-assets/pretty-n-pink/photo-1618354691373-d851c5c3a990.jpg',
   bag: '/theme-assets/pretty-n-pink/photo-1548036328-c9fa89d128fa.jpg',
   shoe: '/theme-assets/pretty-n-pink/photo-1542291026-7eec264c27ff.jpg',
 };

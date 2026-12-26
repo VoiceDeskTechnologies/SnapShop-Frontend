@@ -1,5 +1,5 @@
 import {
-  Banknote, BarChart3, Bot, CreditCard, Home, LayoutGrid, Megaphone, Settings, ShoppingCart, Store, Tag, Users, CircleHelp, type LucideIcon,
+  Bell, FileText, Globe, Settings2, Truck, Wallet, FolderOpen, Palette, Languages, Tags, Gift, Banknote, BarChart3, Bot, CreditCard, Home, LayoutGrid, Megaphone, Settings, ShoppingCart, Store, Tag, Users, CircleHelp, type LucideIcon,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -31,3 +31,22 @@ export const SETTINGS_NAV: NavItem = {
   slug: 'settings', label: 'Settings', href: '/settings', icon: Settings, implemented: true,
   description: 'Store details, taxes, shipping, payments, staff, domains and billing.',
 };
+
+export const SETTINGS_PAGES = [
+  { href: '/settings', label: 'General', icon: Settings2 },
+  { href: '/settings/payments', label: 'Payments', icon: Wallet },
+  { href: '/settings/shipping', label: 'Shipping & Delivery', icon: Truck },
+  { href: '/settings/taxes', label: 'Taxes', icon: CreditCard },
+  { href: '/settings/checkout', label: 'Checkout', icon: CreditCard },
+  { href: '/settings/domains', label: 'Domains', icon: Globe },
+  { href: '/settings/notifications', label: 'Notifications', icon: Bell },
+  { href: '/settings/users', label: 'Users & Permissions', icon: Users },
+  { href: '/settings/policies', label: 'Policies', icon: FileText },
+  { href: '/settings/files', label: 'Files', icon: FolderOpen },
+  { href: '/settings/brand', label: 'Brand', icon: Palette },
+  { href: '/settings/billing', label: 'Billing', icon: Banknote },
+  { href: '/settings/markets', label: 'Markets', icon: Globe },
+  { href: '/settings/languages', label: 'Languages', icon: Languages },
+  { href: '/settings/metafields', label: 'Metafields', icon: Tags },
+  { href: '/settings/gift-cards', label: 'Gift cards', icon: Gift },
+];

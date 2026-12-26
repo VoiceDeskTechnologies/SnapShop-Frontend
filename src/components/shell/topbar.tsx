@@ -1,4 +1,4 @@
-import { NAV, SETTINGS_NAV } from './nav';
+import { NAV, SETTINGS_NAV, SETTINGS_PAGES } from './nav';
 import { WorkspaceSearch } from './workspace-search';
 import { Check, ChevronDown, LogOut, Plus, Settings2, Shield } from 'lucide-react';
 import Link from 'next/link';
@@ -14,6 +14,7 @@ export function Topbar({ ctx, openOrders, storefrontPublished, snapPaymentsEnabl
       <WorkspaceSearch pages={[
         ...[...NAV, SETTINGS_NAV].filter(item => item.implemented && (item.slug !== 'payouts' || snapPaymentsEnabled))
           .map(({ href, label }) => ({ href, label })),
+        ...SETTINGS_PAGES.filter(item => item.href !== '/settings').map(({ href, label }) => ({ href, label: 'Settings / ' + label })),
         { href: '/orders/payment-review', label: 'Payment review' },
         { href: '/online-store/editor', label: 'Website editor' },
         { href: '/collections', label: 'Collections' },

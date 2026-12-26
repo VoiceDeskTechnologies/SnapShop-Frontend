@@ -221,3 +221,24 @@
  .snap-admin .snap-card :is(input:not([type=checkbox],[type=radio]),select,button){min-height:42px}
 }
 @media(max-width:374px){.snap-admin > div > header > div:first-child > span:last-child{display:none}}
+
+/* Keep installed-app controls with the app name on phones and tablets. */
+@media (max-width: 1279px) {
+  .snap-installed, .snap-installed tbody { display: block; }
+  .snap-installed thead { display: none; }
+  .snap-installed tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+  }
+  .snap-installed tr td { min-width: 0; padding: 0; overflow-wrap: anywhere; }
+  .snap-installed td:first-child, .snap-installed td:last-child { grid-column: 1 / -1; }
+  .snap-installed td:first-child a { font-size: 15px; }
+  .snap-installed td:first-child p { white-space: normal; font-size: 12px; }
+  .snap-installed td:nth-child(4)::before { content: 'Version '; }
+  .snap-installed td:nth-child(5)::before { content: 'Installed '; }
+  .snap-installed td:last-child > div { flex-wrap: wrap; justify-content: start; align-items: start; }
+  .snap-installed td:last-child a { flex: 1; justify-content: center; }
+}

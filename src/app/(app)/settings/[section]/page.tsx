@@ -72,7 +72,7 @@ function ProviderCard({ field, value }: { field: SettingsField; value: string | 
   const enabled = value === true || value === 'true';
   return <label htmlFor={id} className="group flex min-h-[96px] cursor-pointer items-center gap-3 rounded-xl border border-gray-200 bg-white p-3.5 transition hover:border-gray-300 hover:shadow-sm has-[:checked]:border-brand-300 has-[:checked]:bg-brand-50/40">
     <span aria-hidden="true" className={`grid ${imageSrc ? 'h-12 w-[88px] bg-white ring-1 ring-gray-200' : `size-12 ${provider.tile}`} shrink-0 place-items-center rounded-xl px-1 text-[11px] font-extrabold tracking-tight`}>
-      {imageSrc ? <Image src={imageSrc} alt="" width={160} height={56} className="max-h-9 max-w-[82px] object-contain" />
+      {imageSrc ? <Image unoptimized src={imageSrc} alt="" width={160} height={56} className="max-h-9 max-w-[82px] object-contain" />
         : PROVIDER_LOGOS[providerLogoKey(field.key)] ? (() => { const logo = PROVIDER_LOGOS[providerLogoKey(field.key)]!; return <svg viewBox="0 0 24 24" className="size-7" fill={`#${logo.hex}`}><path d={logo.path} /></svg>; })() : provider.short}
     </span>
     <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-gray-900">{provider.name}</span><span className="mt-1 block text-xs leading-4 text-gray-500">{field.help}</span></span>
@@ -121,13 +121,13 @@ export default async function StoreSettingsSectionPage({ params }: { params: Pro
           const wide = providerOptions.length > 0 || group.title.includes('Knutsford');
           return <Card key={group.title} className={wide ? 'xl:col-span-2' : ''}>
             <div className="mb-4"><h2 className="font-semibold text-gray-900">{group.title}</h2><p className="mt-1 text-sm leading-5 text-gray-500">{group.description}</p></div>
-            {providerOptions.length > 0 && <div className="grid gap-3 md:grid-cols-2">{providerOptions.map((field) => <ProviderCard key={field.key} field={field} value={values[field.key]} />)}</div>}
-            {standardFields.length > 0 && <div className={`${providerOptions.length ? 'mt-5 border-t border-gray-100 pt-5 ' : ''}grid gap-4 md:grid-cols-2`}>{standardFields.map((field) => <div key={field.key} className={field.type === 'textarea' ? 'md:col-span-2' : ''}><SettingInput field={field} value={values[field.key]} /></div>)}</div>}
+            {providerOptions.length > 0 && <div className="grid gap-3 xl:grid-cols-2">{providerOptions.map((field) => <ProviderCard key={field.key} field={field} value={values[field.key]} />)}</div>}
+            {standardFields.length > 0 && <div className={`${providerOptions.length ? 'mt-5 border-t border-gray-100 pt-5 ' : ''}grid gap-4 xl:grid-cols-2`}>{standardFields.map((field) => <div key={field.key} className={field.type === 'textarea' ? 'xl:col-span-2' : ''}><SettingInput field={field} value={values[field.key]} /></div>)}</div>}
           </Card>;
         })}
       </div>
     </ActionForm>
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4 xl:grid-cols-2">
       {section.notes.map((note) => <Card key={note.title}><div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">{note.title}</h2><p className="mt-2 text-sm leading-6 text-gray-600">{note.body}</p></div><Badge value="info" /></div></Card>)}
     </div>
     <Card className="flex flex-wrap items-center justify-between gap-4 bg-gray-50">

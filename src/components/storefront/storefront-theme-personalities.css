@@ -38,7 +38,9 @@
 .ssc-theme-fashion-snapshop .ssc-brand{font-size:20px;font-weight:900;letter-spacing:-.055em}
 .ssc-theme-fashion-snapshop .ssc-hero{min-height:clamp(430px,48vw,650px);background-color:#261c1a;background-position:center 35%;background-size:cover}
 .ssc-theme-fashion-snapshop .ssc-hero-image:after{background:linear-gradient(90deg,#171312e8 0%,#171312aa 44%,#17131218 100%)}
-.ssc-theme-fashion-snapshop .ssc-hero-copy{color:#fff}
+.ssc-theme-fashion-snapshop .ssc-hero-has-image .ssc-hero-copy{color:#fff}
+.ssc-theme-fashion-snapshop .ssc-hero:not(.ssc-hero-has-image){background-color:#f2eae4;color:#292521}
+.ssc-theme-fashion-snapshop .ssc-hero:not(.ssc-hero-has-image) .ssc-hero-copy{color:inherit}
 .ssc-theme-fashion-snapshop .ssc-hero h1{max-width:650px;font-size:clamp(52px,8vw,105px);font-weight:900;letter-spacing:-.075em;line-height:.86;text-transform:uppercase}
 .ssc-theme-fashion-snapshop .ssc-button{border-radius:4px;background:#fa806b;color:#181616;font-weight:800;text-transform:uppercase}
 .ssc-theme-fashion-snapshop .ssc-products{background:#fffafa}
