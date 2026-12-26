@@ -212,7 +212,7 @@ export async function createManualOrder(_: FormState, formData: FormData): Promi
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Check the order details.' };
   const { store } = await getContext();
   const result = await api<{ order: { order_number: number } }>(`/stores/${store.id}/orders`, { method: 'POST', body: { ...parsed.data, email: parsed.data.email || null } });
-  if (!result.ok) return { error: result.error === 'invalid_order_products' ? 'One or more selected products are no longer available.' : `Could not create the order (${result.error}).` };
+  if (!result.ok) return { error: result.error === 'insufficient_inventory' ? 'There is not enough stock to create this paid order. Reduce the quantity or update inventory.' : result.error === 'invalid_order_products' ? 'One or more selected products are no longer available.' : `Could not create the order (${result.error}).` };
   revalidatePath('/orders'); revalidatePath('/customers'); revalidatePath('/dashboard');
   return { success: `Order #${result.data.order.order_number} created.`, orderNumber: result.data.order.order_number };
 }
@@ -1164,13 +1164,23 @@ export async function saveStorefrontDesign(_: FormState, formData: FormData): Pr
 }
 
 export async function publishStorefront(): Promise<FormState> {
+  return publishDraft();
+}
+
+export async function publishEditorDraft(expectedVersion: number) {
+  if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0) return { error: 'Invalid draft revision.' };
+  return publishDraft(expectedVersion);
+}
+
+async function publishDraft(expectedVersion?: number): Promise<FormState & { version?: number }> {
   const { store } = await getContext();
-  const res = await api(`/stores/${store.id}/storefront/publish`, { method: 'POST' });
+  const res = await api<{ version: number }>(`/stores/${store.id}/storefront/publish`, { method: 'POST', body: { expectedVersion } });
+  if (!res.ok && res.status === 409) return { error: 'Another session changed this draft. Reload and review it before publishing.' };
   if (!res.ok) return { error: `Could not publish storefront (${res.error}).` };
   revalidatePath('/online-store');
   revalidatePath('/online-store/editor');
   revalidatePath('/online-store/code');
-  return { success: 'Storefront published.' };
+  return { success: 'Storefront published.', version: res.data.version };
 }
 
 export async function saveThemeCode(_: FormState, formData: FormData): Promise<FormState> {
