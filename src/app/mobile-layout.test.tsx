@@ -1,0 +1,165 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, it, vi } from 'vitest';
+import Dashboard from './(app)/dashboard/page';
+import OrderDetailPage from './(app)/orders/[orderId]/page';
+import OrdersPage from './(app)/orders/page';
+import { VisualEditor } from './(app)/online-store/editor/visual-editor';
+import { StorefrontCanvas } from '@/components/storefront/storefront-canvas';
+import { createFashionThemeSections } from '@/lib/storefront-sections';
+import { defaultCatalogFilterSettings } from '@/lib/catalog-filter-settings';
+import { defaultStorefrontCartSettings } from '@/lib/storefront-cart';
+
+vi.mock('@/app/actions', () => ({
+  fulfillOrder: async () => {}, retryFulfillmentEmail: async () => {},
+  createManualOrder: async () => ({}), confirmManualPayment: async () => {},
+}));
+vi.mock('next/navigation', async importOriginal => ({
+  ...await importOriginal<typeof import('next/navigation')>(), useRouter: () => ({ refresh: vi.fn() }),
+}));
+vi.mock('@/lib/session', () => ({ getContext: async () => ({
+  store: { id: 'demo', name: 'A'.repeat(100) }, user: { name: 'Owner' },
+}) }));
+vi.mock('@/lib/api', () => ({ api: async (path: string) => path.includes('/orders?') ? {
+  ok: true, data: { total: 1, items: [{
+    id: 'one', order_number: 1111, currency: 'USD', payment_method: 'Manual', payment_status: 'pending',
+    fulfilment_status: 'unfulfilled', status: 'open', placed_at: '2026-01-01', total_cents: 2400,
+    email: 'buyer@example.test', customer_note: 'A'.repeat(100),
+  }] },
+} : path.endsWith('/order-products') ? { ok: true, data: { items: [] } } : ({
+  ok: true, data: {
+    order: {
+      id: 'order', order_number: 1234, currency: 'USD', payment_method: 'stripe', payment_status: 'partially_refunded',
+      refunded_cents: 600, refund_pending: false,
+      fulfilment_status: 'partial', status: 'open', placed_at: '2026-01-01', paid_at: '2026-01-02',
+      subtotal_cents: 2400, total_cents: 2400, shipping_cents: 0, tax_cents: 0, discount_cents: 0,
+      customer_note: 'N'.repeat(250), email: 'customer@example.test',
+    },
+    items: [{ id: 'line', title: 'P'.repeat(120), quantity: 2, unit_price_cents: 1200 }],
+    fulfillments: [{ id: 'first', created_at: '2026-01-03', tracking_number: 'T'.repeat(120),
+      notification_status: 'skipped', items: [{ order_item_id: 'line', quantity: 1 }] }],
+    currency: 'USD', setupChecklist: [], series: [], previousSeries: [], topProducts: [],
+    metrics: Object.fromEntries(['totalSales','orders','visitors','conversionRate'].map(key =>
+      [key, { value: 10, change: null }])),
+    recentOrders: [{ id: '1', order_number: 1, email: 'buyer@example.com', total_cents: 2400,
+      currency: 'USD', payment_status: 'paid', fulfilment_status: 'unfulfilled', placed_at: '2026-01-01' }],
+  },
+}) }));
+
+const sections = createFashionThemeSections('New arrivals', 'Our latest collection');
+const products = Array.from({ length: 6 }, (_, i) => ({
+  id: String(i), title: 'Cotton shirt ' + i, price: '$24', href: '/products/' + i,
+}));
+const common = { storeName: 'Sample shop', policies: [], pages: [], products };
+
+async function renderFixture() {
+  const orders = await OrdersPage({ searchParams: Promise.resolve({}) });
+  const detail = await OrderDetailPage({ params: Promise.resolve({ orderId: 'order' }), searchParams: Promise.resolve({}) });
+  const dashboard = await Dashboard({ searchParams: Promise.resolve({ from: '2026-01-01', to: '2026-01-10' }) });
+  return renderToStaticMarkup(<>
+    <StorefrontCanvas {...common} theme="fashion-snapshop" sections={[...sections, {
+      id: 'responsive-message', type: 'rich-text', enabled: true,
+      settings: { heading: 'A'.repeat(100), element_heading_mobile_size: 23, element_heading_tablet_size: 31, element_heading_desktop_size: 43 },
+    }, {
+      id: 'desktop-message', type: 'announcement', enabled: true,
+      settings: { text: 'Desktop only', showOnMobile: false, showOnTablet: false },
+    }]} base="/shop/sample"/>
+    <div className="snap-workspace">
+      <main className="p-4">{dashboard}</main>
+      <div id="order-list" className="p-4">{orders}</div>
+      <div id="order-detail" className="p-4">{detail}</div>
+      <VisualEditor {...common} storeSlug="sample" storeUrl="/shop/sample" currency="USD"
+        customCodeActive={false} design={{ theme: 'fashion-snapshop', layout: 'bold-streetwear' }}
+        homeLayoutSaved initialSections={sections} pageSectionLayouts={{}} contentPages={[]}
+        catalogFilterSettings={defaultCatalogFilterSettings} cartSettings={defaultStorefrontCartSettings}
+        headline="New arrivals" description="Our latest collection"/>
+    </div>
+  </>);
+}
+
+it('renders the editor tools, page selector and accessible product rails', async () => {
+  const markup = await renderFixture();
+  expect(markup).toContain('aria-controls="editor-panel"');
+  expect(markup).toContain('aria-label="Order history"');
+  expect(markup.indexOf('Payment received')).toBeGreaterThan(markup.indexOf('Order placed'));
+  expect(markup.indexOf('Shipment created')).toBeGreaterThan(markup.indexOf('Payment received'));
+  expect(markup).not.toContain('Shipment email sent');
+  expect(markup).toContain('max="18.00"');
+  expect(markup).toContain('aria-haspopup="listbox"');
+  expect(markup).toContain('class="ssc-product-grid" role="region"');
+});
+
+// Set CHROME_BIN after next build. Measure the actual generated CSS at CSS pixel widths.
+it.runIf(process.env.CHROME_BIN)('keeps swipe gestures inside the rails on narrow screens', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'snapshop-layout-'));
+  try {
+    const chunks = '.next/static/chunks';
+    const styles = readdirSync(chunks).filter(name => name.endsWith('.css'))
+      .map(name => readFileSync(join(chunks, name), 'utf8'))
+      .sort((a,b) => Number(a.includes('.snap-workspace')) - Number(b.includes('.snap-workspace'))).join('\n');
+    const fixture = '<style>' + styles + '</style>' + await renderFixture();
+    const file = join(dir, 'layout.html');
+    writeFileSync(file, `<!doctype html><body><script>
+      const failures = [];
+      for (const width of [320, 360, 390, 430, 768, 900, 1280]) {
+        const frame = document.createElement('iframe');
+        frame.width = width;
+        frame.height = 780;
+        document.body.append(frame);
+        const doc = frame.contentDocument;
+        doc.open();
+        doc.write('<!doctype html>' + ${JSON.stringify(fixture).replaceAll('<', '\\u003c')});
+        doc.close();
+        const editor = doc.querySelector('.ssc-editor-shell');
+        const check = (ok, label) => { if (!ok) failures.push(width + ' ' + label); };
+        check(doc.documentElement.scrollWidth <= width, 'page');
+        const views = doc.querySelector('nav[aria-label="Order views"]');
+        check(views.clientWidth > 0 && views.clientWidth <= width, 'order tabs');
+        if (width === 320) {
+          views.scrollLeft = views.scrollWidth;
+          check(views.scrollLeft > 0 && doc.documentElement.scrollLeft === 0, 'order tab swipe');
+        }
+        for (const el of doc.querySelectorAll('#order-detail, #order-detail [aria-label="Order history"], #order-detail form')) {
+          check(el.scrollWidth <= el.clientWidth + 1, 'order ' + el.tagName);
+        }
+        const heading = doc.querySelector('[data-section-id="responsive-message"] [data-element="heading"]');
+        const fontSize = frame.contentWindow.getComputedStyle(heading).fontSize;
+        const canvasWidth = heading.closest('.ssc-storefront').clientWidth;
+        check(fontSize === (canvasWidth <= 760 ? '23px' : canvasWidth <= 1024 ? '31px' : '43px'), 'font ' + fontSize);
+        check(heading.scrollWidth <= heading.clientWidth + 1, 'heading overflow');
+        const message = doc.querySelector('[data-section-id="desktop-message"]');
+        check(Boolean(message.offsetWidth) === (width > 1024), 'responsive visibility');
+        for (const selector of ['.ssc-editor-topbar', '.ssc-editor-device-preview']) {
+          const el = doc.querySelector(selector);
+          check(el.clientWidth > 0 && el.scrollWidth <= el.clientWidth, selector);
+        }
+        for (const selector of ['.ssc-editor-rail', '.ssc-product-grid', '.snap-metrics']) {
+          if (width > 600) continue;
+          const el = doc.querySelector(selector);
+          el.scrollLeft = el.scrollWidth;
+          check(el.scrollLeft > 0 && doc.documentElement.scrollLeft === 0, selector);
+        }
+        if (width < 600) {
+          const grid = doc.querySelector('.ssc-product-grid');
+          grid.closest('.ssc-section-wrap').dataset.mobileGrid = 'true';
+          check(grid.scrollWidth <= grid.clientWidth, 'grid override');
+        }
+        editor.dataset.toolsOpen = 'true';
+        const panel = doc.querySelector('#editor-panel');
+        check(panel.clientWidth > 0 && panel.scrollWidth <= panel.clientWidth, 'panel');
+        frame.remove();
+      }
+      document.body.textContent = failures.join(', ') || 'layout passed';
+    </script>`);
+    const html = execFileSync(process.env.CHROME_BIN!, ['--headless', '--disable-gpu',
+      '--no-first-run', '--disable-background-networking', '--user-data-dir=' + dir,
+      '--dump-dom', pathToFileURL(file).href], { encoding: 'utf8', timeout: 45000, windowsHide: true });
+    expect(html).toContain('<body>layout passed</body>');
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
+}, 60000);
