@@ -39,7 +39,7 @@ export async function AdminShell({ children }: { children: ReactNode }) {
     : item.icon==='security' ? {...item,badge:errorSummary?.ok?errorSummary.data.count:0} : item);
   const initials = (user.name ?? user.email ?? '?').slice(0, 2).toUpperCase();
   const stores = me.ok ? me.data.stores : [];
-  return <div className="flex min-h-screen bg-gray-50">
+  return <div className="snap-workspace flex min-h-screen bg-gray-50">
     <aside className="hidden w-60 shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
       <div className="flex h-14 items-center px-4"><Link href="/dashboard" aria-label="SnapShop" className="flex items-center gap-2"><SnapShopLogo markClassName="grid size-[34px] place-items-center rounded-[11px] bg-brand-500 text-brand-foreground [transform:rotate(-7deg)] [&_svg]:[transform:rotate(7deg)]" wordmarkClassName="font-extrabold tracking-[-1.5px]" dotClassName="text-brand-700" /></Link></div>
       <div className="px-3 py-2"><span className="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700">Admin View · {access.data.role}</span></div>

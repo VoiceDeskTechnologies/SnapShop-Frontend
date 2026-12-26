@@ -76,7 +76,7 @@ function readQuantities(raw: string): Quantities | null {
 export function ShoppingBagProvider({ storeSlug, products, currency, settings = defaultStorefrontCartSettings, themeClass = '', previewViewport, children }: {
   storeSlug: string; products: BagProduct[]; currency: string; settings?: StorefrontCartSettings; themeClass?: string; previewViewport?: 'desktop' | 'tablet' | 'mobile'; children: ReactNode;
 }) {
-  const key = `snapshop-bag:${storeSlug}`;
+  const key = previewViewport ? `snapshop-preview-bag:${storeSlug}` : `snapshop-bag:${storeSlug}`;
   const subscribe = useCallback((notify: () => void) => {
     window.addEventListener('storage', notify); window.addEventListener(eventName, notify);
     return () => { window.removeEventListener('storage', notify); window.removeEventListener(eventName, notify); };
@@ -90,7 +90,8 @@ export function ShoppingBagProvider({ storeSlug, products, currency, settings = 
   const [message, setMessage] = useState<string | null>(null);
 
   const serverCartUrl = `/api/storefront/${encodeURIComponent(storeSlug)}/cart`;
-  const serverCartEnabled = !storeSlug.startsWith('theme-preview-');
+  const serverCartEnabled = !previewViewport && !storeSlug.startsWith('theme-preview-');
+  const pendingSync = useRef<Promise<void> | null>(null);
   const serverItems = useCallback((next: Quantities) => {
     return Object.entries(next).flatMap<ServerCartItem>(([id, quantity]) => {
       const variantId = id.match(/::([0-9a-f-]{36})$/i)?.[1];
@@ -100,12 +101,17 @@ export function ShoppingBagProvider({ storeSlug, products, currency, settings = 
   }, []);
   const syncServer = useCallback((next: Quantities) => {
     if (!serverCartEnabled) return;
-    void fetch(serverCartUrl, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: serverItems(next) }), credentials: 'same-origin' }).catch(() => {});
+    // Wait for the initial session cookie and preserve order across rapid quantity changes.
+    pendingSync.current = (pendingSync.current ?? Promise.resolve()).then(async () => {
+      const response = await fetch(serverCartUrl, { method: 'PUT', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ items: serverItems(next) }), credentials: 'same-origin' });
+      if (!response.ok) throw Error('Cart sync failed');
+    }).catch(() => setMessage('Your bag is saved on this device. We could not sync it with the store.'));
   }, [serverCartEnabled, serverCartUrl, serverItems]);
   useEffect(() => {
     if (!serverCartEnabled) return;
     let cancelled = false;
-    void fetch(serverCartUrl, { credentials: 'same-origin', cache: 'no-store' }).then(async (response) => {
+    pendingSync.current = fetch(serverCartUrl, { credentials: 'same-origin', cache: 'no-store' }).then(async (response) => {
       if (!response.ok) return;
       const result = await response.json() as { quantities?: unknown };
       if (cancelled || changedBeforeSync.current || !result.quantities || typeof result.quantities !== 'object' || Array.isArray(result.quantities)) return;
@@ -134,14 +140,14 @@ export function ShoppingBagProvider({ storeSlug, products, currency, settings = 
     if (amount <= 0) delete next[id]; else next[id] = amount;
     if (write(next) && delta > 0) {
       const handle = product?.href.split('/products/')[1]?.split(/[?#]/)[0];
-      trackStorefrontEvent(storeSlug, 'add_to_cart', { productHandle: handle?.replace(/[^a-z0-9-]/g, '').slice(0, 120), quantity: amount });
+      if (serverCartEnabled) trackStorefrontEvent(storeSlug, 'add_to_cart', { productHandle: handle?.replace(/[^a-z0-9-]/g, '').slice(0, 120), quantity: amount });
       if (settings.autoOpenAfterAdd) setOpen(true);
     }
   }
   function clear() { if (write({})) setOpen(false); }
 
   const value = { quantities, products, currency, storeSlug, settings, open, setOpen, update, clear, message, previewViewport };
-  return <BagContext.Provider value={value}><StorefrontAnalyticsTracker slug={storeSlug}/>{themeClass ? <div className={themeClass}>{children}</div> : children}<CartSurface themeClass={themeClass} /></BagContext.Provider>;
+  return <BagContext.Provider value={value}>{serverCartEnabled && <StorefrontAnalyticsTracker slug={storeSlug}/>}{themeClass ? <div className={themeClass}>{children}</div> : children}<CartSurface themeClass={themeClass} /></BagContext.Provider>;
 }
 
 export function useShoppingBag() { return useContext(BagContext); }

@@ -5,7 +5,7 @@ import { Building2, LoaderCircle, WalletCards } from 'lucide-react';
 import { formatMoney } from '@/lib/format';
 import type { ManualPaymentMethod } from '@/lib/manual-payment-banks';
 
-interface CheckoutData { address: object; shippingRateId: string | null; cart: { variantId?: string; productHandle?: string; quantity: number }[]; discountCode?: string; orderNote?: string; termsAccepted?: boolean }
+interface CheckoutData { checkoutAttemptId?: string; address: object; shippingRateId: string | null; cart: { variantId?: string; productHandle?: string; quantity: number }[]; discountCode?: string; orderNote?: string; termsAccepted?: boolean }
 interface CheckoutPreferences { termsAcceptance: boolean }
 export interface ManualOrderResult { orderId: string; orderNumber: number; paymentMethod: ManualPaymentMethod }
 
@@ -29,7 +29,7 @@ export function ManualPaymentOption({ slug, data, checkout, currency, totalCents
     if (checkout.termsAcceptance && !data.termsAccepted) { onError('Accept the store policies before placing your order.'); return; }
     setPlacing(true); onError('');
     try {
-      const response = await fetch(`/api/storefront/${encodeURIComponent(slug)}/manual-orders`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: data.cart, address: data.address, shippingRateId: data.shippingRateId, discountCode: data.discountCode ?? '', orderNote: data.orderNote ?? '', termsAccepted: data.termsAccepted ?? false, manualMethodId: selectedId }) });
+      const response = await fetch(`/api/storefront/${encodeURIComponent(slug)}/manual-orders`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: data.cart, address: data.address, shippingRateId: data.shippingRateId, discountCode: data.discountCode ?? '', orderNote: data.orderNote ?? '', termsAccepted: data.termsAccepted ?? false, manualMethodId: selectedId, checkoutAttemptId: data.checkoutAttemptId }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.ok || !result.orderId || !result.paymentMethod) throw new Error(result.error === 'manual_payment_unavailable' ? 'This payment option is no longer available. Refresh and choose another method.' : 'Your order could not be created. Please try again.');
       onPlaced({ orderId: result.orderId, orderNumber: result.orderNumber, paymentMethod: result.paymentMethod });

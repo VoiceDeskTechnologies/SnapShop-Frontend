@@ -26,7 +26,7 @@ export function Topbar({ ctx, openOrders, storefrontPublished, snapPaymentsEnabl
           <span className="max-w-16 truncate sm:max-w-32">{ctx.store.name}</span>
           <ChevronDown className="size-4" aria-hidden />
         </summary>
-        <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
+        <div className="absolute right-0 z-20 mt-2 max-w-[calc(100vw-5rem)] w-64 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
           <p className="px-2 py-1 text-xs font-medium uppercase text-gray-400">Your stores</p>
           {ctx.stores.map((s) => (
             <form key={s.id} action={switchStore}>

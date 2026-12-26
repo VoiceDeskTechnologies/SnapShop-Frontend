@@ -18,7 +18,7 @@ interface CartLine { variantId?: string; productHandle?: string; quantity: numbe
 export interface CheckoutCatalogProduct { handle: string; title: string; price_cents: string | null; image_id: string | null; image_alt: string | null; variants: { id: string; title: string; price_cents: string; image_id?: string | null; image_alt?: string | null }[] }
 interface Quote { currency: string; subtotalCents: number; discountCents: number; discountCode: string | null; shippingCents: number; taxCents: number; taxRatePercent: number; totalCents: number; shippingRates: { id: string; name: string; priceCents: number; deliveryEstimate: string }[]; selectedShippingRate: { id: string; name: string } | null; lines: { variantId: string; title: string; variantTitle: string; quantity: number; unitPriceCents: number }[] }
 export interface CheckoutPreferences { contactMethod: 'email' | 'phone'; requireLastName: boolean; requireShippingAddress: boolean; companyField: boolean; orderNotes: boolean; marketingConsent: boolean; termsAcceptance: boolean; inventoryReservation: 'at_order' | 'at_payment'; accountRequirement: 'optional' | 'disabled'; termsPolicy: { handle: string; title: string } | null; appearance: { showLogo: boolean; logoImageId: string | null; logoAlt: string; logoWidth: number; background: string; panel: string; accent: string; text: string } }
-interface CheckoutData { address: Address; shippingRateId: string | null; cart: CartLine[]; discountCode?: string; orderNote?: string; termsAccepted?: boolean }
+interface CheckoutData { checkoutAttemptId?: string; address: Address; shippingRateId: string | null; cart: CartLine[]; discountCode?: string; orderNote?: string; termsAccepted?: boolean }
 interface PayPalConfig { clientId: string; merchantId: string; currency: string; sdkUrl: string; clientToken: string | null; attributionId: string | null }
 interface PayPalButtonInstance { render(selector: HTMLElement): Promise<void> }
 interface PayPalField { render(selector: string): void }
@@ -100,7 +100,7 @@ export function ShippingStep({ slug, storeName, currency, countryCode, checkout,
   }
   function goToCheckout() {
     if (quote && (quote.shippingRates.length === 0 || selected)) {
-      sessionStorage.setItem(checkoutKey(slug), JSON.stringify({ address, shippingRateId: selected || null, cart, orderNote: '', termsAccepted: false } satisfies CheckoutData));
+      sessionStorage.setItem(checkoutKey(slug), JSON.stringify({ checkoutAttemptId: crypto.randomUUID?.(), address, shippingRateId: selected || null, cart, orderNote: '', termsAccepted: false } satisfies CheckoutData));
       router.push(`/shop/${encodeURIComponent(slug)}/checkout`);
     }
   }

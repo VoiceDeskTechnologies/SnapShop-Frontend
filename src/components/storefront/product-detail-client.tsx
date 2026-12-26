@@ -63,7 +63,7 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
   function addToBag() {
     if (!bag || !selected || selected.available < quantity) return;
     const id = selected.id ? `${handle}::${selected.id}` : handle;
-    for (let count = 0; count < quantity; count += 1) bag.update(id, 1);
+    bag.update(id, quantity);
     setNotice(`${quantity} ${quantity === 1 ? 'item' : 'items'} added to your bag.`);
   }
 

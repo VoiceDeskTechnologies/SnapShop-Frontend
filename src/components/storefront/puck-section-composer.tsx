@@ -1,5 +1,6 @@
 'use client';
 
+import '@puckeditor/core/no-external.css';
 import { Puck, type Config, type Data } from '@puckeditor/core';
 import type { StorefrontSection, StorefrontSectionType } from '@/lib/storefront-sections';
 import { storefrontSectionCatalog } from '@/lib/storefront-sections';
