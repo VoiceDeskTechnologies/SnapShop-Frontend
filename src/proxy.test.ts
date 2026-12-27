@@ -14,6 +14,26 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('public landing and protected dashboard', () => {
+  it('skips the custom store lookup on known app deployments', async () => {
+    const lookup = vi.fn();
+    vi.stubGlobal('fetch', lookup);
+    vi.stubEnv('NEXT_PUBLIC_WEB_URL', 'https://merchant.example.com/');
+    vi.stubEnv('VERCEL_PROJECT_PRODUCTION_URL', 'shop-admin.vercel.app');
+    for (const host of ['merchant.example.com', 'shop-admin.vercel.app']) {
+      await proxy(new NextRequest('https://' + host + '/'));
+      await proxy(new NextRequest('https://' + host + '/login'));
+    }
+    expect(lookup).not.toHaveBeenCalled();
+    expect(auth.getUser).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['/api/public/plans', '/theme-assets/craft-hero.webp', '/pricing'])(
+    'serves public resources without a user lookup on %s', async path => {
+      const response = await proxy(new NextRequest('http://localhost:3000' + path));
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+      expect(auth.getUser).not.toHaveBeenCalled();
+    });
+
   it.each(['cart', 'checkout/quote', 'newsletter', 'stripe/payment-intents', 'paypal/orders'])(
     'keeps guest storefront requests out of merchant sign-in for %s', async path => {
       const response = await proxy(new NextRequest('http://localhost:3000/api/storefront/sample/' + path, { method: 'POST' }));

@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronDown, Eye, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import Link from 'next/link';
+import { NavigationLink as Link } from '@/components/ui/navigation-link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/format';

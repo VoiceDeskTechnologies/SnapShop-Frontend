@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { api } from './api';
@@ -24,32 +25,41 @@ export interface AppContext {
   platformPermissions: string[];
 }
 
-export async function getIdentity() {
+export const getIdentity = cache(async function getIdentity() {
   const supabase = await createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
   const metadata = user.user_metadata ?? {};
   const address = metadata.address && typeof metadata.address === 'object' ? metadata.address as AppContext['user']['address'] : null;
-  return { user: { id: user.id, email: user.email ?? null, name: (metadata.full_name as string | undefined) ?? null, businessName: (metadata.business_name as string | undefined) ?? (metadata.store_name as string | undefined) ?? null, country: (metadata.country_code as string | undefined) ?? address?.country_code ?? null, address, heardAboutUs: (metadata.heard_about_us as string | undefined) ?? null, heardAboutUsOther: (metadata.heard_about_us_other as string | undefined) ?? null } };
-}
+  return { onboardingComplete: Boolean(metadata.onboarding_complete), user: { id: user.id, email: user.email ?? null, name: (metadata.full_name as string | undefined) ?? null, businessName: (metadata.business_name as string | undefined) ?? (metadata.store_name as string | undefined) ?? null, country: (metadata.country_code as string | undefined) ?? address?.country_code ?? null, address, heardAboutUs: (metadata.heard_about_us as string | undefined) ?? null, heardAboutUsOther: (metadata.heard_about_us_other as string | undefined) ?? null } };
+});
 
-/** Resolves the signed-in user and active store, redirecting to login/onboarding when needed. */
-export async function getContext(): Promise<AppContext> {
-  const { user } = await getIdentity();
+// React shares these promises within one server render only. Store changes and
+// subsequent requests always resolve membership and permissions afresh.
+const getPlatform = cache(() => api<{ authorized: boolean; permissions: string[] }>('/platform/me'));
 
-  const me = await api<{ user: { id: string; email: string | null }; stores: StoreSummary[] }>('/me');
+export const getContext = cache(async function getContext() {
+  const [{ user, onboardingComplete }, me, jar] = await Promise.all([
+    getIdentity(),
+    api<{ stores: StoreSummary[] }>('/me'),
+    cookies(),
+  ]);
   if (!me.ok) throw new Error(`SnapShop API error: ${me.error}`);
-  const platform = await api<{ authorized: boolean; permissions: string[] }>('/platform/me');
-  if (me.data.stores.length === 0 && !(platform.ok && platform.data.authorized)) redirect('/onboarding');
-
-  const wanted = (await cookies()).get(STORE_COOKIE)?.value;
+  const wanted = jar.get(STORE_COOKIE)?.value;
   const store = me.data.stores.find((s) => s.id === wanted) ?? me.data.stores[0];
-  if (!store) redirect('/admin');
+  if (!store) {
+    const platform = await getPlatform();
+    if (platform.ok && platform.data.authorized) redirect('/admin');
+    redirect(onboardingComplete ? '/onboarding' : '/welcome');
+  }
+  return { user, stores: me.data.stores, store };
+});
+
+export const getWorkspaceContext = cache(async function getWorkspaceContext(): Promise<AppContext> {
+  const [context, platform] = await Promise.all([getContext(), getPlatform()]);
   return {
-    user,
-    stores: me.data.stores,
-    store,
+    ...context,
     platformAdmin: platform.ok && platform.data.authorized,
     platformPermissions: platform.ok ? platform.data.permissions : [],
   };
-}
+});

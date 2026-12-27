@@ -284,3 +284,20 @@
   .snap-installed td:last-child > div { flex-wrap: wrap; justify-content: start; align-items: start; }
   .snap-installed td:last-child a { flex: 1; justify-content: center; }
 }
+
+/* Pending states keep the original button or link dimensions. */
+a:has(> [data-navigation-pending]) {
+  cursor: progress;
+  opacity: .72;
+  box-shadow: inset 0 -2px currentColor;
+}
+button:disabled[aria-busy="true"] {
+  cursor: progress;
+  opacity: .7;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:disabled[aria-busy="true"] {
+    animation: snap-saving 1s ease-in-out infinite alternate;
+  }
+  @keyframes snap-saving { to { opacity: .45; } }
+}

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowDown, ArrowUpRight, Sparkles } from 'lucide-react';
@@ -19,8 +20,12 @@ const faqs = [
   { question: 'What does yearly billing mean?', answer: 'The yearly option shows an equivalent per-month amount based on a year paid upfront. The monthly option is the full month-to-month reference amount.' },
 ];
 
-export default async function PricingPage() {
+async function LivePricing() {
   const result = await publicApi<{ plans: PricingCatalogPlan[] }>('/public/billing/plans');
+  return result.ok ? <PricingPlans plans={result.data.plans} /> : <p role="status" className="text-center text-sm text-gray-600">Plans are temporarily unavailable. Please try again shortly.</p>;
+}
+
+export default function PricingPage() {
   return <div className={styles.pricingPage}>
     <header className={styles.header}>
       <div className={styles.headerInner}>
@@ -44,7 +49,7 @@ export default async function PricingPage() {
         </div>
       </section>
       <section className={styles.planSection} aria-label="SnapShop pricing plans">
-        {result.ok ? <PricingPlans plans={result.data.plans} /> : <p role="status" className="text-center text-sm text-gray-600">Plans are temporarily unavailable. Please try again shortly.</p>}
+        <Suspense fallback={<p role="status" className="text-center text-sm text-gray-600">Loading plans...</p>}><LivePricing /></Suspense>
       </section>
       <section className={styles.faqSection} aria-labelledby="pricing-faq-title">
         <div className={styles.faqHeading}><h2 id="pricing-faq-title">Good to know.</h2><p>A few useful details before you choose your next step.</p></div>

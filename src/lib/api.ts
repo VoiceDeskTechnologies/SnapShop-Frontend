@@ -1,15 +1,20 @@
 import 'server-only';
+import { cache } from 'react';
 import { createSupabaseServer } from './supabase/server';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
 
-/** Calls the SnapShop REST API with the signed-in user's access token. Server-side only. */
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<ApiResult<T>> {
+const accessToken = cache(async () => {
   const supabase = await createSupabaseServer();
   const { data: { session } } = await supabase.auth.getSession();
-  const token = session?.access_token;
+  return session?.access_token;
+});
+
+/** Calls the SnapShop REST API with the signed-in user's access token. Server-side only. */
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<ApiResult<T>> {
+  const token = await accessToken();
   if (!token) return { ok: false, status: 401, error: 'unauthenticated' };
   try {
     const res = await fetch(`${API_URL}/v1${path}`, {

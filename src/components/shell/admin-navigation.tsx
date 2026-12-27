@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { NavigationLink as Link } from '@/components/ui/navigation-link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AppWindow, Banknote, Building2, CreditCard, Globe2, LayoutDashboard, LifeBuoy, Megaphone, Palette, Settings2, Shield, ShoppingCart } from 'lucide-react';

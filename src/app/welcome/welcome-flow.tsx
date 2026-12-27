@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Compass, Heart, LayoutTemplate, Palette, Package, Sparkles, Store, Users, WandSparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Compass, Heart, LayoutTemplate, Palette, Package, Sparkles, Store, Users, WandSparkles } from 'lucide-react';
 import { SnapShopLogo } from '@/components/brand/snapshop-logo';
 import { createSupabaseBrowser } from '@/lib/supabase/client';
 
@@ -21,7 +21,7 @@ const questions = [
 const icons = [Store, Compass, Palette] as const;
 const marks = [Package, LayoutTemplate, WandSparkles, Heart, Users] as const;
 
-export function WelcomeFlow({ name, storeName }: { name: string; storeName: string }) {
+export function WelcomeFlow({ storeName }: { name: string; storeName: string }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<string[][]>([[], [], []]);
@@ -45,9 +45,8 @@ export function WelcomeFlow({ name, storeName }: { name: string; storeName: stri
     const { data: { user }, error: updateError } = await supabase.auth.getUser();
     if (!user || updateError) { setBusy(false); setError('Your session needs a refresh. Log in again and we’ll pick up here.'); return; }
     const { error: saveError } = await supabase.auth.updateUser({ data: { ...user.user_metadata, onboarding_complete: true, onboarding_interests: { business: answers[0], priorities: answers[1], aesthetic: answers[2] } } });
-    setBusy(false);
-    if (saveError) { setError('Your choices could not be saved yet. Please try once more.'); return; }
-    router.push(`/onboarding?storeName=${encodeURIComponent(storeName)}`); router.refresh();
+    if (saveError) { setBusy(false); setError('Your choices could not be saved yet. Please try once more.'); return; }
+    router.push(`/onboarding?storeName=${encodeURIComponent(storeName)}`);
   }
 
   async function skip() {
@@ -56,9 +55,8 @@ export function WelcomeFlow({ name, storeName }: { name: string; storeName: stri
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setBusy(false); setError('Your session needs a refresh. Log in again and we’ll pick up here.'); return; }
     const { error: saveError } = await supabase.auth.updateUser({ data: { ...user.user_metadata, onboarding_complete: true, onboarding_interests: { business: [], priorities: [], aesthetic: [] } } });
-    setBusy(false);
-    if (saveError) { setError('We could not save this just yet. Please try once more.'); return; }
-    router.push(`/onboarding?storeName=${encodeURIComponent(storeName)}`); router.refresh();
+    if (saveError) { setBusy(false); setError('We could not save this just yet. Please try once more.'); return; }
+    router.push(`/onboarding?storeName=${encodeURIComponent(storeName)}`);
   }
 
   return <main className="min-h-screen overflow-hidden bg-[#f6f1ec] text-gray-950">

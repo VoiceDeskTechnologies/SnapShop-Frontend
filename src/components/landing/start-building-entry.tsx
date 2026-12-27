@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes }
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
-import { createSupabaseBrowser } from '@/lib/supabase/client';
+import { loadAuthClient, preloadAuth } from '@/lib/supabase/load-client';
 import { CountrySelect } from '@/components/forms/country-currency-fields';
 
 type Step = 'email' | 'login' | 'name' | 'business' | 'address' | 'password';
@@ -65,24 +65,31 @@ export function StartBuildingEntry() {
     if (details.password.length < 8) { setError('Choose a password with at least 8 characters.'); return; }
     if (details.password !== details.confirmPassword) { setError('Those passwords do not match yet.'); return; }
     setBusy(true);
-    const supabase = createSupabaseBrowser();
+    const supabase = await loadAuthClient();
+    if (!supabase) {
+      setBusy(false);
+      setError('Could not load the account service. Please refresh and try again.');
+      return;
+    }
     const address = { line1: details.line1.trim(), line2: details.line2.trim(), city: details.city.trim(), region: details.region.trim(), postal_code: details.postalCode.trim(), country_code: details.country };
     const { data, error: signUpError } = await supabase.auth.signUp({ email: email.trim(), password: details.password, options: { data: { full_name: details.fullName.trim(), business_name: details.businessName.trim(), store_name: details.businessName.trim(), address, country_code: details.country, onboarding_complete: false } } });
+    if (signUpError) { setBusy(false); setError(signUpError.message); return; }
+    if (data.session) { router.push(`/welcome?storeName=${encodeURIComponent(details.businessName.trim())}`); return; }
     setBusy(false);
-    if (signUpError) { setError(signUpError.message); return; }
-    if (data.session) { router.push(`/welcome?storeName=${encodeURIComponent(details.businessName.trim())}`); router.refresh(); return; }
     setNotice('Your account is reserved. Check your inbox to confirm your email, then sign in to finish your store setup. Your 14-day trial starts now.');
   }
 
   async function logIn(event: FormEvent) {
     event.preventDefault(); setError(''); setBusy(true);
-    const supabase = createSupabaseBrowser();
-    const { data, error: loginError } = await supabase.auth.signInWithPassword({ email: email.trim(), password: loginPassword });
+    const supabase = await loadAuthClient();
+    if (!supabase) {
+      setBusy(false);
+      setError('Could not load the account service. Please refresh and try again.');
+      return;
+    }
+    const { error: loginError } = await supabase.auth.signInWithPassword({ email: email.trim(), password: loginPassword });
     if (loginError) { setBusy(false); setError(loginError.message); return; }
-    const account = await fetch('/api/auth/account-status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accessToken: data.session.access_token }) }).then((response) => response.ok ? response.json() as Promise<{ hasStores: boolean }> : null).catch(() => null);
-    const hasStores = account?.hasStores ?? false;
-    const next = hasStores ? '/dashboard' : data.user.user_metadata.onboarding_complete ? '/onboarding' : '/welcome';
-    router.replace(next); router.refresh();
+    router.replace('/dashboard');
   }
 
   const stepNumber = step === 'name' ? 1 : step === 'business' ? 2 : step === 'address' ? 3 : 4;
@@ -90,7 +97,7 @@ export function StartBuildingEntry() {
 
   return <>
     <div className="mt-7 w-full max-w-[490px]">
-      <form onSubmit={checkEmail} className="flex min-w-0 items-center gap-1 rounded-full border border-[#d9d2cc] bg-white p-1.5 pl-4 shadow-[0_6px_22px_#6338140d] focus-within:border-[#b14624] focus-within:ring-4 focus-within:ring-orange-100 sm:pl-6">
+      <form onFocus={preloadAuth} onSubmit={checkEmail} className="flex min-w-0 items-center gap-1 rounded-full border border-[#d9d2cc] bg-white p-1.5 pl-4 shadow-[0_6px_22px_#6338140d] focus-within:border-[#b14624] focus-within:ring-4 focus-within:ring-orange-100 sm:pl-6">
         <label className="sr-only" htmlFor="start-building-email">Email address</label>
         <input id="start-building-email" type="email" required maxLength={254} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" className="w-0 min-w-0 flex-1 bg-transparent py-2 text-base text-stone-900 placeholder:text-stone-500 focus-visible:shadow-none focus-visible:outline-none"/>
         <button type="submit" disabled={busy} className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-[#24201f] px-3 text-sm font-semibold text-white transition hover:bg-[#8f3e23] disabled:opacity-60 sm:min-h-12 sm:px-6">

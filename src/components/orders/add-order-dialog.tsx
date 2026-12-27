@@ -1,7 +1,6 @@
 'use client';
 
 import { useActionState, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Plus, X, Trash2, ShoppingBag } from 'lucide-react';
 import { createManualOrder, type FormState } from '@/app/actions';
 import { formatMoney } from '@/lib/format';
@@ -31,15 +30,13 @@ export function AddOrderDialog({ products }: { products: CatalogVariant[] }) {
     defaultValues: { email: '', firstName: '', lastName: '', phone: '', paymentStatus: 'pending' },
     mode: 'onBlur',
   });
-  const router = useRouter();
   const total = useMemo(() => lines.reduce((sum, line) => sum + (products.find((product) => product.variant_id === line.variantId)?.price_cents ?? 0) * line.quantity, 0), [lines, products]);
 
   useEffect(() => {
     if (state.orderNumber) {
       setOpen(false); // eslint-disable-line react-hooks/set-state-in-effect -- Close only after the server confirms creation.
-      router.refresh();
     }
-  }, [state.orderNumber, router]); // eslint-disable-line react-hooks/set-state-in-effect -- Close the dialog after the server action confirms the order was created.
+  }, [state.orderNumber]);
 
   const updateLine = (index: number, change: Partial<Line>) => setLines((current) => current.map((line, i) => i === index ? { ...line, ...change } : line));
 

@@ -1,7 +1,7 @@
 import { NAV, SETTINGS_NAV, SETTINGS_PAGES } from './nav';
 import { WorkspaceSearch } from './workspace-search';
 import { Check, ChevronDown, LogOut, Plus, Settings2, Shield } from 'lucide-react';
-import Link from 'next/link';
+import { NavigationLink as Link } from '@/components/ui/navigation-link';
 import { Dropdown } from '@/components/ui/dropdown';
 import { signOut, switchStore } from '@/app/actions';
 import type { AppContext } from '@/lib/session';

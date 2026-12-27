@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { SETTINGS_PAGES } from './nav';
-import Link from 'next/link';
+import { NavigationLink as Link } from '@/components/ui/navigation-link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/format';
 

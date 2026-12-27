@@ -12,7 +12,6 @@ function routeStorefront(request: NextRequest, slug: string) {
     }
     return new NextResponse(null, { status: 404 });
   }
-  if (pathname.startsWith('/theme-assets/') || pathname === '/icon.svg') return NextResponse.next();
   const url = request.nextUrl.clone();
   url.pathname = prefix + (pathname === '/' ? '' : pathname);
   return NextResponse.rewrite(url);
@@ -20,12 +19,20 @@ function routeStorefront(request: NextRequest, slug: string) {
 
 // Refreshes the Supabase session cookie and gates the merchant dashboard behind authentication.
 export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (path === '/icon.svg' || path.startsWith('/theme-assets/')) return NextResponse.next();
+
   const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
   const storefrontHost = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.snapshop\.com$/i.exec(request.nextUrl.hostname);
   if (storefrontHost) return routeStorefront(request, storefrontHost[1]!.toLowerCase());
 
   const hostname = request.nextUrl.hostname.toLowerCase();
-  const platformHost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.snapshop.com') || hostname.endsWith('.snapshop.app');
+  const webUrl = process.env.NEXT_PUBLIC_WEB_URL;
+  const configuredHosts = [
+    webUrl && URL.canParse(webUrl) ? new URL(webUrl).hostname : undefined,
+    process.env.RENDER_EXTERNAL_HOSTNAME, process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ];
+  const platformHost = configuredHosts.includes(hostname) || hostname === 'snapshop.app' || hostname === 'snapshop.com' || hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.snapshop.com') || hostname.endsWith('.snapshop.app');
   const publicStoreApi = request.nextUrl.pathname.startsWith('/api/storefront/');
   if (!platformHost && !request.nextUrl.pathname.startsWith('/_next/') && (publicStoreApi || !request.nextUrl.pathname.startsWith('/api/')) && /^[a-z0-9.-]+$/.test(hostname)) {
     try {
@@ -39,7 +46,9 @@ export async function proxy(request: NextRequest) {
     } catch { /* Unmapped custom hostnames continue through normal app routing. */ }
   }
 
-  if (request.nextUrl.pathname === '/' || publicStoreApi) return NextResponse.next();
+  if (path === '/' || publicStoreApi || path === '/api/public/plans' || path === '/pricing' ||
+      path.startsWith('/theme-demos/') ||
+      path === '/api/auth/account-status' || path === '/api/auth/email-status') return NextResponse.next();
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

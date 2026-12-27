@@ -1,11 +1,10 @@
 import Image from 'next/image';
-import Link from 'next/link';
+import { NavigationLink as Link } from '@/components/ui/navigation-link';
 import { ArrowUpRight, Bot, Check, Globe2, Package, Send, Sparkles, Store, Users, WandSparkles } from 'lucide-react';
 import { StoreBuilder } from '@/components/landing/store-builder';
 import { MobileMenu } from '@/components/ui/mobile-menu';
 import { SnapShopLogo } from '@/components/brand/snapshop-logo';
-import { PricingPlans, type PricingCatalogPlan } from '@/components/pricing/pricing-plans';
-import { publicApi } from '@/lib/public-api';
+import { LandingPricing } from '@/components/landing/landing-pricing';
 import pricingStyles from '@/components/pricing/pricing.module.css';
 import styles from './landing.module.css';
 import { CustomerVoice } from '@/components/landing/customer-voice';
@@ -36,8 +35,7 @@ const features = [
   },
 ];
 
-export default async function LandingPage() {
-  const pricing = await publicApi<{ plans: PricingCatalogPlan[] }>('/public/billing/plans');
+export default function LandingPage() {
   return (
     <div className={styles.landing}>
       <header className={styles.header}>
@@ -124,7 +122,7 @@ export default async function LandingPage() {
               <h2 id="landing-pricing-title">A plan for your <em>next chapter.</em></h2>
               <p>Start with the essentials, then choose more room for your team as your business grows.</p>
             </div>
-            {pricing.ok ? <PricingPlans compact plans={pricing.data.plans} /> : <p className="text-center text-sm text-gray-600">Plan prices are temporarily unavailable.</p>}
+            <LandingPricing />
             <div className="mt-7 text-center"><Link href="/pricing" className="text-sm font-semibold text-brand-700 underline underline-offset-4">Explore plan details and FAQs</Link></div>
           </div>
         </section>

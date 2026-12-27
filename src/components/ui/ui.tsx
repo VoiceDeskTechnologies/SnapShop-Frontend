@@ -1,32 +1,11 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import type { HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/format';
 
 export function Card({ children, className, ...props }: HTMLAttributes<HTMLElement>) {
   return <section {...props} className={cn('snap-card min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm', className)}>{children}</section>;
 }
 
-export function Button({
-  variant = 'primary',
-  className,
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'dark' }) {
-  const styles = {
-    primary: 'bg-brand-500 text-brand-foreground hover:bg-brand-hover',
-    secondary: 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50',
-    danger: 'border border-red-200 bg-white text-red-700 hover:bg-red-50',
-    dark: 'bg-gray-900 text-white hover:bg-black',
-  }[variant];
-  return (
-    <button
-      {...props}
-      className={cn(
-        'inline-flex max-w-full min-h-11 sm:min-h-9 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50',
-        styles,
-        className,
-      )}
-    />
-  );
-}
+export { Button } from './button';
 
 export function Field({ label, error, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
   return (

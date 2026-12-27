@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { Sidebar } from '@/components/shell/sidebar';
 import { Topbar } from '@/components/shell/topbar';
 import { api } from '@/lib/api';
-import { getContext } from '@/lib/session';
+import { getWorkspaceContext } from '@/lib/session';
 import { PlatformAnnouncements } from '@/components/platform-announcements';
 import { SubscriptionAccessGate, type SubscriptionAccess } from '@/components/subscription-access-gate';
 import Link from 'next/link';
@@ -10,22 +10,20 @@ import { Clock3 } from 'lucide-react';
 import { GlobalBackButton } from '@/components/shell/global-back-button';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const ctx = await getContext();
-  const [orders, storefront, subscriptionAccess] = await Promise.all([
-    api<{ unfulfilledOrders: number }>(`/stores/${ctx.store.id}/overview?days=1`),
-    api<{ published_at: string | null }>(`/stores/${ctx.store.id}/storefront`),
-    api<SubscriptionAccess>(`/stores/${encodeURIComponent(ctx.store.id)}/billing/access`),
+  const ctx = await getWorkspaceContext();
+  const base = `/stores/${encodeURIComponent(ctx.store.id)}`;
+  const [summary, subscriptionAccess] = await Promise.all([
+    api<{ openOrders: number; storefrontPublished: boolean; snapPaymentsEnabled: boolean }>(base + '/workspace-summary'),
+    api<SubscriptionAccess>(base + '/billing/access'),
   ]);
-  const paymentSettings = await api<{ values: Record<string, unknown> }>(`/stores/${ctx.store.id}/settings/payments`);
-  const snapPaymentsEnabled = paymentSettings.ok && (paymentSettings.data.values.payment_snap_enabled === true || paymentSettings.data.values.payment_snap_enabled === 'true');
-  const openOrders = orders.ok ? orders.data.unfulfilledOrders : 0;
-  const storefrontPublished = storefront.ok && storefront.data.published_at !== null;
+  const { openOrders, storefrontPublished, snapPaymentsEnabled } = summary.ok ? summary.data
+    : { openOrders: 0, storefrontPublished: false, snapPaymentsEnabled: false };
   return <SubscriptionAccessGate access={subscriptionAccess.ok ? subscriptionAccess.data : null}>
     <div className="snap-workspace snap-merchant flex min-h-screen">
       <Sidebar openOrders={openOrders} storefrontPublished={storefrontPublished} storeSlug={ctx.store.slug} snapPaymentsEnabled={snapPaymentsEnabled} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar ctx={ctx} openOrders={openOrders} storefrontPublished={storefrontPublished} snapPaymentsEnabled={snapPaymentsEnabled} />
-        <main className="flex-1 p-4 md:p-8"><PlatformAnnouncements storeId={ctx.store.id}/>{subscriptionAccess.ok && subscriptionAccess.data.isTrial && subscriptionAccess.data.canAccessWorkspace && subscriptionAccess.data.trialEndsAt && <TrialBanner trialEndsAt={subscriptionAccess.data.trialEndsAt}/>}<GlobalBackButton />{children}</main>
+        <main className="flex-1 p-4 md:p-8"><Suspense fallback={null}><PlatformAnnouncements storeId={ctx.store.id}/></Suspense>{subscriptionAccess.ok && subscriptionAccess.data.isTrial && subscriptionAccess.data.canAccessWorkspace && subscriptionAccess.data.trialEndsAt && <TrialBanner trialEndsAt={subscriptionAccess.data.trialEndsAt}/>}<GlobalBackButton />{children}</main>
       </div>
     </div>
   </SubscriptionAccessGate>;

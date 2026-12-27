@@ -27,15 +27,17 @@ const items: (AdminNavItem & { permission: string })[] = [
 ];
 
 export async function AdminShell({ children }: { children: ReactNode }) {
-  const { user } = await getIdentity();
-  const [access, me] = await Promise.all([
+  const [{ user }, access, me] = await Promise.all([
+    getIdentity(),
     api<{ authorized: boolean; role: string | null; permissions: string[] }>('/platform/me'),
     api<{ stores: { id: string; name: string; role: string }[] }>('/me'),
   ]);
   if (!access.ok || !access.data.authorized) redirect('/dashboard');
   const permissions = new Set(access.data.permissions);
-  const supportSummary = permissions.has('platform.support.view') ? await api<{ new: number }>('/platform/support/summary') : null;
-  const errorSummary = permissions.has('platform.errors.view') ? await api<{count:number}>('/platform/error-logs/unread-count') : null;
+  const [supportSummary, errorSummary] = await Promise.all([
+    permissions.has('platform.support.view') ? api<{ new: number }>('/platform/support/summary') : null,
+    permissions.has('platform.errors.view') ? api<{ count: number }>('/platform/error-logs/unread-count') : null,
+  ]);
   const navItems = items.filter((item) => permissions.has(item.permission)).map((item) => item.icon === 'support'
     ? { ...item, badge: supportSummary?.ok ? supportSummary.data.new : 0 }
     : item.icon==='security' ? {...item,badge:errorSummary?.ok?errorSummary.data.count:0} : item);
