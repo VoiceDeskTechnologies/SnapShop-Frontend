@@ -32,7 +32,7 @@ export default async function TaxesSettingsPage() {
     <ActionForm action={saveStoreSettings} submitLabel="Save tax settings" resetOnSuccess={false}>
       <input type="hidden" name="section" value="taxes" />
       <input type="hidden" name="tax_price_behavior" value={typeof values.tax_price_behavior === 'string' ? values.tax_price_behavior : 'exclusive'} />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,.8fr)]">
+      <div className="grid gap-5 @min-[56rem]/settings:grid-cols-[minmax(0,1.55fr)_minmax(280px,.8fr)]">
         <div className="space-y-5">
           <Card className="!p-0">
             <div className="flex items-start gap-3 border-b border-gray-100 px-5 py-4 sm:px-6"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff0e9] text-[#c45d3d]"><Globe2 size={19}/></span><div><h2 className="font-semibold text-gray-900">Tax regions</h2><p className="mt-1 text-sm text-gray-500">Choose which destinations use your store’s manual tax rate.</p></div></div>
@@ -54,7 +54,7 @@ export default async function TaxesSettingsPage() {
 
           <Card>
             <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gray-100 text-gray-700"><ReceiptText size={19}/></span><div><h2 className="font-semibold text-gray-900">Fallback tax rate</h2><p className="mt-1 text-sm text-gray-500">Used only for a selected country with no rate in the public datasets below.</p></div></div>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="mt-5 grid gap-4 @min-[36rem]/settings:grid-cols-2">
               <label className="block text-sm font-medium text-gray-800">Tax rate
                 <span className="relative mt-1.5 block"><input name="tax_rate_percent" type="number" min="0" max="99.999" step="0.001" defaultValue={rate} placeholder="e.g. 15" className="block w-full rounded-lg border border-gray-300 px-3 py-2.5 pr-9 text-sm outline-none focus:border-[#FFA07A] focus:ring-2 focus:ring-[#FFA07A]/20"/><span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">%</span></span>
                 <span className="mt-1.5 block text-xs text-gray-500">Published rates take precedence whenever available. This fallback is not used for the United States.</span>

@@ -18,10 +18,10 @@ export function SettingsNav() {
     if (rect.left < bounds.left || rect.right > bounds.right) list.scrollLeft += rect.left - bounds.left;
     if (rect.top < bounds.top || rect.bottom > bounds.bottom) list.scrollTop += rect.top - bounds.top;
   }, [pathname]);
-  return <nav aria-label="Settings" className="lg:sticky lg:top-4 lg:w-56 lg:shrink-0 lg:self-start">
+  return <nav aria-label="Settings" className="xl:sticky xl:top-4 xl:w-56 xl:shrink-0 xl:self-start">
     <h2 className="mb-3 text-lg font-semibold">Settings</h2>
     <p className="mobile-swipe-hint">Swipe to explore settings</p>
-    <ul ref={rail} className="flex gap-1 overflow-x-auto overscroll-x-contain [&>li]:shrink-0 pb-2 lg:max-h-[calc(100vh-8rem)] lg:flex-col lg:overflow-y-auto lg:pb-0" aria-label="Settings sections, scroll horizontally to explore" tabIndex={0}>
+    <ul ref={rail} className="flex gap-1 overflow-x-auto overscroll-x-contain [&>li]:shrink-0 pb-2 xl:max-h-[calc(100vh-8rem)] xl:flex-col xl:overflow-y-auto xl:pb-0" aria-label="Settings sections, scroll horizontally to explore" tabIndex={0}>
       {SETTINGS_PAGES.map((item) => {
         const active = item.href === '/settings' ? pathname === '/settings' : pathname === item.href || pathname.startsWith(`${item.href}/`);
         return <li key={item.href}>

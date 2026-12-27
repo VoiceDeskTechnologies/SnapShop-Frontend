@@ -7,8 +7,11 @@
   overflow-wrap: anywhere;
 }
 
-.snap-workspace :where(main, form, fieldset, label, .grid > *, .flex > *) {
+/* Let explicit minimum widths on controls take precedence over layout defaults. */
+@layer base {
+ .snap-workspace :where(main, form, fieldset, label, .grid > *, .flex > *) {
   min-width: 0;
+ }
 }
 
 .snap-workspace :where(input, select, textarea, video, iframe, pre) {
@@ -16,6 +19,45 @@
 }
 
 .snap-workspace pre { overflow: auto; }
+.snap-workspace .snap-card.p-0:has(> .snap-filters) { padding: 0; }
+.snap-workspace .snap-card .snap-filters > label:has(select) select { flex: 1; }
+@media (max-width: 480px) {
+  .snap-filters > label:has(select), .snap-filters > select { flex-grow: 1; }
+}
+.snap-workspace :is(button, summary, [role=tab], .snap-page-header a, th) {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.snap-workspace :is(button, label, a, summary) > svg { flex-shrink: 0; }
+.snap-workspace :is([role=tablist], nav.overflow-x-auto) > a { flex: none; }
+.snap-workspace table :is(th, td) { overflow-wrap: break-word; }
+.snap-workspace table th { white-space: nowrap; }
+.snap-workspace table :is(a, button) { overflow-wrap: normal; }
+.snap-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .625rem;
+  min-width: 0;
+}
+.snap-filters > :is(label, input:not([type=hidden]), select, button) {
+  min-height: 2.5rem;
+  max-width: 100%;
+}
+.snap-filters > .snap-query {
+  flex: 1 1 14rem;
+  min-width: min(100%, 12rem);
+  max-width: 100%;
+}
+.snap-filters label > input { min-width: 0; }
+.snap-filters > .snap-query > input:not([type=hidden]) { min-height: 2.5rem; }
+.snap-filters > label:has(select) { display: inline-flex; align-items: center; }
+.snap-filters > label:has(select) select { min-width: 0; }
+
+.snap-filters > button { flex: none; width: fit-content; white-space: nowrap; }
+.snap-filters > label:focus-within:has(select) { border-color: var(--color-brand-500); }
+.snap-filters > label:has(select:focus-visible) { outline: 2px solid var(--color-brand-700); }
+.snap-filters > label select:focus-visible { box-shadow: none; }
 .snap-page-header > :last-child.flex { flex-wrap: wrap; }
 .ssc-editor-rail { overflow-y: auto; }
 .ssc-editor-sidebar { overscroll-behavior: contain; }
@@ -214,7 +256,7 @@
  :is(.snap-admin,.snap-merchant) .snap-page-header {align-items:flex-start;gap:12px;margin-bottom:18px}
  :is(.snap-admin,.snap-merchant) .snap-page-header>* {max-width:100%}
  :is(.snap-admin,.snap-merchant) .snap-page-header p {font-size:13px}
- :is(.snap-admin,.snap-merchant) .snap-card.p-5 {padding:16px}
+ :is(.snap-admin,.snap-merchant) .snap-card.p-5:not(.p-0) {padding:16px}
  :is(.snap-admin,.snap-merchant) > div > header {gap:8px}
  .snap-admin > div > header > div:first-child {gap:2px}
  .snap-admin .snap-card > .flex {flex-wrap:wrap;gap:8px}

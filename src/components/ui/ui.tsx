@@ -56,7 +56,7 @@ const BADGE: Record<string, string> = {
 
 export function Badge({ value }: { value: string }) {
   return (
-    <span className={cn('inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize', BADGE[value] ?? 'bg-gray-100 text-gray-700')}>
+    <span className={cn('inline-flex shrink-0 items-center self-start rounded-full px-2 py-0.5 text-xs font-medium capitalize', BADGE[value] ?? 'bg-gray-100 text-gray-700')}>
       {value.replace(/_/g, ' ')}
     </span>
   );

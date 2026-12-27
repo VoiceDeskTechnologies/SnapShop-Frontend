@@ -64,7 +64,7 @@ export default async function OnlineStorePage() {
         {storefront.data.published_at && <Badge value="published" />}
       </div>
       <Card className="overflow-hidden p-0">
-        <div className="grid md:grid-cols-[1.2fr_1fr]">
+        <div className="grid lg:grid-cols-[1.2fr_1fr]">
           <div className="min-h-56 bg-gray-100">
             {storefront.data.published_at
               ? <iframe title={`${ctx.store.name} current published theme`} src={`/shop/${encodeURIComponent(ctx.store.slug)}`} className="h-64 w-full bg-white" />
