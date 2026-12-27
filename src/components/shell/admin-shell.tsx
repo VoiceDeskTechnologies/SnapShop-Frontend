@@ -1,6 +1,7 @@
 import { WorkspaceSearch } from './workspace-search';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { Dropdown } from '@/components/ui/dropdown';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, LogOut, Shield, Store } from 'lucide-react';
 import { signOut } from '@/app/actions';
@@ -52,7 +53,7 @@ export async function AdminShell({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-2 md:hidden"><AdminNavigation items={navItems} mobile/><SnapShopLogo markClassName="grid size-8 place-items-center rounded-lg bg-brand-500 text-brand-foreground" wordmarkClassName="font-extrabold tracking-tight" dotClassName="text-brand-700" /></div>
         <WorkspaceSearch admin pages={navItems.map(({ label, href }) => ({ label, href }))}/>
         <span className="ml-auto hidden items-center gap-2 text-xs font-semibold text-stone-600 lg:flex"><Shield size={15}/>Platform administration</span>
-        <details className="relative lg:ml-0 ml-auto"><summary aria-label="Account menu" className="grid size-9 cursor-pointer list-none place-items-center rounded-full bg-brand-500 text-sm font-semibold text-brand-foreground">{initials}</summary>
+        <Dropdown className="relative lg:ml-0 ml-auto"><summary aria-label="Account menu" className="grid size-9 cursor-pointer list-none place-items-center rounded-full bg-brand-500 text-sm font-semibold text-brand-foreground">{initials}</summary>
           <div className="absolute right-0 z-20 mt-2 max-h-[75dvh] max-w-[calc(100vw-2rem)] overflow-y-auto w-64 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
             <p className="truncate px-2 py-1 text-sm font-medium">{user.name ?? 'Account'}</p><p className="truncate px-2 pb-2 text-xs text-gray-500">{user.email}</p>
             <p className="border-t border-gray-100 px-2 pt-2 text-xs font-medium uppercase text-gray-400">Your stores</p>
@@ -61,7 +62,7 @@ export async function AdminShell({ children }: { children: ReactNode }) {
             <p className="mt-1 border-t border-gray-100 px-2 pt-2 text-xs font-medium uppercase text-gray-400">View mode</p><Link href="/dashboard" className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-gray-100">Store View</Link><Link href="/admin" aria-current="page" className="flex items-center justify-between rounded-lg bg-brand-50 px-2 py-2 text-sm font-medium text-brand-700"><span className="flex items-center gap-2"><Shield className="size-4"/>Admin View</span><span aria-label="Selected">✓</span></Link>
             <Link href="/settings" className="block rounded-lg px-2 py-2 text-sm hover:bg-gray-100">Account settings</Link><form action={signOut}><button className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-gray-100"><LogOut className="size-4"/>Log out</button></form>
           </div>
-        </details>
+        </Dropdown>
       </header>
       <main className="flex-1 p-4 md:p-8">{children}</main>
     </div>

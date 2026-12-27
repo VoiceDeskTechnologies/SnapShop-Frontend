@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Dropdown } from '@/components/ui/dropdown';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { SnapShopLogo } from '@/components/brand/snapshop-logo';
 
@@ -43,7 +44,7 @@ export function SiteFooter() {
             <li><Link href="/legal/privacy" className={linkClass}>Privacy notice</Link></li>
             <li><Link href="/legal/billing" className={linkClass}>Payments &amp; billing</Link></li>
           </ul>
-          <details className="group mt-2">
+          <Dropdown className="group mt-2">
             <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-[#bcb3ac] hover:text-white [&::-webkit-details-marker]:hidden">
               More policies <ChevronDown size={13} className="transition group-open:rotate-180" aria-hidden="true" />
             </summary>
@@ -53,7 +54,7 @@ export function SiteFooter() {
               <li><Link href="/legal/cookies" className={linkClass}>Cookies</Link></li>
               <li><Link href="/legal/community-guidelines" className={linkClass}>Community guidelines</Link></li>
             </ul>
-          </details>
+          </Dropdown>
         </nav>
       </div>
 

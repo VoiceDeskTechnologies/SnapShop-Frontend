@@ -3,13 +3,47 @@
 import { ChevronDown, Eye, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/format';
 import { MobileMenu } from '@/components/ui/mobile-menu';
 import { SnapShopLogo } from '@/components/brand/snapshop-logo';
 import { PlatformIcon } from '@/components/icons/icon-system';
 import { NAV, SETTINGS_NAV } from './nav';
 import { getStorefrontUrl } from '@/lib/storefront-url';
+
+// Inline groups change the position of other links. Wait for click before
+// collapsing so the intended link receives the entire pointer interaction.
+function useNavGroup(pathname: string) {
+  const [expanded, setExpanded] = useState(() => {
+    if (pathname.startsWith('/collections')) return 'products';
+    return ['products', 'apps', 'analytics'].find(slug => pathname.startsWith('/' + slug));
+  });
+  const active = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    function outside(event: MouseEvent) {
+      if (!active.current || !event.composedPath().includes(active.current)) setExpanded(undefined);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || !active.current?.contains(document.activeElement)) return;
+      active.current.querySelector('button')?.focus();
+      setExpanded(undefined);
+    }
+    document.addEventListener('click', outside, true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('click', outside, true);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [expanded]);
+  return {
+    group: (slug: string) => expanded === slug ? (node: HTMLElement | null) => { active.current = node; } : undefined,
+    toggle: (slug: string) => setExpanded(current => current === slug ? undefined : slug),
+    productsExpanded: expanded === 'products',
+    appsExpanded: expanded === 'apps',
+    analyticsExpanded: expanded === 'analytics',
+  };
+}
 
 export function Sidebar({ openOrders, storefrontPublished, storeSlug, snapPaymentsEnabled }: {
   openOrders: number;
@@ -19,17 +53,15 @@ export function Sidebar({ openOrders, storefrontPublished, storeSlug, snapPaymen
 }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
-  const [productsExpanded, setProductsExpanded] = useState(() => pathname.startsWith('/products') || pathname.startsWith('/collections'));
-  const [appsExpanded, setAppsExpanded] = useState(() => pathname.startsWith('/apps'));
-  const [analyticsExpanded, setAnalyticsExpanded] = useState(() => pathname.startsWith('/analytics'));
+  const { group, toggle, productsExpanded, appsExpanded, analyticsExpanded } = useNavGroup(pathname);
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
   const storefrontUrl = getStorefrontUrl(storeSlug);
 
   const link = (item: (typeof NAV)[number]) => (
-    <li key={item.slug}>
+    <li key={item.slug} ref={group(item.slug)}>
       <div className="flex items-center gap-1">
-        {item.slug === 'products' || item.slug === 'apps' || item.slug === 'analytics' ? <button type="button" onClick={() => item.slug === 'products' ? setProductsExpanded((value) => !value) : item.slug === 'apps' ? setAppsExpanded((value) => !value) : setAnalyticsExpanded((value) => !value)} aria-expanded={item.slug === 'products' ? productsExpanded : item.slug === 'apps' ? appsExpanded : analyticsExpanded} title={collapsed ? `${item.label} menu` : undefined} className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium', (item.slug === 'products' ? pathname.startsWith('/products') || pathname.startsWith('/collections') : item.slug === 'apps' ? pathname.startsWith('/apps') : pathname.startsWith('/analytics')) ? 'bg-brand-100 text-brand-700' : 'text-gray-700 hover:bg-gray-100')}>
+        {item.slug === 'products' || item.slug === 'apps' || item.slug === 'analytics' ? <button type="button" onClick={() => { setCollapsed(false); toggle(item.slug); }} aria-expanded={!collapsed && (item.slug === 'products' ? productsExpanded : item.slug === 'apps' ? appsExpanded : analyticsExpanded)} title={collapsed ? `${item.label} menu` : undefined} className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium', (item.slug === 'products' ? pathname.startsWith('/products') || pathname.startsWith('/collections') : item.slug === 'apps' ? pathname.startsWith('/apps') : pathname.startsWith('/analytics')) ? 'bg-brand-100 text-brand-700' : 'text-gray-700 hover:bg-gray-100')}>
           <PlatformIcon glyph={item.icon} size="sm" className="shrink-0" /><span className={collapsed ? 'sr-only' : 'flex-1'}>{item.label}</span>{!collapsed && <ChevronDown className={cn('size-4 transition-transform', (item.slug === 'products' ? productsExpanded : item.slug === 'apps' ? appsExpanded : analyticsExpanded) && 'rotate-180')} />}
         </button> : <Link
           href={item.href}
@@ -113,17 +145,15 @@ export function MobileNav({ openOrders, storefrontPublished, storeSlug, snapPaym
   snapPaymentsEnabled: boolean;
 }) {
   const pathname = usePathname();
-  const [productsExpanded, setProductsExpanded] = useState(() => pathname.startsWith('/products') || pathname.startsWith('/collections'));
-  const [appsExpanded, setAppsExpanded] = useState(() => pathname.startsWith('/apps'));
-  const [analyticsExpanded, setAnalyticsExpanded] = useState(() => pathname.startsWith('/analytics'));
+  const { group, toggle, productsExpanded, appsExpanded, analyticsExpanded } = useNavGroup(pathname);
   const storefrontUrl = getStorefrontUrl(storeSlug);
   return (
     <MobileMenu label="main navigation" panelClassName="absolute left-0 top-full z-50 mt-2 max-h-[75vh] w-64 overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 shadow-xl">
       <nav aria-label="Main (mobile)">
         {[...NAV.filter((item) => item.slug !== 'payouts' || snapPaymentsEnabled), SETTINGS_NAV].map((item) => {
           const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-          return <div key={item.slug} className="flex flex-wrap items-center gap-1">
-            {item.slug === 'products' || item.slug === 'apps' || item.slug === 'analytics' ? <button type="button" onClick={() => item.slug === 'products' ? setProductsExpanded((value) => !value) : item.slug === 'apps' ? setAppsExpanded((value) => !value) : setAnalyticsExpanded((value) => !value)} aria-expanded={item.slug === 'products' ? productsExpanded : item.slug === 'apps' ? appsExpanded : analyticsExpanded} className={cn('flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium', (item.slug === 'products' ? pathname.startsWith('/products') || pathname.startsWith('/collections') : item.slug === 'apps' ? pathname.startsWith('/apps') : pathname.startsWith('/analytics')) ? 'bg-brand-100 text-brand-700' : 'text-gray-700 hover:bg-gray-100')}>
+          return <div key={item.slug} ref={group(item.slug)} className="flex flex-wrap items-center gap-1">
+            {item.slug === 'products' || item.slug === 'apps' || item.slug === 'analytics' ? <button type="button" onClick={() => toggle(item.slug)} aria-expanded={item.slug === 'products' ? productsExpanded : item.slug === 'apps' ? appsExpanded : analyticsExpanded} className={cn('flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium', (item.slug === 'products' ? pathname.startsWith('/products') || pathname.startsWith('/collections') : item.slug === 'apps' ? pathname.startsWith('/apps') : pathname.startsWith('/analytics')) ? 'bg-brand-100 text-brand-700' : 'text-gray-700 hover:bg-gray-100')}>
               <PlatformIcon glyph={item.icon} size="sm" className="shrink-0"/><span className="flex-1">{item.label}</span><ChevronDown className={cn('size-4 transition-transform', (item.slug === 'products' ? productsExpanded : item.slug === 'apps' ? appsExpanded : analyticsExpanded) && 'rotate-180')}/>
             </button> : <Link href={item.href} aria-current={active ? 'page' : undefined}
               className={cn('flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium',

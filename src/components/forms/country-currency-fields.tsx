@@ -9,7 +9,7 @@ const fieldClass = 'mt-1.5 block w-full rounded-lg border border-gray-300 bg-whi
 export function CountryFlag({ code, className = '' }: { code?: string | null; className?: string }) {
   if (!code || !/^[A-Za-z]{2}$/.test(code)) return null;
   const country = countryOptions.find((item) => item.code === code.toUpperCase());
-  return <ReactCountryFlag countryCode={code.toUpperCase()} svg title={country?.name ?? code.toUpperCase()} aria-label={country?.name ?? code.toUpperCase()} className={className} style={{ width: '1.35em', height: '1em', verticalAlign: '-0.12em', borderRadius: 2 }} />;
+  return <ReactCountryFlag key={code} onError={event => { event.currentTarget.hidden = true; }} countryCode={code.toUpperCase()} svg title={country?.name ?? code.toUpperCase()} aria-label={country?.name ?? code.toUpperCase()} className={className} style={{ width: '1.35em', height: '1em', verticalAlign: '-0.12em', borderRadius: 2 }} />;
 }
 
 export function CountrySelect({ name, label = 'Country or region', defaultValue = '', onChange, required = true, id, className }: {
