@@ -20,6 +20,7 @@ export function ElementLibrary({ available, sections, onInsert, onBack, onRemove
   const active = items.find(item => item.id === chosen) ?? items[0];
   const footer = sections.findIndex(section => section.type === 'footer');
   const defaultIndex = active?.type === 'announcement' ? 0
+    : active?.type === 'menu' ? sections.findIndex(section => section.type !== 'announcement' && section.type !== 'header')
     : active?.type === 'header' ? sections.findIndex(section => section.type !== 'announcement')
     : active?.type === 'footer' ? sections.length : footer;
   const index = position ? Number(position) : defaultIndex < 0 ? sections.length : defaultIndex;

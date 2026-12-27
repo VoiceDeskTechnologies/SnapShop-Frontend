@@ -1070,9 +1070,15 @@ export async function saveAnnouncement(_: FormState, formData: FormData): Promis
 export async function saveStorefrontSections(sections: unknown, pageHandle?: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
   const sectionSchema = z.object({
     id: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
-      type: z.enum(['announcement', 'header', 'hero', 'slideshow', 'featured-products', 'collection-grid', 'collection-list', 'fashion-categories', 'rich-text', 'image-text', 'video', 'image-gallery', 'benefits', 'faq', 'testimonials', 'promotional-banner', 'logo-showcase', 'socials', 'footer']),
+    type: z.enum(['announcement', 'header', 'menu', 'hero', 'slideshow', 'featured-products', 'collection-grid', 'collection-list', 'fashion-categories', 'rich-text', 'image-text', 'video', 'image-gallery', 'benefits', 'faq', 'testimonials', 'promotional-banner', 'logo-showcase', 'socials', 'footer']),
     enabled: z.boolean(),
-    settings: z.record(z.string(), z.union([z.string().max(2000), z.number().finite().min(0).max(100), z.boolean()])),
+    blocks: z.array(z.object({
+      id: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
+      type: z.literal('link'),
+      enabled: z.boolean(),
+      settings: z.object({ label: z.string().max(100), href: z.string().max(2000) }).strict(),
+    }).strict()).max(20).optional(),
+    settings: z.record(z.string(), z.union([z.string().max(2000), z.number().finite().min(0).max(2000), z.boolean()])),
   }).strict();
   const parsed = z.array(sectionSchema).max(30).safeParse(sections);
   if (!parsed.success || new Set(parsed.data.map(({ id }) => id)).size !== parsed.data.length) {

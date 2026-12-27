@@ -19,7 +19,7 @@ export interface ThemeManifest {
 }
 
 const fashionSections: StorefrontSectionType[] = [
-  'announcement', 'header', 'hero', 'slideshow', 'featured-products', 'collection-grid', 'collection-list', 'fashion-categories',
+  'announcement', 'header', 'menu', 'hero', 'slideshow', 'featured-products', 'collection-grid', 'collection-list', 'fashion-categories',
   'rich-text', 'image-text', 'video', 'image-gallery', 'benefits', 'faq', 'testimonials', 'product-ratings',
   'promotional-banner', 'logo-showcase', 'socials', 'footer',
 ];

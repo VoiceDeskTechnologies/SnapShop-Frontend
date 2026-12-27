@@ -1,4 +1,4 @@
-export type StorefrontSectionType = 'announcement' | 'header' | 'hero' | 'slideshow' | 'featured-products' | 'collection-grid' | 'collection-list' | 'fashion-categories' | 'rich-text' | 'image-text' | 'video' | 'image-gallery' | 'benefits' | 'faq' | 'testimonials' | 'product-ratings' | 'promotional-banner' | 'logo-showcase' | 'socials' | 'footer';
+export type StorefrontSectionType = 'announcement' | 'header' | 'menu' | 'hero' | 'slideshow' | 'featured-products' | 'collection-grid' | 'collection-list' | 'fashion-categories' | 'rich-text' | 'image-text' | 'video' | 'image-gallery' | 'benefits' | 'faq' | 'testimonials' | 'product-ratings' | 'promotional-banner' | 'logo-showcase' | 'socials' | 'footer';
 import { commerceSlots } from '@snapshop/theme-contract';
 import { getDemoTheme } from './demo-themes';
 export interface StorefrontSection {
@@ -14,6 +14,7 @@ export interface StorefrontBlock { id: string; type: string; enabled: boolean; s
 export const storefrontSectionTemplates: Record<StorefrontSectionType, readonly string[]> = {
   announcement: ['home','product','collection','cart','search','page','blog','article','contact','faq','about','404','policy'],
   header: ['home','product','collection','cart','search','page','blog','article','contact','faq','about','404','policy'],
+  menu: ['home','page','product','collection','cart'],
   hero: ['home','product','collection','page','contact','faq','about','404'],
   slideshow: ['home','page'],
   'featured-products': ['home','product','collection','cart','page'],
@@ -65,11 +66,15 @@ export function getLegacyThemeContract(themeId: string, name: string, version: s
       const type = fieldTypes[id] ?? (typeof fallback === 'boolean' ? 'checkbox' : typeof fallback === 'number' ? 'number' : 'text');
       const setting: Record<string, unknown> = { id, label: id.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()), type: storefrontSettingTypes[type], default: fallback, responsive: ['swipeOnMobile', 'showOnMobile', 'showOnTablet', 'showOnDesktop'].includes(id), dynamicSources: [] };
       if (type === 'select') setting.options = (id === 'motion' ? ['still','scroll'] : id === 'align' ? ['left','center','right'] : []).map((value) => ({ label: value[0]!.toUpperCase() + value.slice(1), value }));
-      if (type === 'number') setting.validation = { min: id === 'height' ? 28 : 0, max: id === 'columns' ? 6 : id === 'count' ? 100 : id === 'height' ? 2000 : 1000 };
+      if (type === 'number') setting.validation = { min: id === 'height' ? 28 : id === 'speed' ? 1 : 0, max: id === 'columns' ? 6 : id === 'count' ? 100 : id === 'height' ? 2000 : 1000 };
       if (type === 'image') setting.dynamicSources = ['store','product','collection','page'];
       return setting;
     }),
-    blocks: section.type === 'benefits' ? [{ type: 'benefit', name: 'Benefit', settings: [{ id: 'text', label: 'Benefit', type: 'text', default: 'A thoughtful detail' }], limit: { min: 0, max: 20 } }]
+    blocks: section.type === 'menu' ? [{ type: 'link', name: 'Link', settings: [
+      { id: 'label', label: 'Link label', type: 'text', default: 'New link' },
+      { id: 'href', label: 'Destination', type: 'url', default: '/' },
+    ], limit: { min: 0, max: 20 } }]
+      : section.type === 'benefits' ? [{ type: 'benefit', name: 'Benefit', settings: [{ id: 'text', label: 'Benefit', type: 'text', default: 'A thoughtful detail' }], limit: { min: 0, max: 20 } }]
       : section.type === 'faq' ? [{ type: 'question', name: 'Question and answer', settings: [{ id: 'question', label: 'Question', type: 'text', default: 'What should customers know?' }, { id: 'answer', label: 'Answer', type: 'textarea', default: 'Add a helpful answer.' }], limit: { min: 0, max: 20 } }]
         : section.type === 'testimonials' ? [{ type: 'quote', name: 'Customer quote', settings: [{ id: 'quote', label: 'Quote', type: 'textarea', default: 'Share a customer quote.' }, { id: 'name', label: 'Customer name', type: 'text', default: 'Customer' }], limit: { min: 0, max: 20 } }]
           : [],
@@ -119,6 +124,7 @@ export function migrateLegacySections(sections: unknown, supportedSections: read
 
 export const storefrontSectionCatalog: { type: StorefrontSectionType; name: string; category: string; description: string; settings: Record<string, string | number | boolean> }[] = [
   { type: 'announcement', name: 'Announcement bar', category: 'Header', description: 'Share a short store update at the top of the page.', settings: { text: 'Free shipping on orders over $100', link: '', background: '#ef8a6c', color: '#ffffff', motion: 'still', speed: 18, height: 42, align: 'center', showOnMobile: true } },
+  { type: 'menu', name: 'Menu', category: 'Header', description: 'Add a swipeable navigation bar with custom links or your main menu.', settings: { useMainMenu: false, align: 'center', background: '#ffffff', color: '#202124' } },
   { type: 'header', name: 'Store header', category: 'Header', description: 'Show your store name and links to products and pages.', settings: { logoUrl: '', logoAlt: '', navAlignment: 'right', mobileAlignment: 'center', mobileMenuSide: 'left', background: '#ffffff', color: '#202124', sticky: false } },
   { type: 'hero', name: 'Image hero', category: 'Banner', description: 'Introduce your store with a headline, image, and call to action.', settings: { eyebrow: 'Welcome to our store', heading: 'A considered collection for everyday living', text: 'Discover pieces chosen with care.', buttonText: 'Explore products', buttonUrl: '#products', imageUrl: '', background: '#f2eae4', color: '#292521', align: 'left', height: 440 } },
   { type: 'slideshow', name: 'Slideshow', category: 'Banner', description: 'Rotate through campaign slides with images and links.', settings: { heading: 'Featured stories', slides: '' } },

@@ -1,3 +1,4 @@
+import { starterMenuLinks } from './store-navigation';
 import { storefrontSectionCatalog, storefrontSectionTemplates, type StorefrontSection, type StorefrontSectionType } from './storefront-sections';
 
 type Settings = StorefrontSection['settings'];
@@ -64,7 +65,14 @@ export function replaceDesign(section: StorefrontSection, design: SectionDesign)
 export function insertDesign(sections: StorefrontSection[], design: SectionDesign, index: number, id: string) {
   if (sections.length >= 30 || !Number.isInteger(index) || index < 0 || index > sections.length) return sections;
   const next = sections.slice();
-  next.splice(index, 0, design.saved ? copySection(design.saved, id) : { id, type: design.type, enabled: true, settings: { ...design.settings } });
+  const section: StorefrontSection = design.saved ? copySection(design.saved, id)
+    : { id, type: design.type, enabled: true, settings: { ...design.settings } };
+  if (!design.saved && design.type === 'menu') {
+    section.blocks = starterMenuLinks.map(link => ({
+      id: crypto.randomUUID(), type: 'link', enabled: true, settings: { ...link },
+    }));
+  }
+  next.splice(index, 0, section);
   return next;
 }
 

@@ -1,5 +1,11 @@
 import type { CanvasMenuItem } from '@/components/storefront/storefront-canvas';
 
+export const starterMenuLinks = [
+  { label: 'Home', href: '/' },
+  { label: 'Shop', href: '/products' },
+  { label: 'Collections', href: '/collections' },
+];
+
 export function resolveStorefrontHref(href: string, base: string) {
   if (/^(https?:\/\/|mailto:|tel:)/i.test(href) || href.startsWith('#')) return href;
   const path = href.startsWith('/') ? href : `/${href}`;

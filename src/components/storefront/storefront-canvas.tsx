@@ -9,7 +9,8 @@ import { formatMoney } from '@/lib/format';
 import { PlatformIcon, PaymentMethodIcons, SocialIcon, parseSocialProfile, type PaymentBrand, type SocialPlatform } from '@/components/icons/icon-system';
 import type { StorefrontSection } from '@/lib/storefront-sections';
 import { ShoppingBagToggle, useShoppingBag } from '@/components/theme-demo/shopping-bag';
-import { resolveStorefrontHref } from '@/lib/store-navigation';
+import { ScrollingAnnouncement } from './scrolling-announcement';
+import { resolveStorefrontHref, starterMenuLinks } from '@/lib/store-navigation';
 import { defaultStorefrontAppearance, type StorefrontAppearance } from '@/lib/hyperion';
 import { ProductModelViewer } from './product-model-viewer';
 
@@ -136,6 +137,7 @@ export function StorefrontCanvas({
     '--ssc-custom-heading-scale': String(appearance.headingScale / 100),
     '--ssc-custom-button-radius': `${appearance.buttonRadius}px`,
   } as CSSProperties;
+  const headerLinks = menuItems.length ? menuItems : [{ id: 'shop', label: 'Shop', href: '/products' }, { id: 'collections', label: 'Collections', href: '/collections' }, ...pages.slice(0, 4).map((page) => ({ id: page.handle, label: page.title, href: `/pages/${page.handle}` }))];
   const menuHref = (href: string) => resolveStorefrontHref(href, base);
   useEffect(() => {
     if (!sections.some((section) => section.type === 'slideshow' && section.enabled) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -209,8 +211,31 @@ export function StorefrontCanvas({
     const s = section.settings;
     const style = { backgroundColor: typeof s.background === 'string' ? s.background : undefined, color: typeof s.color === 'string' ? s.color : undefined };
     switch (section.type) {
-      case 'announcement': return s.text ? <div className={`ssc-announcement${s.motion === 'scroll' ? ' ssc-announcement-scroll' : ''}`} style={{ backgroundColor: String(s.background), color: String(s.color), textAlign: s.align === 'left' || s.align === 'right' ? s.align : 'center', minHeight: `${Math.min(96, Math.max(28, Number(s.height) || 42))}px`, ['--ssc-scroll-duration' as string]: `${Math.min(60, Math.max(4, Number(s.speed) || 18))}s` }}><p>{s.link ? <a href={safeHref(s.link, '#')}>{String(s.text)}</a> : String(s.text)}</p></div> : null;
-      case 'header': { const links = menuItems.length ? menuItems : [{ id: 'shop', label: 'Shop', href: '/products' }, { id: 'collections', label: 'Collections', href: '/collections' }, ...pages.slice(0, 4).map((page) => ({ id: page.handle, label: page.title, href: `/pages/${page.handle}` }))]; return <header className="ssc-header" data-nav-alignment={s.navAlignment === 'left' || s.navAlignment === 'center' ? s.navAlignment : 'right'} data-mobile-alignment={s.mobileAlignment === 'left' || s.mobileAlignment === 'right' ? s.mobileAlignment : 'center'} data-mobile-menu-side={s.mobileMenuSide === 'right' ? 'right' : 'left'} data-header-layout={appearance.headerLayout} data-show-search={appearance.showSearch} data-show-bag={appearance.showBag} data-show-account={appearance.showAccount} data-header-border={appearance.headerBorder} style={{ ...style, minHeight: `${appearance.headerHeight}px`, position: s.sticky ? 'sticky' : undefined, top: s.sticky ? 0 : undefined, zIndex: s.sticky ? 4 : undefined }}><Link href={base} className="ssc-brand">{safeImage(s.logoUrl) ? <img src={safeImage(s.logoUrl)} alt={String(s.logoAlt || storeName)} style={{ maxHeight: 48, maxWidth: 180, objectFit: 'contain' }} /> : storeName}</Link><nav aria-label="Store navigation">{links.map((item) => <Link key={item.id} href={menuHref(item.href)}>{item.label}</Link>)}</nav><div className="ssc-header-actions"><button type="button" aria-label="Search products" onClick={() => { setSearchOpen((open) => !open); setSearchText(''); }}><PlatformIcon glyph={Search} size={19} /></button>{bag ? <ShoppingBagToggle /> : <a href={`${base}#products`} aria-label="Shopping bag">Bag</a>}<a href={`${base}#store-contact`} aria-label="Store contact"><PlatformIcon glyph={UserRound} size={19} /></a><button type="button" className="ssc-mobile-menu-toggle" aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)}>{mobileMenuOpen ? <PlatformIcon glyph={X} size={19} /> : <PlatformIcon glyph={Menu} size={19} />}</button></div><nav className="ssc-mobile-nav" data-open={mobileMenuOpen} aria-label="Mobile store navigation">{links.map((item) => <Link key={item.id} href={menuHref(item.href)} onClick={() => setMobileMenuOpen(false)}>{item.label}</Link>)}</nav>{searchOpen && <form className="ssc-search" action={`${base}/search`}><PlatformIcon glyph={Search} size={17} /><input autoFocus name="q" value={searchText} placeholder="Search products" aria-label="Search products" onChange={(event) => setSearchText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') setSearchOpen(false); }} /><button type="submit" aria-label="See results"><PlatformIcon glyph={Search} size={17} /></button>{searchText && <span>{products.filter((item) => item.title.toLowerCase().includes(searchText.toLowerCase())).length} matching products</span>}</form>}</header>; }
+      case 'announcement': {
+        if (!s.text) return null;
+        const scrolling = s.motion === 'scroll';
+        const content = scrolling ? <ScrollingAnnouncement text={String(s.text)} /> : String(s.text);
+        const href = safeHref(s.link, '');
+        return <div className={scrolling ? 'ssc-announcement ssc-announcement-scroll' : 'ssc-announcement'} style={{
+          ...style, textAlign: s.align === 'left' || s.align === 'right' ? s.align : 'center',
+          minHeight: `${Math.min(96, Math.max(28, Number(s.height) || 42))}px`,
+          ['--ssc-scroll-duration' as string]: `${Math.min(1000, Math.max(1, Number(s.speed) || 18))}s`,
+        }}><p>{href ? <a href={href}>{content}</a> : content}</p></div>;
+      }
+      case 'menu': {
+        const links = s.useMainMenu
+          ? headerLinks
+          : section.blocks?.filter(block => block.enabled && block.type === 'link').map(block => ({
+              label: String(block.settings.label || '').trim(), href: String(block.settings.href || '').trim(),
+            })) ?? starterMenuLinks;
+        const visible = links.filter(link => link.label && safeHref(link.href, ''));
+        if (!visible.length) return interactive ? <div className="ssc-empty">Add a menu link to get started.</div> : null;
+        return <nav aria-label="Page navigation" className="ssc-page-menu" style={style} data-align={s.align}>
+          <div>{visible.map((link, index) =>
+            <Link key={index} href={menuHref(link.href)}>{link.label}</Link>)}</div>
+        </nav>;
+      }
+      case 'header': { const links = headerLinks; return <header className="ssc-header" data-nav-alignment={s.navAlignment === 'left' || s.navAlignment === 'center' ? s.navAlignment : 'right'} data-mobile-alignment={s.mobileAlignment === 'left' || s.mobileAlignment === 'right' ? s.mobileAlignment : 'center'} data-mobile-menu-side={s.mobileMenuSide === 'right' ? 'right' : 'left'} data-header-layout={appearance.headerLayout} data-show-search={appearance.showSearch} data-show-bag={appearance.showBag} data-show-account={appearance.showAccount} data-header-border={appearance.headerBorder} style={{ ...style, minHeight: `${appearance.headerHeight}px`, position: s.sticky ? 'sticky' : undefined, top: s.sticky ? 0 : undefined, zIndex: s.sticky ? 4 : undefined }}><Link href={base} className="ssc-brand">{safeImage(s.logoUrl) ? <img src={safeImage(s.logoUrl)} alt={String(s.logoAlt || storeName)} style={{ maxHeight: 48, maxWidth: 180, objectFit: 'contain' }} /> : storeName}</Link><nav aria-label="Store navigation">{links.map((item) => <Link key={item.id} href={menuHref(item.href)}>{item.label}</Link>)}</nav><div className="ssc-header-actions"><button type="button" aria-label="Search products" onClick={() => { setSearchOpen((open) => !open); setSearchText(''); }}><PlatformIcon glyph={Search} size={19} /></button>{bag ? <ShoppingBagToggle /> : <a href={`${base}#products`} aria-label="Shopping bag">Bag</a>}<a href={`${base}#store-contact`} aria-label="Store contact"><PlatformIcon glyph={UserRound} size={19} /></a><button type="button" className="ssc-mobile-menu-toggle" aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)}>{mobileMenuOpen ? <PlatformIcon glyph={X} size={19} /> : <PlatformIcon glyph={Menu} size={19} />}</button></div><nav className="ssc-mobile-nav" data-open={mobileMenuOpen} aria-label="Mobile store navigation">{links.map((item) => <Link key={item.id} href={menuHref(item.href)} onClick={() => setMobileMenuOpen(false)}>{item.label}</Link>)}</nav>{searchOpen && <form className="ssc-search" action={`${base}/search`}><PlatformIcon glyph={Search} size={17} /><input autoFocus name="q" value={searchText} placeholder="Search products" aria-label="Search products" onChange={(event) => setSearchText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') setSearchOpen(false); }} /><button type="submit" aria-label="See results"><PlatformIcon glyph={Search} size={17} /></button>{searchText && <span>{products.filter((item) => item.title.toLowerCase().includes(searchText.toLowerCase())).length} matching products</span>}</form>}</header>; }
       case 'hero': {
         const image = safeImage(s.imageUrl);
         const video = safeImage(s.videoUrl);

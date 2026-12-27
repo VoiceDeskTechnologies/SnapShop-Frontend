@@ -3,11 +3,13 @@ import { formatMoney } from '@/lib/format';
 import type { StorefrontAppearance, StorefrontDesign } from '@/lib/hyperion';
 import type { StorefrontSection } from '@/lib/storefront-sections';
 import type { StoreProductForBag } from '@/lib/storefront-bag';
-import { StorefrontCanvas } from './storefront-canvas';
+import { StorefrontCanvas, type CanvasMenuItem } from './storefront-canvas';
 
 export type CommerceLayouts = Partial<Record<string, StorefrontSection[]>>;
 type Store = {
   name: string;
+  navigation?: CanvasMenuItem[];
+  pages?: { handle: string; title: string }[];
   currency: string;
   theme: { commerceSections?: CommerceLayouts; design?: StorefrontDesign; appearance?: StorefrontAppearance };
   products: (StoreProductForBag & {
@@ -42,7 +44,7 @@ export function CommerceSlot({ store, slug, page, position }: {
         })),
       };
     }) : [];
-  return <StorefrontCanvas embedded sections={sections} storeName={store.name} products={products} pages={[]} policies={[]}
+  return <StorefrontCanvas embedded sections={sections} storeName={store.name} products={products} pages={store.pages ?? []} menuItems={store.navigation} policies={[]}
     base={base} theme={design?.theme} themeLayout={design && 'layout' in design ? design.layout : undefined}
     appearance={store.theme.appearance}/>;
 }
