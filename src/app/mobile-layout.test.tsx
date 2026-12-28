@@ -12,6 +12,7 @@ import OrderDetailPage from './(app)/orders/[orderId]/page';
 import OrdersPage from './(app)/orders/page';
 import PaymentReview from './(app)/orders/payment-review/page';
 import { VisualEditor } from './(app)/online-store/editor/visual-editor';
+import { fitPreview } from './(app)/online-store/editor/use-preview-size';
 import { StorefrontCanvas } from '@/components/storefront/storefront-canvas';
 import { createFashionThemeSections } from '@/lib/storefront-sections';
 import { defaultCatalogFilterSettings } from '@/lib/catalog-filter-settings';
@@ -35,7 +36,8 @@ vi.mock('@/lib/api', () => ({ api: async (path: string) => path === '/platform/m
 } : path === '/me' ? { ok: true, data: { stores: [{ id: '1', name: 'S'.repeat(90), role: 'owner' }] } }
 : path.startsWith('/platform/overview?') ? { ok: true, data: {
   metrics: { totalMerchants: 1250, activeStores: 984, newMerchants30d: 12, totalOrders: 25000, domainsPending: 17 },
-  series: [], recentMerchants: [{ id: '1', full_name: 'Merchant', email: 'x'.repeat(60) + '@example.test', created_at: '2026-01-01' }],
+    series: [{ date: '2026-01-01', merchants: 1, stores: 1 }],
+    recentMerchants: [{ id: '1', full_name: 'Merchant', email: 'x'.repeat(60) + '@example.test', created_at: '2026-01-01' }],
 } } : path.includes('/orders?') ? {
   ok: true, data: { total: 1, items: [{
     id: 'one', order_number: 1111, currency: 'USD', payment_method: 'Manual', payment_status: 'pending',
@@ -126,9 +128,9 @@ it('renders the editor tools, page selector and accessible product rails', async
 it.runIf(process.env.CHROME_BIN)('keeps swipe gestures inside the rails on narrow screens', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'snapshop-layout-'));
   try {
-    const chunks = '.next/static/chunks';
-    const styles = readdirSync(chunks).filter(name => name.endsWith('.css'))
-      .map(name => readFileSync(join(chunks, name), 'utf8'))
+    const assets = '.next/static';
+    const styles = readdirSync(assets, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.css'))
+      .map(name => readFileSync(join(assets, name), 'utf8'))
       .sort((a,b) => Number(a.includes('.snap-workspace')) - Number(b.includes('.snap-workspace'))).join('\n');
     const fixture = '<style>' + styles + '</style>' + await renderFixture();
     if (process.env.SNAPSHOP_ADMIN_PREVIEW === '1') {
@@ -190,6 +192,29 @@ it.runIf(process.env.CHROME_BIN)('keeps swipe gestures inside the rails on narro
           const metrics = admin.querySelector('.snap-admin-metrics');
           metrics.scrollLeft = metrics.scrollWidth;
           check(metrics.scrollLeft > 0, 'admin metrics swipe');
+
+          editor.style.display = 'none';
+          const header = admin.previousElementSibling;
+          header.scrollIntoView();
+          const trigger = header.querySelector('button[aria-label="Open admin navigation menu"]');
+          const menu = doc.getElementById(trigger.getAttribute('aria-controls'));
+          menu.hidden = false;
+          const links = menu.querySelector('ul');
+          while (links.children.length < 15) links.append(links.lastElementChild.cloneNode(true));
+          const bounds = menu.getBoundingClientRect();
+          check(bounds.top >= Math.max(0, header.getBoundingClientRect().bottom) && bounds.bottom <= 780, 'admin menu fits below the header');
+          const firstLink = menu.querySelector('a');
+          const linkBounds = firstLink.getBoundingClientRect();
+          check(linkBounds.top >= bounds.top, 'first admin link visible');
+          const chart = admin.querySelector('.recharts-responsive-container').parentElement;
+          chart.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:999" class="test-chart-tooltip"></div>');
+          check(firstLink.contains(doc.elementFromPoint(linkBounds.left + 20, linkBounds.top + 20)), 'admin menu above chart');
+          chart.querySelector('.test-chart-tooltip').remove();
+          menu.scrollTop = menu.scrollHeight;
+          check(menu.scrollTop > 0 && links.lastElementChild.getBoundingClientRect().bottom <= bounds.bottom, 'last admin link reachable');
+          menu.hidden = true;
+          doc.documentElement.scrollTop = 0;
+          editor.style.display = '';
         }
         const review = doc.querySelector('#review');
         const totals = review.querySelector('[role="region"]');
@@ -246,7 +271,7 @@ it.runIf(process.env.CHROME_BIN)('keeps swipe gestures inside the rails on narro
   }
 }, 60000);
 
-it.runIf(process.env.CHROME_BIN)('scrolls the mobile storefront inside the phone and keeps the cart over it', () => {
+it.runIf(process.env.CHROME_BIN)('fits each preview viewport and scrolls inside the iframe', () => {
   const dir = mkdtempSync(join(tmpdir(), 'snapshop-mobile-preview-'));
   try {
     const layoutCss = readFileSync('src/app/responsive.css', 'utf8');
@@ -255,29 +280,37 @@ it.runIf(process.env.CHROME_BIN)('scrolls the mobile storefront inside the phone
       <div class="ssc-theme-preview"><div style="height:2400px">Storefront content</div></div>`;
     const file = join(dir, 'preview.html');
     writeFileSync(file, `<!doctype html><body><style>${layoutCss}
-      .ssc-editor-preview-stage{display:flex;justify-content:center;width:320px;height:520px}
-      .ssc-editor-device-preview{flex-shrink:0}
+      .ssc-editor-preview-stage{display:flex;justify-content:center;width:320px;height:520px;padding:8px;overflow:auto}
       .ssc-editor-preview-frame{display:block;width:100%;border:0}
     </style><script>
       const stage = document.createElement('div');
       stage.className = 'ssc-editor-preview-stage';
-      stage.dataset.device = 'mobile';
-      stage.innerHTML = '<div class="ssc-editor-device-preview" data-device="mobile"><iframe class="ssc-editor-preview-frame"></iframe></div>';
+      stage.innerHTML = '<div class="ssc-editor-device-preview"><div class="ssc-editor-preview-screen"><iframe class="ssc-editor-preview-frame"></iframe></div></div>';
       document.body.append(stage);
       const phone = stage.firstElementChild;
-      const iframe = phone.firstElementChild;
-      phone.style.zoom = Math.min(1, stage.clientWidth / phone.offsetWidth, stage.clientHeight / phone.offsetHeight);
+      const iframe = phone.querySelector('iframe');
       const storefront = iframe.contentDocument;
       storefront.open();
       storefront.write(${JSON.stringify(storefront).replaceAll('<', '\\u003c')});
       storefront.close();
       const viewport = iframe.contentWindow;
       storefront.documentElement.setAttribute('data-editor-hide-scrollbar', '');
-      const checks = [
-        [iframe.clientWidth === 390 && iframe.clientHeight === 844, 'phone viewport ' + iframe.clientWidth + ' x ' + iframe.clientHeight],
-        [phone.getBoundingClientRect().height <= stage.clientHeight + 1, 'phone fits on a short editor screen'],
-        [viewport.getComputedStyle(storefront.documentElement).scrollbarWidth === 'none', 'scrollbar is hidden'],
-      ];
+      const fit = ${fitPreview.toString()};
+      const checks = [];
+      for (const [device, width] of [['desktop', 1080], ['tablet', 820], ['mobile', 390]]) {
+        stage.dataset.device = phone.dataset.device = device;
+        fit(phone, stage, device);
+        const box = phone.getBoundingClientRect();
+        const frame = iframe.getBoundingClientRect();
+        checks.push(
+          [viewport.innerWidth === width, device + ' iframe viewport ' + viewport.innerWidth],
+          [Math.abs(frame.width / box.width - (device === 'mobile' ? 390 / 406 : 1)) < .01, device + ' fills frame width'],
+          [Math.abs(frame.height / box.height - (device === 'mobile' ? 844 / 860 : 1)) < .01, device + ' fills frame height'],
+          [box.height <= 521 && box.width <= 321, device + ' fits stage'],
+          [device === 'mobile' ? viewport.innerHeight === 844 : Math.abs(frame.height - 520) < 1, device + ' uses available height'],
+          [viewport.getComputedStyle(storefront.documentElement).scrollbarWidth === 'none', device + ' scrollbar is hidden'],
+        );
+      }
       viewport.scrollTo(0, 650);
       checks.push([Math.abs(viewport.scrollY - 650) < 1 && stage.scrollTop === 0, 'storefront scroll ' + viewport.scrollY + ' and outer scroll ' + stage.scrollTop]);
       const preview = storefront.querySelector('.ssc-theme-preview');

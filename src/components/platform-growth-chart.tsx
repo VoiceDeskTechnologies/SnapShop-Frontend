@@ -3,7 +3,7 @@
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 export function PlatformGrowthChart({ data }: { data: { date: string; merchants: number; stores: number }[] }) {
-  return <div className="h-72 w-full"><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
+  return <div className="isolate h-72 w-full"><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
     <CartesianGrid vertical={false} stroke="#eee9e6" strokeDasharray="3 3"/>
     <XAxis dataKey="date" tickLine={false} axisLine={false} tick={{ fill:'#78716c', fontSize: 11 }} minTickGap={32}/>
     <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill:'#78716c', fontSize: 11 }}/>

@@ -4,7 +4,12 @@ import { Menu, X } from 'lucide-react';
 import { useMenuDismiss } from './dropdown';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
-export function MobileMenu({ label, panelClassName, children }: { label: string; panelClassName: string; children: ReactNode }) {
+export function MobileMenu({ label, panelClassName, anchorToHeader = false, children }: {
+  label: string;
+  panelClassName: string;
+  anchorToHeader?: boolean;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
@@ -23,7 +28,7 @@ export function MobileMenu({ label, panelClassName, children }: { label: string;
     };
   }, [open]);
 
-  return <div ref={container} className="relative shrink-0 md:hidden">
+  return <div ref={container} className={anchorToHeader ? 'shrink-0 md:hidden' : 'relative shrink-0 md:hidden'}>
     <button ref={trigger} type="button" aria-label={`${open ? 'Close' : 'Open'} ${label} menu`} aria-expanded={open}
       aria-controls={id} onClick={() => setOpen((value) => !value)}
       className="grid size-11 place-items-center rounded-lg">

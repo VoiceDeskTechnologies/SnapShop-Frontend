@@ -10,6 +10,22 @@ function currentDevice(): Device {
   return window.innerWidth <= 760 ? 'mobile' : window.innerWidth <= 1024 ? 'tablet' : 'desktop';
 }
 
+export function fitPreview(preview: HTMLElement, stage: HTMLElement, device: Device) {
+  const css = getComputedStyle(stage);
+  const availableWidth = stage.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+  const availableHeight = stage.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+  if (availableWidth <= 0 || availableHeight <= 0) return;
+
+  const width = device === 'mobile' ? 406 : device === 'tablet' ? 820 : Math.max(1080, availableWidth);
+  const scale = Math.min(1, availableWidth / width, device === 'mobile' ? availableHeight / 860 : 1);
+  const height = device === 'mobile' ? 860 : Math.floor(availableHeight / scale);
+
+  // Reserve the scaled footprint while keeping the iframe's viewport at full size.
+  preview.style.setProperty('--preview-width', width + 'px');
+  preview.style.setProperty('--preview-height', height + 'px');
+  preview.style.setProperty('--preview-scale', String(scale));
+}
+
 export function usePreviewSize(ref: RefObject<HTMLDivElement | null>, toolsOpen: boolean) {
   const automatic = useSyncExternalStore(subscribe, currentDevice, (): Device => 'desktop');
   const [selection, select] = useState<Device | null>(null);
@@ -18,24 +34,7 @@ export function usePreviewSize(ref: RefObject<HTMLDivElement | null>, toolsOpen:
     const preview = ref.current;
     const parent = preview?.parentElement;
     if (!preview || !parent) return;
-    preview.style.removeProperty('width');
-    preview.style.removeProperty('max-width');
-    // Scale the frame around a real viewport so its contents keep the same responsive layout.
-    const resize = () => {
-      const css = getComputedStyle(parent);
-      const availableWidth = parent.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
-      if (availableWidth <= 0) return;
-      if (device === 'mobile') {
-        const availableHeight = parent.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
-        if (availableHeight <= 0) return;
-        preview.style.zoom = String(Math.min(1, availableWidth / preview.offsetWidth, availableHeight / preview.offsetHeight));
-        return;
-      }
-      const width = device === 'desktop' ? Math.max(1080, availableWidth) : 820;
-      preview.style.width = width + 'px';
-      preview.style.maxWidth = 'none';
-      preview.style.zoom = String(Math.min(1, availableWidth / width));
-    };
+    const resize = () => fitPreview(preview, parent, device);
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(parent);

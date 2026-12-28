@@ -965,16 +965,18 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
         <span>Appears {commerceSlot.position === 'before' ? 'above' : 'below'} the {commerceSlot.type === 'product' ? 'product details' : commerceSlot.type === 'cart' ? 'shopping bag' : 'collection grid'} on every {commerceSlot.type} page.</span>
         <button type="button" className="rounded-lg bg-brand-500 px-3 py-2 font-semibold" onClick={() => { setPanel('add'); setToolsOpen(true); setSidebarCollapsed(false); }}>Add element</button>
       </div>}{customCodeActive && !previewPath && <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">The live storefront uses published custom theme code. This canvas previews the visual section layout.</p>}<div data-device={viewport} className="ssc-editor-preview-stage flex min-h-0 flex-1 items-start justify-center overflow-auto rounded-xl border border-[#dedbd8] bg-white p-2 shadow-[0_5px_24px_rgba(25,25,25,.10)]">
-          <div ref={previewRef} data-device={viewport} className="ssc-editor-device-preview relative shrink-0 bg-white">
-          {previewPath ? <iframe ref={previewIframeRef} onLoad={({ currentTarget }) => {
-            hidePreviewScrollbar(currentTarget);
-            currentTarget.contentWindow?.postMessage({ type: 'snapshop-editor-appearance', appearance }, window.location.origin);
-          }}
-            key={previewPath} title={`${currentPageTitle} storefront preview`} src={`/shop/${encodeURIComponent(storeSlug)}${previewPath}`} className="ssc-editor-preview-frame block w-full border-0"/>
-            : <iframe ref={previewIframeRef} key="draft-preview" onLoad={({ currentTarget }) => {
-              hidePreviewScrollbar(currentTarget);
-              currentTarget.contentWindow?.postMessage({ channel: previewChannel, type: 'request-ready' }, window.location.origin);
-            }} title={`${currentPageTitle} draft preview`} src="/theme-editor-preview" className="ssc-editor-preview-frame block w-full border-0"/>}
+          <div ref={previewRef} data-device={viewport} className="ssc-editor-device-preview bg-white">
+            <div className="ssc-editor-preview-screen">
+              {previewPath ? <iframe ref={previewIframeRef} onLoad={({ currentTarget }) => {
+                hidePreviewScrollbar(currentTarget);
+                currentTarget.contentWindow?.postMessage({ type: 'snapshop-editor-appearance', appearance }, window.location.origin);
+              }}
+                key={previewPath} title={`${currentPageTitle} storefront preview`} src={`/shop/${encodeURIComponent(storeSlug)}${previewPath}`} className="ssc-editor-preview-frame block w-full border-0"/>
+                : <iframe ref={previewIframeRef} key="draft-preview" onLoad={({ currentTarget }) => {
+                  hidePreviewScrollbar(currentTarget);
+                  currentTarget.contentWindow?.postMessage({ channel: previewChannel, type: 'request-ready' }, window.location.origin);
+                }} title={`${currentPageTitle} draft preview`} src="/theme-editor-preview" className="ssc-editor-preview-frame block w-full border-0"/>}
+            </div>
           </div></div></main>
       {showProperties && !fullPreview && !sidebarCollapsed && <aside aria-label="Section settings" className="hidden w-[min(320px,25vw)] shrink-0 overflow-y-auto border-l border-[#e5e1de] bg-[#fbfaf9] p-4 xl:block">{propertyPanel}{uploads}</aside>}
       {puckOpen && <PuckSectionComposer sections={sections.filter(section => sectionZone(section) === 'template')} onClose={() => setPuckOpen(false)} onApply={(next) => { const layout = withSharedSections(next, sections); if (layout.length > 30 || (commerceSlot && next.some(section => !commerceSlot.allowed.includes(section.type)))) { setNotice('This template cannot use the proposed layout.'); return; } update(layout); setNotice('Puck layout applied. Save to keep these changes.'); setPanel('sections'); }}/>} 

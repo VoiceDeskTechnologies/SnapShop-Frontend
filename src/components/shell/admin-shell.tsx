@@ -57,7 +57,7 @@ export async function AdminShell({ children }: { children: ReactNode }) {
       <div className="border-t border-gray-100 px-3 py-3"><Link href="/dashboard" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-100"><ArrowLeft className="size-4" aria-hidden />Merchant View</Link></div>
     </aside>
     <div className="flex min-w-0 flex-1 flex-col">
-      <header className="platform-season-surface relative isolate flex h-16 items-center gap-3 border-b border-gray-200 bg-white px-3 md:px-5">
+      <header className="platform-season-surface sticky top-0 z-30 isolate flex h-16 items-center gap-3 border-b border-gray-200 bg-white px-3 md:relative md:z-auto md:px-5">
         {appearance.motion && <PlatformParticles effect={seasonPresets[appearance.preset].particles} count={10}/>}
         <div className="flex items-center gap-2 md:hidden"><AdminNavigation items={navItems} mobile/><SnapShopLogo markClassName="grid size-8 place-items-center rounded-lg bg-brand-500 text-brand-foreground" wordmarkClassName="font-extrabold tracking-tight" dotClassName="text-brand-700" /></div>
         <WorkspaceSearch admin pages={navItems.map(({ label, href }) => ({ label, href }))}/>
