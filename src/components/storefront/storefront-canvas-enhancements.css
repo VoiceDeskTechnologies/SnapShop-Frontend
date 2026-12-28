@@ -62,6 +62,21 @@
 .ssc-formatted-copy ol { list-style: decimal; }
 .ssc-formatted-copy :is(ul, ol) { padding-inline-start: 1.5em; }
 .ssc-formatted-copy a { text-decoration: underline; }
+.ssc-shared-sticky-header,
+.ssc-storefront > .ssc-section-wrap[data-sticky-header] {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+.ssc-storefront > .ssc-section-wrap:has(> .ssc-header :is(.ssc-search, .ssc-mobile-nav[data-open="true"])) {
+  z-index: 40;
+}
+.ssc-storefront .ssc-header .ssc-mobile-nav[data-open="true"] {
+  top: calc(100% + 1px);
+  max-height: max(0px, calc(100dvh - var(--storefront-header-bottom, 0px) - 1px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .ssc-header .ssc-search-suggestions {
   position: absolute;
   inset: 100% 0 auto;
@@ -72,6 +87,9 @@
   list-style: none;
   margin: 0;
   padding: .35rem;
+  max-height: max(0px, calc(100dvh - var(--storefront-header-bottom, 0px) - 72px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .ssc-search-suggestions a { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem; }
 .ssc-search-suggestions a:hover { text-decoration: underline; }

@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import Dashboard from './(app)/dashboard/page';
 import AdminOverview from './admin/page';
+import PublicCartPage from './shop/[slug]/cart/page';
 import { AdminShell } from '@/components/shell/admin-shell';
 import OrderDetailPage from './(app)/orders/[orderId]/page';
 import OrdersPage from './(app)/orders/page';
@@ -14,6 +15,7 @@ import PaymentReview from './(app)/orders/payment-review/page';
 import { VisualEditor } from './(app)/online-store/editor/visual-editor';
 import { fitPreview } from './(app)/online-store/editor/use-preview-size';
 import { StorefrontCanvas } from '@/components/storefront/storefront-canvas';
+import { positionStorefrontOverlay } from '@/components/storefront/use-storefront-overlay';
 import { createFashionThemeSections } from '@/lib/storefront-sections';
 import { defaultCatalogFilterSettings } from '@/lib/catalog-filter-settings';
 import { defaultStorefrontCartSettings } from '@/lib/storefront-cart';
@@ -122,6 +124,24 @@ it('renders the editor tools, page selector and accessible product rails', async
   expect(markup).toContain('href="/orders/example"');
   expect(markup).toContain('aria-haspopup="listbox"');
   expect(markup).toContain('class="ssc-product-grid" role="region"');
+});
+
+it('renders the themed storefront header above the full cart on older stores', async () => {
+  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+    name: 'Sample shop', currency: 'USD', products: [],
+    theme: {
+      design: { theme: 'fashion-snapshop' },
+      sections: createFashionThemeSections('New arrivals', 'Our latest collection'),
+      cartSettings: { ...defaultStorefrontCartSettings, mode: 'page' },
+    },
+  }));
+  try {
+    const markup = renderToStaticMarkup(await PublicCartPage({ params: Promise.resolve({ slug: 'sample' }) }));
+    expect(markup).toMatch(/<header[^>]*class="ssc-header"[^>]*>.*<\/header>.*<main class="snap-cart-page">/s);
+    expect(markup).toContain('href="/shop/sample/cart"');
+  } finally {
+    request.mockRestore();
+  }
 });
 
 // Set CHROME_BIN after next build. Measure the actual generated CSS at CSS pixel widths.
@@ -277,7 +297,11 @@ it.runIf(process.env.CHROME_BIN)('fits each preview viewport and scrolls inside 
     const layoutCss = readFileSync('src/app/responsive.css', 'utf8');
     const cartCss = readFileSync('src/components/theme-demo/shopping-bag.css', 'utf8');
     const storefront = `<!doctype html><style>${layoutCss}${cartCss} body{margin:0}</style>
-      <div class="ssc-theme-preview"><div style="height:2400px">Storefront content</div></div>`;
+      <div class="ssc-theme-preview">
+        <div style="height:32px">Announcement</div>
+        <header style="position:sticky;top:0;height:80px">Store header</header>
+        <div style="height:2400px">Storefront content</div>
+      </div>`;
     const file = join(dir, 'preview.html');
     writeFileSync(file, `<!doctype html><body><style>${layoutCss}
       .ssc-editor-preview-stage{display:flex;justify-content:center;width:320px;height:520px;padding:8px;overflow:auto}
@@ -317,15 +341,29 @@ it.runIf(process.env.CHROME_BIN)('fits each preview viewport and scrolls inside 
       preview.insertAdjacentHTML('beforeend', '<div class="snap-cart-surface is-drawer is-editor-mobile-preview" data-animation="slide"><button class="snap-cart-overlay"></button><section class="snap-cart-panel"><div style="height:1500px;flex:none">Cart items</div></section></div>');
       const surface = storefront.querySelector('.snap-cart-surface');
       const panel = surface.querySelector('.snap-cart-panel');
+      const header = storefront.querySelector('header');
+      const position = ${positionStorefrontOverlay.toString()};
       panel.style.animation = 'none';
+      position(surface, header);
       const rect = panel.getBoundingClientRect();
       checks.push(
-        [Math.abs(viewport.scrollY - 650) < 1 && rect.top === 0, 'drawer scroll ' + viewport.scrollY + ' and top ' + rect.top],
+        [Math.abs(viewport.scrollY - 650) < 1 && rect.top === header.getBoundingClientRect().bottom, 'drawer starts below the sticky header'],
+        [rect.bottom === viewport.innerHeight, 'drawer ends at the bottom of the preview'],
+        [surface.querySelector('.snap-cart-overlay').getBoundingClientRect().top === rect.top, 'cart backdrop leaves the header uncovered'],
         [rect.width < viewport.innerWidth && rect.left > 0, 'right drawer leaves some of the storefront visible'],
         [panel.scrollHeight > panel.clientHeight, 'cart items can scroll inside the panel'],
       );
       surface.classList.add('is-left');
       checks.push([panel.getBoundingClientRect().left === 0, 'left drawer opens from the selected side']);
+      surface.classList.replace('is-drawer', 'is-popout');
+      surface.classList.remove('is-left');
+      header.style.height = '116px';
+      position(surface, header);
+      const popout = panel.getBoundingClientRect();
+      checks.push(
+        [popout.top >= header.getBoundingClientRect().bottom, 'popout follows a taller header'],
+        [popout.bottom <= viewport.innerHeight, 'popout fits in the space below the header'],
+      );
       document.body.textContent = checks.filter(([pass]) => !pass).map(([, label]) => label).join(', ') || 'phone preview passed';
     </script>`);
     const html = execFileSync(process.env.CHROME_BIN!, ['--headless', '--disable-gpu', '--no-first-run',

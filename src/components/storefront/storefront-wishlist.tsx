@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { Heart, X } from 'lucide-react';
+import { useStorefrontOverlay } from './use-storefront-overlay';
 
 type SavedProduct = { id: string; title: string; href: string };
 const eventName = 'snapshop-wishlist-update';
@@ -46,8 +47,10 @@ export function WishlistProductButton({ base, preview, product, label }: { base:
 export function WishlistLauncher({ base, preview = false }: { base: string; preview?: boolean }) {
   const wishlist = useWishlist(base, preview);
   const [open, setOpen] = useState(false);
-  return <aside className="fixed right-4 bottom-4 z-30 text-gray-900" aria-label="Wishlist">
-    {open && <section aria-label="Saved products" className="mb-2 max-h-[60vh] w-64 overflow-auto rounded-lg border border-gray-200 bg-white p-3 shadow-xl">
+  const launcher = useRef<HTMLElement>(null);
+  useStorefrontOverlay(launcher, open);
+  return <aside ref={launcher} className="fixed right-4 bottom-4 z-30 text-gray-900" aria-label="Wishlist">
+    {open && <section aria-label="Saved products" className="mb-2 max-h-[min(60dvh,calc(100dvh-var(--storefront-header-bottom,0px)-4rem))] w-64 overflow-auto overscroll-contain rounded-lg border border-gray-200 bg-white p-3 shadow-xl">
       <button type="button" aria-label="Close wishlist" className="float-right p-1" onClick={() => setOpen(false)}><X size={16}/></button>
       <h2 className="mb-2 text-sm font-semibold">Saved products</h2>
       {wishlist.products.length ? <ul className="space-y-2">{wishlist.products.map(product => <li key={product.id} className="flex items-center justify-between gap-2 text-xs">

@@ -104,7 +104,7 @@ export function ShowcaseDemo({ theme: originalTheme }: { theme: DemoTheme }) {
     {enhanced && <button type="button" onClick={() => setView('compare')} className="whitespace-nowrap hover:underline">Compare</button>}
     <button type="button" onClick={() => setView('story')} className="whitespace-nowrap hover:underline">Our story</button>
   </nav>;
-  const mobileNavigation = <MobileMenu label="store navigation" panelClassName="absolute left-0 top-full z-50 mt-2 max-h-[75vh] w-60 overflow-y-auto rounded-xl border border-current/20 bg-[var(--demo-bg)] p-3 text-[var(--demo-ink)] shadow-xl">
+  const mobileNavigation = <MobileMenu label="store navigation" anchorToHeader panelClassName="absolute left-3 top-full z-50 mt-2 max-h-[65dvh] w-60 max-w-[calc(100%-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-current/20 bg-[var(--demo-bg)] p-3 text-[var(--demo-ink)] shadow-xl">
     {navigation(true)}
   </MobileMenu>;
   const tools = <div className="flex shrink-0 items-center gap-2 md:gap-4">
@@ -230,7 +230,7 @@ export function ShowcaseDemo({ theme: originalTheme }: { theme: DemoTheme }) {
       <button type="button" aria-pressed={preset === 'alternate'} onClick={() => setPreset('alternate')} className={preset === 'alternate' ? 'font-semibold underline underline-offset-4' : 'opacity-70'}>Alternate layout</button>
     </div>}
     {isHyperion && <AnnouncementBar text="Discover the Hyperion collection" motion="scroll" />}
-    <header className={`border-b border-current/15 ${theme.header === 'editorial' ? 'uppercase tracking-wide' : ''}`}>
+    <header className={`relative border-b border-current/15 ${theme.header === 'editorial' ? 'uppercase tracking-wide' : ''}`}>
       {theme.header === 'centered' ? <>
         <div className="mx-auto grid max-w-7xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-5 py-5 md:grid-cols-3 md:px-10"><div>{mobileNavigation}</div><div className="min-w-0 text-center">{brand}</div><div className="justify-self-end">{tools}</div></div>
         <div className="mx-auto hidden max-w-7xl justify-center pb-4 md:flex">{navigation()}</div>

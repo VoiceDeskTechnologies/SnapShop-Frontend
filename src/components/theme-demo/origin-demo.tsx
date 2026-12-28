@@ -82,9 +82,9 @@ export function OriginDemo() {
     <div className="bg-[#303a2e] px-4 py-2 text-center text-xs tracking-wide text-white">
       Demo storefront · Sample products only · No real purchases
     </div>
-    <header className="border-b border-[#e5e3db] bg-[#faf9f5]">
+    <header className="relative border-b border-[#e5e3db] bg-[#faf9f5]">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 md:px-10">
-        <MobileMenu label="store navigation" panelClassName="absolute left-0 top-full z-50 mt-2 w-60 rounded-xl border border-stone-200 bg-[#faf9f5] p-3 text-[#292b25] shadow-xl">
+        <MobileMenu label="store navigation" anchorToHeader panelClassName="absolute left-3 top-full z-50 mt-2 max-h-[65dvh] w-60 max-w-[calc(100%-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-stone-200 bg-[#faf9f5] p-3 text-[#292b25] shadow-xl">
           {navigation(true)}
         </MobileMenu>
         <button type="button" onClick={() => setView('home')} className="text-xl font-semibold tracking-[0.2em]">ORIGIN</button>

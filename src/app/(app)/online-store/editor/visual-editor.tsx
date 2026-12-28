@@ -141,6 +141,8 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   const [fullPreview, setFullPreview] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [previewPath, setPreviewPath] = useState<string | null>(null);
+  const draftCartPreview = previewPath === '/cart';
+  const publishedPreviewPath = draftCartPreview ? null : previewPath;
   const [sections, setSections] = useState<StorefrontSection[]>(() => (initialSections ?? createDefaultStorefrontSections(headline, description)).map(makeMoodTilesEditable));
   const [sectionsByPage, setSectionsByPage] = useState<Record<string, StorefrontSection[]>>(() => ({ ...pageSectionLayouts, __home: initialSections ?? createDefaultStorefrontSections(headline, description) }));
   const [currentPageHandle, setCurrentPageHandle] = useState<string | null>(null);
@@ -205,11 +207,11 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     showAccount: initialAppearance.showAccount ?? defaultStorefrontAppearance.showAccount,
   }));
   useEffect(() => {
-    if (previewPath) previewIframeRef.current?.contentWindow?.postMessage(
+    if (publishedPreviewPath) previewIframeRef.current?.contentWindow?.postMessage(
       { type: 'snapshop-editor-appearance', appearance },
       window.location.origin,
     );
-  }, [appearance, previewPath]);
+  }, [appearance, publishedPreviewPath]);
   const [notice, setNotice] = useState(initialSections ? '' : 'New layout — save draft');
   const [brandingPrompt, setBrandingPrompt] = useState(false);
   const [paidWidgetPrompt, setPaidWidgetPrompt] = useState(false);
@@ -504,7 +506,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     if (path === '') { selectPage(null); setPagePickerOpen(false); return; }
     const contentPage = pages.find((page) => path === `/pages/${page.handle}`);
     if (contentPage) { selectPage(contentPage); setPagePickerOpen(false); return; }
-    setToolsOpen(false); setPreviewPath(path); setCurrentPageTitle(title); setPagePickerOpen(false); setPanel('sections'); setSelectedId(null); setNotice('Previewing published page');
+    setToolsOpen(false); setPreviewPath(path); setCurrentPageTitle(title); setPagePickerOpen(false); setPanel('sections'); setSelectedId(null); setNotice(path === '/cart' ? 'Previewing draft cart' : 'Previewing published page');
   }
   const contextProduct = commerceSlot?.type === 'product' ? products.find(product => product.id === contextId) ?? products[0] : undefined;
   const previewProductId = contextProduct?.merchantId;
@@ -529,8 +531,15 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     ...(contextCollection ? { 'collection.title': contextCollection.title } : {}),
     ...(currentPageHandle && !commerceSlot ? { 'page.title': currentPageTitle } : {}),
   };
+  const cartTemplateSections = (position: 'before' | 'after') => {
+    const key = `cart:${position}`;
+    return (currentPageHandle === key ? sections : sectionsByPage[key] ?? []).filter(section => sectionZone(section) === 'template');
+  };
+  const cartBefore = draftCartPreview ? cartTemplateSections('before') : [];
   const previewState: ThemePreviewState = {
-    sections, storeName, products, collections, pages, policies: policyLinks.filter(policy => policy.visible),
+    sections: draftCartPreview ? withSharedSections([...cartBefore, ...cartTemplateSections('after')], sections) : sections,
+    cartPageSplit: draftCartPreview ? sections.filter(section => sectionZone(section) === 'header').length + cartBefore.length : undefined,
+    storeName, products, collections, pages, policies: policyLinks.filter(policy => policy.visible),
     menuItems: headerMenuItems, contact, storeSlug, currency, cartSettings: cartDraft, viewport,
     base: '/shop/' + encodeURIComponent(storeSlug), theme: 'fashion-snapshop', themeLayout: designValue.split(':')[1],
     appearance, sourceValues, preview: true, translations: studio.translations, locale: previewLocale, wishlistEmbed, wishlistAvailable: hasWishlist,
@@ -540,7 +549,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       type: commerceSlot.type, position: commerceSlot.position,
       product: previewProduct && previewProduct.id === previewProductId ? previewProduct.detail : undefined,
       contextName: contextProduct?.title ?? contextCollection?.title,
-    } : undefined, interactive: inspectorEnabled && !fullPreview, selectedId, selectedElement: element, selectedBlockId,
+    } : undefined, interactive: inspectorEnabled && !fullPreview && !draftCartPreview, selectedId, selectedElement: element, selectedBlockId,
   };
   const pageDestinations = [
     { title: 'Homepage', path: '' }, { title: 'All products', path: '/products' }, { title: 'All collections', path: '/collections' },
@@ -565,7 +574,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     ...policies.map((item) => ({ title: item.title, path: `/policies/${item.handle}`, icon: 'Policy' })),
   ];
   const receivePreview = useEffectEvent((event: MessageEvent) => {
-    if (previewPath || event.origin !== window.location.origin || event.source !== previewIframeRef.current?.contentWindow || event.data?.channel !== previewChannel) return;
+    if (publishedPreviewPath || event.origin !== window.location.origin || event.source !== previewIframeRef.current?.contentWindow || event.data?.channel !== previewChannel) return;
     if (event.data.type === 'ready') {
       sentPreview.current = previewState;
       previewIframeRef.current?.contentWindow?.postMessage({ channel: previewChannel, type: 'replace', state: previewState }, window.location.origin);
@@ -599,7 +608,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     return () => window.removeEventListener('message', listener);
   }, []);
   useEffect(() => {
-    if (previewPath) sentPreview.current = null;
+    if (publishedPreviewPath) sentPreview.current = null;
     const current = sentPreview.current;
     if (!current) return;
     const sectionPatch = diffThemeSections(current.sections, previewState.sections);
@@ -877,7 +886,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
         <button type="button" className="ssc-close-panel float-right grid size-11 place-items-center rounded-lg bg-white" aria-label="Close panel" onClick={() => { setToolsOpen(false); setSidebarCollapsed(true); }}><X size={18}/></button>
         <div className="mb-5"><h1 className="text-[19px] font-semibold tracking-tight">{panel === 'sections' ? selected ? 'Edit section' : 'Edit store' : panel === 'add' ? 'Elements' : panel === 'theme' ? 'Theme' : panel === 'pages' ? 'Pages' : panel === 'apps' ? 'Apps' : panel === 'filters' ? 'Catalog filters' : panel === 'studio' ? 'Theme content' : panel === 'cart' ? 'Cart' : panel === 'history' ? 'Version history' : 'Settings'}</h1><p className="mt-1 text-xs leading-5 text-[#717477]">{panel === 'filters' ? 'Choose the filter layout and options shown on product and collection pages.' : panel === 'sections' ? 'Select, arrange, and customize your storefront sections.' : 'Manage your online store.'}</p></div>
         {panel === 'sections' && previewPath && <section className="space-y-3 rounded-xl border border-[#e5e1de] bg-white p-4">
-          <div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-[#a6563c]">Storefront preview</p><h2 className="mt-1 text-base font-semibold">{currentPageTitle}</h2><p className="mt-2 text-xs leading-5 text-[#717477]">This canvas is showing the selected live page in your store, at the current viewport size.</p></div>
+          <div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-[#a6563c]">Storefront preview</p><h2 className="mt-1 text-base font-semibold">{currentPageTitle}</h2><p className="mt-2 text-xs leading-5 text-[#717477]">{draftCartPreview ? 'This preview uses your draft header, cart sections, and preview items.' : 'This preview uses the published page at the selected viewport size.'}</p></div>
           <button type="button" onClick={() => { setPreviewPath(null); setSelectedId(sections.find((item) => item.type === 'header')?.id ?? null); setPanel('sections'); }} className="w-full rounded-lg bg-[#ff9a7a] px-3 py-2.5 text-xs font-semibold">Customize shared header and menu</button>
           <button type="button" onClick={() => setPanel('cart')} className="w-full rounded-lg border border-[#e5e1de] px-3 py-2.5 text-xs font-medium">Edit cart behavior</button>
           {previewPath.startsWith('/products') && <Link href="/products" className="block rounded-lg border border-[#e5e1de] px-3 py-2.5 text-center text-xs font-medium">Manage products</Link>}
@@ -967,11 +976,11 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       </div>}{customCodeActive && !previewPath && <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">The live storefront uses published custom theme code. This canvas previews the visual section layout.</p>}<div data-device={viewport} className="ssc-editor-preview-stage flex min-h-0 flex-1 items-start justify-center overflow-auto rounded-xl border border-[#dedbd8] bg-white p-2 shadow-[0_5px_24px_rgba(25,25,25,.10)]">
           <div ref={previewRef} data-device={viewport} className="ssc-editor-device-preview bg-white">
             <div className="ssc-editor-preview-screen">
-              {previewPath ? <iframe ref={previewIframeRef} onLoad={({ currentTarget }) => {
+              {publishedPreviewPath ? <iframe ref={previewIframeRef} onLoad={({ currentTarget }) => {
                 hidePreviewScrollbar(currentTarget);
                 currentTarget.contentWindow?.postMessage({ type: 'snapshop-editor-appearance', appearance }, window.location.origin);
               }}
-                key={previewPath} title={`${currentPageTitle} storefront preview`} src={`/shop/${encodeURIComponent(storeSlug)}${previewPath}`} className="ssc-editor-preview-frame block w-full border-0"/>
+                key={publishedPreviewPath} title={`${currentPageTitle} storefront preview`} src={`/shop/${encodeURIComponent(storeSlug)}${publishedPreviewPath}`} className="ssc-editor-preview-frame block w-full border-0"/>
                 : <iframe ref={previewIframeRef} key="draft-preview" onLoad={({ currentTarget }) => {
                   hidePreviewScrollbar(currentTarget);
                   currentTarget.contentWindow?.postMessage({ channel: previewChannel, type: 'request-ready' }, window.location.origin);

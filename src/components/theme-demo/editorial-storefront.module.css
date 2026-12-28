@@ -1,7 +1,7 @@
 .store { min-height: 100vh; color: #151515; background: #fff; font-family: Arial, sans-serif; }
 .fashion { --accent: #ff684a; --paper: #f4f1ec; --display: Impact, "Arial Narrow", sans-serif; }
 .beauty { --accent: #a86f65; --paper: #f7f3ef; --display: Georgia, "Times New Roman", serif; color: #292522; }
-.header { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; padding: 18px max(5vw, 20px); border-bottom: 1px solid #e8e4df; }
+.header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; padding: 18px max(5vw, 20px); border-bottom: 1px solid #e8e4df; }
 .wordmark, .footerName { min-width: 0; font-family: var(--display); font-size: clamp(22px, 3vw, 34px); line-height: 1; overflow-wrap: anywhere; }
 .beauty .wordmark, .beauty .footerName { letter-spacing: .08em; }
 .headerActions { display: flex; align-items: center; gap: 24px; }

@@ -17,6 +17,7 @@ export type ThemePreviewState = Omit<ComponentProps<typeof StorefrontCanvas>, 'o
   currency: string;
   cartSettings: ComponentProps<typeof ShoppingBagProvider>['settings'];
   viewport: ComponentProps<typeof ShoppingBagProvider>['previewViewport'];
+  cartPageSplit?: number;
 };
 
 function send(type: string, data: Record<string, unknown> = {}) {
@@ -55,6 +56,9 @@ export function ThemePreview() {
     };
   }, []);
 
+  const showCartPage = state?.cartPageSplit !== undefined;
+  useEffect(() => { window.scrollTo(0, 0); }, [showCartPage]);
+
   function clearMarker() {
     if (marker.current) delete marker.current.dataset.insert;
     marker.current = null;
@@ -73,7 +77,7 @@ export function ThemePreview() {
   }
 
   if (!state) return <p role="status" className="p-4 text-sm text-gray-600">Loading storefront preview…</p>;
-  const { storeSlug, currency, cartSettings, viewport, commerce, pagePreview, wishlistEmbed, ...canvas } = state;
+  const { storeSlug, currency, cartSettings, viewport, commerce, pagePreview, wishlistEmbed, cartPageSplit, ...canvas } = state;
   const firstTemplate = canvas.sections.filter(section => sectionZone(section) === 'header').length;
   const firstFooter = canvas.sections.filter(section => sectionZone(section) !== 'footer').length;
   const splitAt = commerce?.position === 'after' ? firstTemplate : firstFooter;
@@ -84,12 +88,14 @@ export function ThemePreview() {
   })));
   const onSelect: NonNullable<ComponentProps<typeof StorefrontCanvas>['onSelect']> = (id, element, blockId) => send('select', { id, element, blockId });
   return <div className="ssc-theme-preview min-h-dvh" onClickCapture={event => {
-    if (!(event.target instanceof Element) || (canvas.interactive && event.target.closest('[data-slot]'))) return;
+    if (!(event.target instanceof Element)) return;
     const link = event.target.closest('a');
     if (!link || !link.href) return;
+    if (canvas.interactive && link.closest('[data-slot]') && !link.matches('.snap-cart-toggle')) return;
     const url = new URL(link.href);
     if (url.origin === window.location.origin && (url.pathname === canvas.base || url.pathname.startsWith(canvas.base + '/'))) {
       event.preventDefault();
+      if (link.matches('.snap-cart-toggle')) event.stopPropagation();
       send('navigate', { path: url.pathname.slice(canvas.base.length), title: link.innerText.trim() });
     } else if (url.protocol === 'http:' || url.protocol === 'https:') {
       link.target = '_blank';
@@ -107,7 +113,14 @@ export function ThemePreview() {
     send('insert', { id, position });
   }}>
     <ShoppingBagProvider previewViewport={viewport} storeSlug={storeSlug} products={bagProducts} currency={currency} settings={cartSettings}>
-      {commerce ? <>
+      {cartPageSplit !== undefined ? <>
+        <div className={canvas.sections.slice(0, firstTemplate).some(section => section.enabled && section.type === 'header' && section.settings.sticky) ? 'ssc-shared-sticky-header' : undefined}>
+          <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(0, firstTemplate)} onSelect={onSelect}/>
+        </div>
+        <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(firstTemplate, cartPageSplit)} slotOffset={firstTemplate} onSelect={onSelect}/>
+        <CartPageView/>
+        <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(cartPageSplit)} slotOffset={cartPageSplit} onSelect={onSelect}/>
+      </> : commerce ? <>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(0, splitAt)} onSelect={onSelect}/>
         {commerce.type === 'cart' ? <CartPageView/> : commerce.type === 'product' && detail
           ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'} translations={canvas.translations} locale={canvas.locale}/></div>

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { PlatformIcon } from '@/components/icons/icon-system';
+import { useStorefrontOverlay } from '@/components/storefront/use-storefront-overlay';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { formatMoney } from '../../lib/format';
 import { cartNoteKey, readCartNote, defaultStorefrontCartSettings, type StorefrontCartSettings } from '../../lib/storefront-cart';
@@ -195,8 +196,10 @@ function CartContents({ bag }: { bag: BagContextValue }) {
 
 function CartSurface({ themeClass }: { themeClass: string }) {
   const bag = useShoppingBag();
+  const surface = useRef<HTMLDivElement>(null);
   const bagOpen = bag?.open;
   const setBagOpen = bag?.setOpen;
+  useStorefrontOverlay(surface, Boolean(bagOpen && bag?.settings.mode !== 'page'));
   useEffect(() => {
     if (!bagOpen || !setBagOpen) return;
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setBagOpen(false); };
@@ -204,7 +207,7 @@ function CartSurface({ themeClass }: { themeClass: string }) {
   }, [bagOpen, setBagOpen]);
   if (!bag || bag.settings.mode === 'page' || !bag.open) return null;
   const drawer = bag.settings.mode === 'drawer';
-  return <div className={`snap-cart-surface ${themeClass} ${drawer ? 'is-drawer' : 'is-popout'} ${drawer && bag.settings.drawerPosition === 'left' ? 'is-left' : ''}${bag.previewViewport === 'mobile' ? ' is-editor-mobile-preview' : ''}`} data-animation={bag.settings.openAnimation}>
+  return <div ref={surface} className={`snap-cart-surface ${themeClass} ${drawer ? 'is-drawer' : 'is-popout'} ${drawer && bag.settings.drawerPosition === 'left' ? 'is-left' : ''}${bag.previewViewport === 'mobile' ? ' is-editor-mobile-preview' : ''}`} data-animation={bag.settings.openAnimation}>
     {drawer && bag.settings.overlay && <button type="button" aria-label="Close cart" className="snap-cart-overlay" onClick={() => bag.setOpen(false)} />}
     <section role="dialog" aria-modal={drawer || bag.settings.overlay} aria-labelledby="snap-cart-title" className="snap-cart-panel">
       <div className="snap-cart-head"><div><h2 id="snap-cart-title">Your bag</h2><p>{Object.values(bag.quantities ?? {}).reduce((total, value) => total + value, 0)} items</p></div><button type="button" aria-label="Close cart" onClick={() => bag.setOpen(false)}><PlatformIcon glyph={X} size={20} /></button></div>
@@ -213,14 +216,14 @@ function CartSurface({ themeClass }: { themeClass: string }) {
   </div>;
 }
 
-export function ShoppingBagToggle() {
+export function ShoppingBagToggle({ onActivate }: { onActivate?: () => void } = {}) {
   const bag = useShoppingBag();
   if (!bag) throw new Error('Shopping bag must be inside its provider');
   const count = Object.values(bag.quantities ?? {}).reduce((sum, quantity) => sum + quantity, 0);
   const label = bag.quantities ? `Shopping bag, ${count} ${count === 1 ? 'item' : 'items'}` : 'Shopping bag unavailable';
   const icon = <><PlatformIcon glyph={ShoppingBag} size={21} /><span>{bag.quantities ? count : '!'}</span></>;
-  if (bag.settings.mode === 'page') return <Link href={`/shop/${encodeURIComponent(bag.storeSlug)}/cart`} className="snap-cart-toggle" aria-label={label}>{icon}</Link>;
-  return <button type="button" className="snap-cart-toggle" aria-label={label} aria-expanded={bag.open} onClick={() => bag.setOpen(!bag.open)}>{icon}</button>;
+  if (bag.settings.mode === 'page') return <Link href={`/shop/${encodeURIComponent(bag.storeSlug)}/cart`} className="snap-cart-toggle" aria-label={label} onClick={onActivate}>{icon}</Link>;
+  return <button type="button" className="snap-cart-toggle" aria-label={label} aria-expanded={bag.open} onClick={() => { onActivate?.(); bag.setOpen(!bag.open); }}>{icon}</button>;
 }
 
 export function CartPageView() {

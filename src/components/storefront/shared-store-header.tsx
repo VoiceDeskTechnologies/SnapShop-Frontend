@@ -10,5 +10,8 @@ export function SharedStoreHeader({ sections, sharedGroups, storeName, pages = [
   const top = sections?.filter(section => section.type === 'announcement' || section.type === 'header') ?? [];
   const fallback: StorefrontSection = { id: 'shared-header', type: 'header', enabled: true, settings: {} };
   const sharedTopSections = sharedGroups || top.some(section => section.type === 'header' && section.enabled) ? top : [...top, fallback];
-  return <StorefrontCanvas sections={sharedTopSections} storeName={storeName} products={[]} pages={pages} policies={[]} menuItems={menuItems} base={base} theme={theme} themeLayout={themeLayout} appearance={appearance} />;
+  const canvas = <StorefrontCanvas embedded sections={sharedTopSections} storeName={storeName} products={[]} pages={pages} policies={[]} menuItems={menuItems} base={base} theme={theme} themeLayout={themeLayout} appearance={appearance} />;
+  return sharedTopSections.some(section => section.enabled && section.type === 'header' && section.settings.sticky)
+    ? <div className="ssc-shared-sticky-header">{canvas}</div>
+    : canvas;
 }
