@@ -13,7 +13,8 @@ interface Storefront {
   currency: string;
   navigation?: CanvasMenuItem[];
   theme: { headline: string; description: string; design?: StorefrontDesign; appearance?: StorefrontAppearance; cartSettings?: StorefrontCartSettings; heroImageId?: string; heroImageAlt?: string; logoImageId?: string; logoImageAlt?: string; announcement?: { text: string; motion: 'still' | 'scroll' }; sections?: StorefrontSection[] };
-  products: { handle: string; title: string; product_type: 'physical' | 'digital'; price_cents: string | null; image_id: string | null; image_alt: string | null; model_asset_id?: string | null; tags: string[]; variants?: { id: string; title: string; price_cents: string; available: number; options?: Record<string, string> }[] }[];
+  products: { handle: string; title: string; vendor?: string | null; product_type: 'physical' | 'digital'; price_cents: string | null; image_id: string | null; image_alt: string | null; model_asset_id?: string | null; tags: string[]; variants?: { id: string; title: string; price_cents: string; available: number; options?: Record<string, string> }[] }[];
+  collections?: { handle: string; title: string; image_url?: string | null }[];
   pages: { handle: string; title: string }[];
   policies: { handle: string; title: string }[];
   contact: { email: string | null; phone: string | null; address: string | null } | null;
@@ -54,6 +55,7 @@ export default async function StorefrontPage({ params }: { params: Promise<{ slu
   const products = store.products.map((product) => ({
     id: product.handle,
     title: product.title,
+    vendor: product.vendor,
     price: product.price_cents === null ? 'Price unavailable' : formatMoney(Number(product.price_cents), store.currency.trim()),
     priceCents: product.price_cents === null ? null : Number(product.price_cents),
     href: `${base}/products/${encodeURIComponent(product.handle)}`,
@@ -66,6 +68,6 @@ export default async function StorefrontPage({ params }: { params: Promise<{ slu
   }));
 
   return <ShoppingBagProvider storeSlug={slug} products={buildStorefrontBagProducts(slug, store.products)} currency={store.currency.trim()} settings={{ ...defaultStorefrontCartSettings, ...store.theme.cartSettings }} themeClass={storefrontThemeClass(store.theme.design?.theme)}>
-    <StorefrontCanvas sections={sections} storeName={store.name} products={products} pages={store.pages} policies={store.policies} menuItems={store.navigation} contact={store.contact} base={base} theme="fashion-snapshop" themeLayout={store.theme.design?.theme === 'fashion-snapshop' ? store.theme.design.layout : 'bold-streetwear'} appearance={{ ...defaultStorefrontAppearance, ...store.theme.appearance }} />
+    <StorefrontCanvas sections={sections} storeName={store.name} products={products} collections={store.collections?.map(item => ({ handle: item.handle, title: item.title, image: item.image_url ?? undefined }))} pages={store.pages} policies={store.policies} menuItems={store.navigation} contact={store.contact} base={base} theme="fashion-snapshop" themeLayout={store.theme.design?.theme === 'fashion-snapshop' ? store.theme.design.layout : 'bold-streetwear'} appearance={{ ...defaultStorefrontAppearance, ...store.theme.appearance }} />
   </ShoppingBagProvider>;
 }
