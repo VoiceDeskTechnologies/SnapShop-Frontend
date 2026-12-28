@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { PlatformIcon } from '@/components/icons/icon-system';
+import { Minus, Plus, Trash2, X } from 'lucide-react';
+import { PlatformIcon, ShoppingBagCountIcon } from '@/components/icons/icon-system';
 import { useStorefrontOverlay } from '@/components/storefront/use-storefront-overlay';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { formatMoney } from '../../lib/format';
@@ -221,7 +221,7 @@ export function ShoppingBagToggle({ onActivate }: { onActivate?: () => void } = 
   if (!bag) throw new Error('Shopping bag must be inside its provider');
   const count = Object.values(bag.quantities ?? {}).reduce((sum, quantity) => sum + quantity, 0);
   const label = bag.quantities ? `Shopping bag, ${count} ${count === 1 ? 'item' : 'items'}` : 'Shopping bag unavailable';
-  const icon = <><PlatformIcon glyph={ShoppingBag} size={21} /><span>{bag.quantities ? count : '!'}</span></>;
+  const icon = <ShoppingBagCountIcon count={bag.quantities ? count : null} />;
   if (bag.settings.mode === 'page') return <Link href={`/shop/${encodeURIComponent(bag.storeSlug)}/cart`} className="snap-cart-toggle" aria-label={label} onClick={onActivate}>{icon}</Link>;
   return <button type="button" className="snap-cart-toggle" aria-label={label} aria-expanded={bag.open} onClick={() => { onActivate?.(); bag.setOpen(!bag.open); }}>{icon}</button>;
 }

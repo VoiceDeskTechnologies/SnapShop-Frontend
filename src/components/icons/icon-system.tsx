@@ -35,6 +35,20 @@ export function PlatformIcon({ glyph: Glyph, size = 'md', color = 'currentColor'
   return <Glyph {...props} className={classes} style={iconStyle} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} focusable="false" />;
 }
 
+export function ShoppingBagCountIcon({ count }: { count: number | null }) {
+  const text = count === null ? '!' : String(count);
+  const compact = text.length > 2;
+  return <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+    <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="8" width="18" height="14" rx="2.5"/>
+      <path d="M8 8V6a4 4 0 0 1 8 0v2"/>
+    </g>
+    <text x="12" y="19" textAnchor="middle" fill="currentColor" fontFamily="system-ui, sans-serif"
+      fontSize={compact ? 8.5 : 9} fontWeight="700" textLength={compact ? 14 : undefined}
+      lengthAdjust={compact ? 'spacingAndGlyphs' : undefined}>{text}</text>
+  </svg>;
+}
+
 export function SimpleBrandIcon({ icon, size = 20, color, className, label }: { icon: SimpleIcon; size?: number; color?: string; className?: string; label?: string }) {
   return <svg viewBox="0 0 24 24" width={size} height={size} fill={color ?? `#${icon.hex}`} className={className} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} focusable="false"><path d={icon.path}/></svg>;
 }

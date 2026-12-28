@@ -1,7 +1,8 @@
 'use client';
 
 import Image from 'next/image';
-import { ArrowLeft, ArrowRight, Minus, Plus, Search, ShoppingBag, X } from 'lucide-react';
+import { ShoppingBagCountIcon } from '@/components/icons/icon-system';
+import { ArrowLeft, ArrowRight, Minus, Plus, Search, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatMoney } from '@/lib/format';
 import { changeDemoQuantity, ORIGIN_PRODUCTS, searchDemoProducts, type DemoProduct } from '@/lib/theme-demo';
@@ -92,7 +93,7 @@ export function OriginDemo() {
         <div className="flex items-center gap-4">
           <button type="button" aria-label="Search demo store" onClick={() => setSearchOpen((open) => !open)}><Search className="size-5" /></button>
           <button type="button" aria-label={`Open demo cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`} onClick={() => setView('cart')} className="flex items-center gap-1 text-sm">
-            <ShoppingBag className="size-5" /> <span>{cartCount}</span>
+            <ShoppingBagCountIcon count={cartCount} />
           </button>
         </div>
       </div>

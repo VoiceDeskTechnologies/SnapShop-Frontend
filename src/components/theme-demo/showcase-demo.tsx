@@ -1,7 +1,8 @@
 'use client';
 
 import Image from 'next/image';
-import { ArrowLeft, ArrowRight, Minus, Plus, Search, ShoppingBag, X } from 'lucide-react';
+import { ShoppingBagCountIcon } from '@/components/icons/icon-system';
+import { ArrowLeft, ArrowRight, Minus, Plus, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { getDemoHeroImage, getDemoStyle, getShowcaseProducts, hasEnhancedDemo, type DemoTheme, type ShowcaseProduct } from '@/lib/demo-themes';
 import { formatMoney } from '@/lib/format';
@@ -109,7 +110,7 @@ export function ShowcaseDemo({ theme: originalTheme }: { theme: DemoTheme }) {
   </MobileMenu>;
   const tools = <div className="flex shrink-0 items-center gap-2 md:gap-4">
     <button type="button" aria-label="Search demo store" onClick={() => setSearchOpen((open) => !open)} className="grid size-11 place-items-center"><Search className="size-5" /></button>
-    <button type="button" aria-label={`Open demo cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`} onClick={() => setView('cart')} className="flex min-h-11 items-center gap-1 text-sm"><ShoppingBag className="size-5" />{cartCount}</button>
+    <button type="button" aria-label={`Open demo cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`} onClick={() => setView('cart')} className="flex min-h-11 items-center gap-1 text-sm"><ShoppingBagCountIcon count={cartCount} /></button>
   </div>;
   const heroText = <div>
     <p className="text-xs font-medium uppercase tracking-[0.2em]">{theme.eyebrow}</p>

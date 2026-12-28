@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from "react";
+import { ShoppingBagCountIcon } from '@/components/icons/icon-system';
 
 export type VelocityProduct = {
   id: string; title: string; price: number; compareAtPrice?: number;
@@ -58,7 +59,7 @@ export function VelocityTheme({ products = demoProducts, settings = {}, onAddToC
       <div className="v-header-actions">
         <button aria-label="Search" onClick={()=>go("shop")}>⌕</button>
         <button aria-label="Account unavailable in demo" disabled>♙</button>
-        <button aria-label="Shopping bag" onClick={()=>go("cart")}>BAG ({cart.length})</button>
+        <button aria-label={`Shopping bag, ${cart.length} ${cart.length === 1 ? "item" : "items"}`} onClick={()=>go("cart")}><ShoppingBagCountIcon count={cart.length} /></button>
       </div>
     </header>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from "react";
+import { ShoppingBagCountIcon } from '@/components/icons/icon-system';
 
 export type BeautyProduct = {
   id: string;
@@ -54,7 +55,7 @@ export function AtelierBeautyTheme({ products = demoProducts, settings = {}, onA
         <button onClick={()=>go("shop")}>SHOP ALL</button><button onClick={()=>go("shop")}>SKINCARE</button>
         <button onClick={()=>go("shop")}>BODY</button><button onClick={()=>go("shop")}>OUR APPROACH</button>
       </nav>
-      <div className="ab-actions"><button aria-label="Search" onClick={()=>go("shop")}>⌕</button><button aria-label="Account unavailable in demo" disabled>♙</button><button onClick={()=>go("cart")}>BAG ({cart.length})</button></div>
+      <div className="ab-actions"><button aria-label="Search" onClick={()=>go("shop")}>⌕</button><button aria-label="Account unavailable in demo" disabled>♙</button><button aria-label={`Shopping bag, ${cart.length} ${cart.length === 1 ? "item" : "items"}`} onClick={()=>go("cart")}><ShoppingBagCountIcon count={cart.length} /></button></div>
     </header>
 
     {page === "home" && <>
