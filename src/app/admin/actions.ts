@@ -1,5 +1,6 @@
 'use server';
 
+import { platformAppearanceKey, type PlatformAnnouncement } from '@/lib/platform-presentation';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
@@ -87,8 +88,35 @@ export async function savePlatformApp(data: FormData) {
 export async function createAnnouncement(data: FormData) {
   const audience=text(data,'audience')||'all';
   const targetIds=audience==='selected_merchants'?data.getAll('merchantIds').map(String):audience==='selected_plans'?data.getAll('planIds').map(String):[];
-  const result = await api('/platform/announcements', { method: 'POST', body: { title: text(data, 'title'), message: text(data, 'message'), kind: text(data, 'kind'), audience, targetIds, startsAt: text(data, 'startsAt') || new Date().toISOString(), expiresAt: text(data, 'expiresAt') || null, active: flag(data, 'active'), dismissible: flag(data, 'dismissible') } });
-  await finish(data, '/admin/announcements', { ok: result.ok, error: result.ok ? undefined : result.error });
+  const id = text(data, 'id');
+  const startsAt = text(data, 'startsAt');
+  const expiresAt = text(data, 'expiresAt');
+  const result = await api(id ? '/platform/announcements/' + encodeURIComponent(id) : '/platform/announcements', {
+    method: id ? 'PUT' : 'POST',
+    body: {
+      title: text(data, 'title'), message: text(data, 'message'), kind: text(data, 'kind'), audience, targetIds,
+      startsAt: startsAt ? startsAt + '-05:00' : new Date().toISOString(),
+      expiresAt: expiresAt ? expiresAt + '-05:00' : null, active: flag(data, 'active'), dismissible: flag(data, 'dismissible'),
+      presentation: {
+        placement: text(data, 'placement'), barMotion: text(data, 'barMotion'), speed: Number(data.get('speed')),
+        popupPreset: text(data, 'popupPreset'), effect: text(data, 'effect'), background: text(data, 'background'),
+        text: text(data, 'text'), accent: text(data, 'accent'), imageUrl: text(data, 'imageUrl'),
+        actionLabel: text(data, 'actionLabel'), actionUrl: text(data, 'actionUrl'),
+      },
+    },
+  });
+  await finish(data, '/admin/announcements' + (!result.ok && id ? '?edit=' + encodeURIComponent(id) : ''), { ok: result.ok, error: result.ok ? undefined : result.error });
+}
+
+export async function readLivePlatformAnnouncements(storeId: string) {
+  const result = await api<{ announcements: PlatformAnnouncement[] }>(`/stores/${encodeURIComponent(storeId)}/platform-announcements`);
+  return result.ok ? result.data.announcements : null;
+}
+
+export async function savePlatformAppearance(data: FormData) {
+  const appearance = { preset: text(data, 'preset'), ornament: flag(data, 'ornament'), motion: flag(data, 'motion'), accents: flag(data, 'accents') };
+  const result = await api('/platform/settings', { method: 'PUT', body: { values: { [platformAppearanceKey]: appearance } } });
+  await finish(data, '/admin/settings?tab=appearance', { ok: result.ok, error: result.ok ? undefined : result.error });
 }
 
 export async function dismissPlatformAnnouncement(data: FormData) {

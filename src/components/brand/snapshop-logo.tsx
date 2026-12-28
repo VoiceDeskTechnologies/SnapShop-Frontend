@@ -14,7 +14,7 @@ export function SnapShopLogo({
   showWordmark?: boolean;
 }) {
   return <>
-    <span className={markClassName} aria-hidden="true"><Zap size={iconSize} fill="currentColor" strokeWidth={2.5} /></span>
+    <span className={markClassName} data-snapshop-mark aria-hidden="true"><Zap size={iconSize} fill="currentColor" strokeWidth={2.5} /></span>
     {showWordmark && <span className={wordmarkClassName}>snapshop<span className={dotClassName}>.</span></span>}
   </>;
 }

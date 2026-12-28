@@ -1,32 +1,57 @@
+import Link from 'next/link';
+import { CalendarClock, Megaphone, Plus } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Card, EmptyState, ErrorState, PageHeader } from '@/components/ui/ui';
-import { createAnnouncement, deleteAnnouncement, toggleAnnouncement } from '@/app/admin/actions';
+import { ErrorState } from '@/components/ui/ui';
+import { deleteAnnouncement, toggleAnnouncement } from '@/app/admin/actions';
+import { AnnouncementComposer, type AnnouncementRecord, type AnnouncementTargets } from './announcement-composer';
 
-type Result = { announcements: { id:string;title:string;message:string;kind:string;audience:string;starts_at:string;expires_at:string|null;active:boolean;dismissible:boolean }[] };
-type Targets = { merchants:{id:string;email:string;full_name:string|null}[]; plans:{id:string;name:string}[] };
-export default async function AnnouncementsPage({ searchParams }: { searchParams:Promise<{saved?:string;error?:string}> }) {
-  const query=await searchParams;
-  const [result,targetResult]=await Promise.all([api<Result>('/platform/announcements'),api<Targets>('/platform/announcement-targets')]);
-  return <>
-    <PageHeader title="Announcements" description="Publish notices inside merchant dashboards."/>
-    {query.saved&&<p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">Announcement changes saved.</p>}
-    {query.error&&<div className="mb-4"><ErrorState message={`Announcement action failed (${query.error}).`}/></div>}
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,.8fr)]">
-      <div className="space-y-4">{!result.ok?<ErrorState message="Announcements could not be loaded."/>:result.data.announcements.length===0?<EmptyState title="No announcements" description="Create a notice for merchants with a start and expiry date."/>:result.data.announcements.map((item)=><Card key={item.id}>
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">{item.title}</h2><p className="mt-1 text-xs capitalize text-gray-500">{item.kind} · audience: {item.audience.replace('_',' ')} · starts {new Date(item.starts_at).toLocaleString()} · {item.expires_at?`expires ${new Date(item.expires_at).toLocaleString()}`:'no expiry'}</p></div><span className={`rounded-full px-2 py-1 text-xs ${item.active?'bg-emerald-50 text-emerald-700':'bg-gray-100 text-gray-600'}`}>{item.active?'Active':'Inactive'}</span></div>
-        <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-700">{item.message}</p>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3 text-xs text-gray-500"><span>{item.dismissible?'Merchant can dismiss':'Persistent notice'}</span><div className="flex flex-wrap items-center gap-3"><form action={toggleAnnouncement}><input type="hidden" name="id" value={item.id}/><input type="hidden" name="active" value={String(!item.active)}/><button className="font-semibold text-brand-700 hover:underline">{item.active?'Deactivate':'Activate'}</button></form><form action={deleteAnnouncement} className="flex items-center gap-2"><input type="hidden" name="id" value={item.id}/><label className="flex items-center gap-1"><input required type="checkbox" name="confirm" value="yes"/>Confirm delete</label><button className="font-semibold text-rose-700 hover:underline">Delete</button></form></div></div>
-      </Card>)}</div>
-      <Card><h2 className="font-semibold">Create announcement</h2><form action={createAnnouncement} className="mt-4 space-y-3"><input type="hidden" name="returnTo" value="/admin/announcements"/>
-        <label className="block text-sm font-medium">Title<input name="title" maxLength={160} required className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"/></label>
-        <label className="block text-sm font-medium">Message<textarea name="message" maxLength={5000} rows={5} required className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"/></label>
-        <div className="grid grid-cols-2 gap-3"><label className="block text-sm font-medium">Type<select name="kind" className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"><option value="info">Information</option><option value="success">Success</option><option value="warning">Warning</option><option value="critical">Critical</option></select></label><label className="block text-sm font-medium">Audience<select name="audience" className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"><option value="all">All merchants</option><option value="selected_merchants">Selected merchants</option><option value="selected_plans">Selected plans</option></select></label></div>
-        {!targetResult.ok?<p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800">Audience targets unavailable; only all merchants can be selected.</p>:<><label className="block text-sm font-medium">Merchant targets <span className="font-normal text-gray-500">(used for selected merchants)</span><select name="merchantIds" multiple size={4} className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2 text-sm">{targetResult.data.merchants.map((merchant)=><option key={merchant.id} value={merchant.id}>{merchant.full_name??merchant.email} · {merchant.email}</option>)}</select></label><label className="block text-sm font-medium">Plan targets <span className="font-normal text-gray-500">(used for selected plans)</span><select name="planIds" multiple size={3} className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2 text-sm">{targetResult.data.plans.map((plan)=><option key={plan.id} value={plan.id}>{plan.name}</option>)}</select></label></>}
-        <label className="block text-sm font-medium">Starts at<input name="startsAt" type="datetime-local" defaultValue={new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16)} className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"/></label>{/* eslint-disable-line react-hooks/purity -- Prefill the admin form with the request-time local clock. */}
-        <label className="block text-sm font-medium">Expires at<input name="expiresAt" type="datetime-local" className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2"/></label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked/>Publish when start date is reached</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="dismissible" defaultChecked/>Allow merchants to dismiss</label>
-        <button className="w-full rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white">Create announcement</button>
-      </form></Card>
-    </div>
-  </>;
+const filters = ['All', 'Live', 'Scheduled', 'Draft', 'Expired'];
+
+function status(item: AnnouncementRecord, now: number) {
+  if (!item.active) return 'Draft';
+  if (item.expires_at && new Date(item.expires_at).getTime() <= now) return 'Expired';
+  return new Date(item.starts_at).getTime() > now ? 'Scheduled' : 'Live';
+}
+
+export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; edit?: string; create?: string; status?: string }> }) {
+  const query = await searchParams;
+  const result = await api<{ announcements: AnnouncementRecord[] }>('/platform/announcements');
+  if (!result.ok) return <ErrorState message="Announcements could not be loaded."/>;
+  const editing = result.data.announcements.find(item => item.id === query.edit);
+  const composer = Boolean(editing || query.create);
+  const targetResult = composer ? await api<AnnouncementTargets>('/platform/announcement-targets') : null;
+  const filter = filters.find(value => value.toLowerCase() === query.status) ?? 'All';
+  const now = Date.now(); // eslint-disable-line react-hooks/purity -- Status is calculated on each request.
+  const rows = result.data.announcements.filter(item => filter === 'All' || status(item, now) === filter);
+  return <div className="mx-auto max-w-7xl space-y-5">
+    {composer && <Link className="text-sm font-medium text-brand-700 hover:underline" href="/admin/announcements">Back to announcements</Link>}
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <div><h1 className="text-2xl font-bold tracking-tight text-stone-950 sm:text-3xl">{editing ? 'Edit announcement' : composer ? 'Create announcement' : 'Announcements'}</h1>
+        <p className="mt-1 text-sm text-stone-600">Publish a live bar, a pop-up, or both in merchant dashboards.</p></div>
+      {!composer && <Link href="/admin/announcements?create=1" className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-brand-foreground"><Plus size={16}/>Create announcement</Link>}
+    </header>
+    {query.saved && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">Announcement changes saved.</p>}
+    {query.error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">Could not save the announcement. Check the audience, dates, and links. ({query.error})</p>}
+    {composer ? <AnnouncementComposer key={editing?.id ?? 'new'} item={editing} targets={targetResult?.ok ? targetResult.data : null}/> : <section className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
+      <nav aria-label="Filter announcements" className="flex gap-1 overflow-auto border-b border-stone-200 p-2">{filters.map(value => <Link key={value} href={'/admin/announcements?status=' + value.toLowerCase()} aria-current={filter === value ? 'page' : undefined}
+        className="shrink-0 rounded-md px-3 py-2 text-sm font-medium hover:bg-stone-50 aria-[current=page]:bg-brand-50 aria-[current=page]:text-brand-700">{value}</Link>)}</nav>
+      {rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm">
+        <thead className="bg-stone-50 text-xs text-stone-600"><tr>{['Announcement', 'Delivery', 'Status', 'Starts (Jamaica)', 'Actions'].map(label => <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>)}</tr></thead>
+        <tbody className="divide-y divide-stone-100">{rows.map(item => {
+          const state = status(item, now);
+          const placement = item.presentation?.placement ?? 'bar';
+          return <tr key={item.id}>
+            <td className="px-4 py-3"><Link href={'/admin/announcements?edit=' + item.id} className="font-semibold text-brand-700 hover:underline">{item.title}</Link><p className="mt-1 max-w-64 truncate text-xs text-stone-500">{item.message}</p></td>
+            <td className="px-4 py-3">{placement === 'both' ? 'Bar and pop-up' : placement === 'popup' ? 'Pop-up' : 'Bar'}<p className="mt-1 text-xs capitalize text-stone-500">{item.audience.replaceAll('_', ' ')}</p></td>
+            <td className="px-4 py-3"><span className={state === 'Live' ? 'rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800' : 'rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-700'}>{state}</span></td>
+            <td className="px-4 py-3"><span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-stone-600"><CalendarClock size={14}/>{new Intl.DateTimeFormat('en-JM', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Jamaica' }).format(new Date(item.starts_at))}</span></td>
+            <td className="px-4 py-3">
+              <form action={toggleAnnouncement}><input type="hidden" name="id" value={item.id}/><input type="hidden" name="active" value={String(!item.active)}/><button className="text-xs font-semibold text-brand-700 hover:underline">{item.active ? 'Deactivate' : 'Activate'}</button></form>
+              <details className="mt-1 text-xs"><summary className="cursor-pointer text-stone-600">Delete</summary><form action={deleteAnnouncement} className="mt-1 space-y-1"><input type="hidden" name="id" value={item.id}/><label className="flex items-center gap-1"><input required type="checkbox" name="confirm" value="yes"/>Confirm deletion</label><button className="font-semibold text-rose-800">Delete announcement</button></form></details>
+            </td>
+          </tr>;
+        })}</tbody>
+      </table></div> : <div className="grid justify-items-center gap-2 px-4 py-14 text-center"><Megaphone className="text-brand-700" size={24}/><p className="font-semibold">No {filter === 'All' ? '' : filter.toLowerCase() + ' '}announcements</p><Link className="text-sm text-brand-700 underline" href="/admin/announcements?create=1">Create announcement</Link></div>}
+    </section>}
+  </div>;
 }
