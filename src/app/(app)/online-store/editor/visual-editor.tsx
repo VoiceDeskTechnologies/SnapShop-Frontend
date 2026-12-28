@@ -16,6 +16,7 @@ import { SOCIAL_PLATFORMS, SocialIcon, type PaymentBrand, type SocialPlatform } 
 import { StorefrontCanvas, type CanvasProduct } from '@/components/storefront/storefront-canvas';
 import { StorefrontMediaField } from '@/components/storefront/storefront-media-field';
 import { ContractSettingFields, type EditorSetting as ContractSetting, type SettingResources } from './setting-fields';
+import { storefrontColorPresets } from '@/lib/storefront-color-schemes';
 import { makeMoodTilesEditable } from '@/lib/mood-tiles';
 import { ThemeStudioSettings } from './theme-studio-settings';
 import { defaultThemeStudio, storefrontMetafieldSources, storefrontMetafieldValues } from '@/lib/theme-studio';
@@ -649,7 +650,14 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   ].filter((field, index, fields) => !manuallyManagedMedia.has(field.id) && fields.findIndex(item => item.id === field.id) === index);
   const { colorSchemes, ...appearanceFields } = appearance;
   const resources: SettingResources = {
-    color_scheme: [{ label: 'Use section colors', value: '' }, ...(colorSchemes ?? []).map((scheme, index) => ({ label: scheme.name || 'Scheme ' + (index + 1), value: scheme.id }))],
+    color_scheme: [
+      { label: 'Use section colors', value: '' },
+      ...storefrontColorPresets.map(scheme => ({ label: scheme.name, value: scheme.id, group: 'Preset palettes', swatches: [scheme.background, scheme.text, scheme.accent, scheme.buttonText] })),
+      ...(colorSchemes ?? []).map((scheme, index) => ({
+        label: scheme.name || 'Scheme ' + (index + 1), value: scheme.id, group: 'Custom palettes',
+        swatches: [scheme.background, scheme.text, scheme.accent, scheme.buttonText],
+      })),
+    ],
     product: products.map(product => ({ label: product.title, value: product.id })),
     collection: collections.map(collection => ({ label: collection.title, value: collection.handle })),
     page: pages.map(page => ({ label: page.title, value: page.handle })),

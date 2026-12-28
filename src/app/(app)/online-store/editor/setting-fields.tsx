@@ -27,7 +27,7 @@ export type EditorSetting = {
   visible_if?: { setting: string; equals?: unknown };
   dynamicSources?: string[];
 };
-export type SettingChoice = { label: string; value: string; group?: string };
+export type SettingChoice = { label: string; value: string; group?: string; swatches?: string[] };
 export type SettingResources = Record<string, SettingChoice[]>;
 
 type Override = { label: string; type?: string; options?: string[] };
@@ -122,7 +122,7 @@ export function ContractSettingFields({ definitions, values, labelOverrides, res
     const max = validation?.max ?? definition.max;
     const step = definition.step;
     const isFont = type === 'font' || type === 'font_picker';
-    const choices = choice ?? (isFont ? fontChoices : resources[type] ?? []);
+    const choices: SettingChoice[] = choice ?? (isFont ? fontChoices : resources[type] ?? []);
     const grouped = new Map<string, SettingChoice[]>();
     for (const option of choices) {
       const group = 'group' in option && typeof option.group === 'string' ? option.group : '';
@@ -138,12 +138,17 @@ export function ContractSettingFields({ definitions, values, labelOverrides, res
       case 'radio':
         control = <div className="mt-1 grid gap-1">{choices.map(option => <label key={option.value} className="flex items-center gap-2"><input name={formId + id} type="radio" checked={text === option.value} onChange={() => change(option.value)}/>{option.label}</label>)}</div>;
         break;
-      case 'select': case 'font': case 'font_picker': case 'color_scheme':
-        control = <select aria-label={label} className={inputClass} style={isFont ? { fontFamily: fontFamilies[text] } : undefined} value={text} onChange={event => change(event.target.value)}>
+      case 'select': case 'font': case 'font_picker': case 'color_scheme': {
+        const swatches = type === 'color_scheme' ? choices.find(option => option.value === text)?.swatches : undefined;
+        control = <><select aria-label={label} className={inputClass} style={isFont ? { fontFamily: fontFamilies[text] } : undefined} value={text} onChange={event => change(event.target.value)}>
           {!choices.some(option => option.value === text) && <option value={text}>{text || 'Select'}</option>}
           {[...grouped].map(([group, options]) => group ? <optgroup key={group} label={group}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup> : options.map(option => <option key={option.value} value={option.value}>{option.label}</option>))}
-        </select>;
+        </select>
+          {swatches && <div className="mt-2 flex gap-1.5" aria-hidden="true">{swatches.map((color, index) =>
+            <span key={index} className="size-5 rounded border border-gray-200" style={{ backgroundColor: color }}/>)}</div>}
+        </>;
         break;
+      }
       case 'alignment': case 'text_alignment':
         control = <div className="mt-1 flex gap-1">{([['left', AlignLeft], ['center', AlignCenter], ['right', AlignRight]] as const).map(([direction, Icon]) => <button key={direction} type="button" className={smallButton + ' aria-pressed:bg-[#fff1ec]'} aria-label={'Align ' + direction} aria-pressed={text === direction} onClick={() => change(direction)}><Icon size={16}/></button>)}</div>;
         break;

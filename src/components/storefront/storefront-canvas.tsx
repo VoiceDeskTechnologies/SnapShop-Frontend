@@ -14,6 +14,7 @@ import { useId, useEffect, useState, type CSSProperties, type MouseEvent } from 
 import Link from 'next/link';
 import { formatMoney } from '@/lib/format';
 import { PlatformIcon, PaymentMethodIcons, SocialIcon, parseSocialProfile, type PaymentBrand, type SocialPlatform } from '@/components/icons/icon-system';
+import { resolveStorefrontColorScheme } from '@/lib/storefront-color-schemes';
 import { getMoodTiles } from '@/lib/mood-tiles';
 import type { StorefrontSection } from '@/lib/storefront-sections';
 import { ShoppingBagToggle, useShoppingBag } from '@/components/theme-demo/shopping-bag';
@@ -248,7 +249,7 @@ export function StorefrontCanvas({
     });
     const s = section.settings;
     if (section.blocks?.length) section = { ...section, blocks: section.blocks.map(block => ({ ...block, settings: resolveThemeSources(block.settings, sourceContext) })) };
-    const scheme = appearance.colorSchemes?.find(item => item.id === s.colorScheme);
+    const scheme = resolveStorefrontColorScheme(s.colorScheme, appearance.colorSchemes);
     const focalPoint = (typeof s.imageFocal === 'string' ? s.imageFocal.split(' ') : [s.imageFocalX ?? 50, s.imageFocalY ?? 50]).map(value => Math.min(100, Math.max(0, Number(value) || 0)) + '%').join(' ');
     const style = { backgroundImage: typeof s.backgroundGradient === 'string' && /^(linear|radial)-gradient\(/i.test(s.backgroundGradient) ? s.backgroundGradient : undefined, backgroundColor: scheme?.background ?? (typeof s.background === 'string' ? s.background : undefined), color: scheme?.text ?? (typeof s.color === 'string' ? s.color : undefined), '--ssc-custom-background': scheme?.background, '--ssc-custom-text': scheme?.text, '--ssc-custom-accent': scheme?.accent, '--ssc-custom-button-text': scheme?.buttonText } as CSSProperties;
     switch (section.type) {
@@ -347,8 +348,8 @@ export function StorefrontCanvas({
                 borderRadius: radius,
                 '--ssc-mood-background': tileColor(settings.cardColor),
                 '--ssc-mood-text': tileColor(settings.textColor),
-                '--ssc-mood-button-color': tileColor(settings.buttonColor),
-                '--ssc-mood-button-text': tileColor(settings.buttonTextColor),
+                '--ssc-mood-button-color': tileColor(settings.buttonColor) ?? scheme?.accent,
+                '--ssc-mood-button-text': tileColor(settings.buttonTextColor) ?? (buttonStyle === 'solid' || buttonStyle === 'pill' ? scheme?.buttonText : undefined),
               } as CSSProperties,
             };
             const buttonLabel = String(settings.buttonLabel ?? 'Shop now').trim();
