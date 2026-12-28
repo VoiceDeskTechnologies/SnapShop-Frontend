@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
+import './platform-presentation.css';
 import '@/components/storefront/storefront-canvas.css';
 import '@/components/storefront/storefront-canvas-enhancements.css';
 import '@/components/storefront/storefront-themes.css';

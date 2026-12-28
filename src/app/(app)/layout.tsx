@@ -1,3 +1,6 @@
+import { platformAppearanceKey, readPlatformAppearance, seasonPresets } from '@/lib/platform-presentation';
+import { platformSeasonAttributes } from '@/lib/platform-season';
+import { PlatformParticles } from '@/components/platform-particles';
 import { Suspense, type ReactNode } from 'react';
 import { Sidebar } from '@/components/shell/sidebar';
 import { Topbar } from '@/components/shell/topbar';
@@ -12,14 +15,16 @@ import { GlobalBackButton } from '@/components/shell/global-back-button';
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const ctx = await getWorkspaceContext();
   const base = `/stores/${encodeURIComponent(ctx.store.id)}`;
-  const [summary, subscriptionAccess] = await Promise.all([
+  const [summary, subscriptionAccess, publicSettings] = await Promise.all([
     api<{ openOrders: number; storefrontPublished: boolean; snapPaymentsEnabled: boolean }>(base + '/workspace-summary'),
     api<SubscriptionAccess>(base + '/billing/access'),
+    api<{ settings: { setting_key: string; value: unknown }[] }>('/platform/public-settings'),
   ]);
   const { openOrders, storefrontPublished, snapPaymentsEnabled } = summary.ok ? summary.data
     : { openOrders: 0, storefrontPublished: false, snapPaymentsEnabled: false };
+  const appearance = readPlatformAppearance(publicSettings.ok ? publicSettings.data.settings?.find(item => item.setting_key === platformAppearanceKey)?.value : undefined);
   return <SubscriptionAccessGate access={subscriptionAccess.ok ? subscriptionAccess.data : null}>
-    <div className="snap-workspace snap-merchant flex min-h-screen">
+    <div {...platformSeasonAttributes(appearance)} className="snap-workspace snap-merchant flex min-h-screen">
       <Sidebar openOrders={openOrders} storefrontPublished={storefrontPublished} storeSlug={ctx.store.slug} snapPaymentsEnabled={snapPaymentsEnabled} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar ctx={ctx} openOrders={openOrders} storefrontPublished={storefrontPublished} snapPaymentsEnabled={snapPaymentsEnabled} />
