@@ -23,8 +23,8 @@ export function usePreviewSize(ref: RefObject<HTMLDivElement | null>, toolsOpen:
       const css = getComputedStyle(parent);
       const available = Math.floor(parent.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight));
       if (!available) return;
-      const width = device === 'desktop' ? Math.max(1120, available)
-        : device === 'tablet' ? 820 : Math.min(440, available);
+      const width = device === 'desktop' ? Math.max(1080, available)
+        : device === 'tablet' ? 820 : 390;
       preview.style.width = width + 'px';
       preview.style.maxWidth = 'none';
       preview.style.zoom = String(Math.min(1, available / width));

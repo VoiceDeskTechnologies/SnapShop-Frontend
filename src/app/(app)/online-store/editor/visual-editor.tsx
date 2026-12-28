@@ -2,38 +2,49 @@
 
 import { useMenuDismiss } from '@/components/ui/dropdown';
 import { commerceSlots } from '@snapshop/theme-contract';
-import { ElementLibrary, DesignSwitcher, designDragType } from './element-library';
+import { ElementLibrary, DesignSwitcher } from './element-library';
 import { usePreviewSize } from './use-preview-size';
 import { applyLayoutStyles, copySection, savedDesigns, insertDesign, moveItem, replaceDesign, sectionDesigns, type SectionDesign } from '@/lib/section-designs';
 import { ElementInspector, ElementPicker } from './element-inspector';
 import { editableElements, type ElementKey } from '@/lib/storefront-elements';
 import Link from 'next/link';
 import { useEffect, useEffectEvent, useRef, useState, useTransition, type ReactNode } from 'react';
-import { AppWindow, ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Code2, Copy, Eye, EyeOff, FileText, History, LayoutTemplate, Monitor, Pencil, Plus, Redo2, Settings2, ShoppingCart, Smartphone, Tablet, Trash2, Undo2, X } from 'lucide-react';
-import { getThemeEditorConfig, getThemeEditorRevisions, publishEditorDraft, restoreThemeEditorRevision, saveEditorNavigationMenu, saveStorefrontDesign, saveThemeEditorConfig, setPolicyFooterVisibility } from '@/app/actions';
+import { AppWindow, ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Code2, Copy, Eye, EyeOff, FileText, History, LayoutTemplate, Maximize, Minimize, Monitor, MoreHorizontal, MousePointer2, Pencil, Plus, Redo2, Settings2, ShoppingCart, Smartphone, Tablet, Trash2, Undo2, X } from 'lucide-react';
+import { getThemePreviewProduct, getThemeEditorConfig, getThemeEditorRevisions, publishEditorDraft, restoreThemeEditorRevision, saveEditorNavigationMenu, saveStorefrontDesign, saveThemeEditorConfig, setPolicyFooterVisibility } from '@/app/actions';
 import { SnapShopLogo } from '@/components/brand/snapshop-logo';
 import { SOCIAL_PLATFORMS, SocialIcon, type PaymentBrand, type SocialPlatform } from '@/components/icons/icon-system';
 import { StorefrontCanvas, type CanvasProduct } from '@/components/storefront/storefront-canvas';
 import { StorefrontMediaField } from '@/components/storefront/storefront-media-field';
-import { ShoppingBagProvider } from '@/components/theme-demo/shopping-bag';
+import { ContractSettingFields, type EditorSetting as ContractSetting, type SettingResources } from './setting-fields';
+import { themeSources } from '@/lib/theme-sources';
+import { ColorSchemes } from './color-schemes';
+import { appearanceGroups } from './appearance-schema';
+import type { ThemePreviewState } from '@/app/theme-editor-preview/theme-preview';
+import { previewChannel, type PreviewProductDetail } from '@/lib/theme-preview';
 import dynamic from 'next/dynamic';
 const PuckSectionComposer = dynamic(() => import('@/components/storefront/puck-section-composer').then((module) => module.PuckSectionComposer), { ssr: false });
-import { createContentPageSections, createDefaultStorefrontSections, createFashionThemeSections, storefrontSectionCatalog, type StorefrontBlock, type StorefrontSection, type StorefrontSectionType } from '@/lib/storefront-sections';
+import { createContentPageSections, createDefaultStorefrontSections, createFashionThemeSections, storefrontSectionCatalog, sectionZone, withSharedSections, type StorefrontBlock, type StorefrontSection, type StorefrontSectionType } from '@/lib/storefront-sections';
 import { defaultStorefrontAppearance, fashionLayouts, type StorefrontAppearance, type StorefrontDesign } from '@/lib/hyperion';
 import type { StorefrontCartSettings } from '@/lib/storefront-cart';
 import { catalogFilterKeys, type CatalogFilterKey, type CatalogFilterSettings } from '@/lib/catalog-filter-settings';
 import { themeRegistry } from '@/lib/theme-registry';
 
+type EditorSnapshot = {
+  sections: StorefrontSection[];
+  changeId: number;
+  layouts: Record<string, StorefrontSection[]>;
+  page: string | null;
+  title: string;
+  designValue: string;
+  appearance: StorefrontAppearance;
+  cart: StorefrontCartSettings;
+  filters: CatalogFilterSettings;
+  library: StorefrontSection[];
+};
 type Viewport = 'desktop' | 'tablet' | 'mobile';
 type HeaderMenuItem = { id: string; label: string; href: string; type: 'home'|'product'|'collection'|'category'|'page'|'blog'|'article'|'external'|'custom'; children: HeaderMenuItem[] };
 const fieldClass = 'mt-1 block w-full rounded-lg border border-[#d9d6d3] bg-white px-3 py-2 text-sm outline-none focus:border-[#ef8a6c] focus:ring-2 focus:ring-[#ef8a6c]/15';
-function normalizeColorInput(value: unknown): string {
-  const color = String(value ?? '').trim();
-  if (/^#[0-9a-f]{3}$/i.test(color)) return `#${[...color.slice(1)].map((digit) => `${digit}${digit}`).join('')}`;
-  if (/^#[0-9a-f]{6}$/i.test(color)) return color;
-  return '#000000';
-}
-const propertyFields: Partial<Record<StorefrontSectionType, { key: string; label: string; type?: 'text' | 'textarea' | 'number' | 'color' | 'select' | 'checkbox'; options?: string[] }[]>> = {
+const propertyFields: Partial<Record<StorefrontSectionType, { key: string; label: string; type?: string; options?: string[] }[]>> = {
   menu: [{ key: 'useMainMenu', label: 'Use store header links' }, { key: 'align', label: 'Menu alignment' }, { key: 'background', label: 'Menu background' }, { key: 'color', label: 'Link color' }],
   announcement: [{ key: 'text', label: 'Announcement text' }, { key: 'link', label: 'Link destination' }, { key: 'background', label: 'Bar color', type: 'color' }, { key: 'color', label: 'Text color', type: 'color' }, { key: 'align', label: 'Text alignment', type: 'select', options: ['left', 'center', 'right'] }, { key: 'height', label: 'Bar height (pixels)', type: 'number' }, { key: 'motion', label: 'Display', type: 'select', options: ['still', 'scroll'] }, { key: 'speed', label: 'Scroll duration (seconds)', type: 'number' }, { key: 'showOnMobile', label: 'Show on mobile', type: 'checkbox' }],
   header: [{ key: 'logoAlt', label: 'Logo description' }, { key: 'navAlignment', label: 'Desktop menu alignment', type: 'select', options: ['left', 'center', 'right'] }, { key: 'mobileAlignment', label: 'Mobile logo alignment', type: 'select', options: ['left', 'center', 'right'] }, { key: 'mobileMenuSide', label: 'Mobile menu opens on', type: 'select', options: ['left', 'right'] }, { key: 'background', label: 'Background color', type: 'color' }, { key: 'color', label: 'Text color', type: 'color' }, { key: 'sticky', label: 'Stick to top when scrolling', type: 'checkbox' }],
@@ -43,7 +54,7 @@ const propertyFields: Partial<Record<StorefrontSectionType, { key: string; label
   'collection-grid': [{ key: 'heading', label: 'Heading' }, { key: 'tag', label: 'Product tag filter' }, { key: 'count', label: 'Products to show', type: 'number' }, { key: 'columns', label: 'Desktop columns', type: 'number' }, { key: 'cardLayout', label: 'Product card style', type: 'select', options: ['standard', 'editorial', 'compact', '3d'] }, { key: 'alignment', label: 'Product text alignment', type: 'select', options: ['left', 'center', 'right'] }],
   'collection-list': [{ key: 'heading', label: 'Heading' }, { key: 'count', label: 'Categories to show', type: 'number' }],
   'fashion-categories': [{ key: 'heading', label: 'Heading' }, { key: 'items', label: 'One category per line: title | image URL | optional product tag', type: 'textarea' }],
-  'rich-text': [{ key: 'eyebrow', label: 'Eyebrow' }, { key: 'heading', label: 'Heading' }, { key: 'text', label: 'Text', type: 'textarea' }, { key: 'align', label: 'Alignment', type: 'select', options: ['left', 'center'] }, { key: 'background', label: 'Background color', type: 'color' }, { key: 'color', label: 'Text color', type: 'color' }],
+  'rich-text': [{ key: 'eyebrow', label: 'Eyebrow' }, { key: 'heading', label: 'Heading' }, { key: 'text', label: 'Text', type: 'richtext' }, { key: 'align', label: 'Alignment', type: 'select', options: ['left', 'center'] }, { key: 'background', label: 'Background color', type: 'color' }, { key: 'color', label: 'Text color', type: 'color' }],
   'image-text': [{ key: 'heading', label: 'Heading' }, { key: 'text', label: 'Text', type: 'textarea' }, { key: 'imageAlt', label: 'Image description' }, { key: 'buttonText', label: 'Button label' }, { key: 'buttonUrl', label: 'Button link' }, { key: 'background', label: 'Background color', type: 'color' }, { key: 'color', label: 'Text color', type: 'color' }],
   video: [{ key: 'heading', label: 'Heading' }, { key: 'text', label: 'Description', type: 'textarea' }],
   'image-gallery': [{ key: 'heading', label: 'Heading' }],
@@ -57,7 +68,6 @@ const propertyFields: Partial<Record<StorefrontSectionType, { key: string; label
   footer: [{ key: 'heading', label: 'Footer description' }, { key: 'background', label: 'Footer background color', type: 'color' }, { key: 'color', label: 'Footer text color', type: 'color' }, { key: 'policyAlignment', label: 'Policy links alignment', type: 'select', options: ['left', 'center', 'right'] }, { key: 'showNewsletter', label: 'Show email signup', type: 'checkbox' }, { key: 'newsletterHeading', label: 'Email signup heading' }, { key: 'newsletterText', label: 'Email signup description', type: 'textarea' }, { key: 'newsletterAlignment', label: 'Email signup alignment', type: 'select', options: ['left', 'center', 'right'] }, { key: 'paymentAlignment', label: 'Payment icons alignment', type: 'select', options: ['left', 'center', 'right'] }, { key: 'poweredByAlignment', label: 'Powered by SnapShop alignment', type: 'select', options: ['left', 'center', 'right'] }],
 };
 
-type ContractSetting = { id: string; label: string; type: string; default?: unknown; helpText?: string; placeholder?: string; options?: { label: string; value: unknown }[]; validation?: { min?: number; max?: number; maxLength?: number }; visibleWhen?: { setting: string; equals?: unknown }; dynamicSources?: string[] };
 type ContractBlockDefinition = { type: string; name: string; settings: ContractSetting[]; defaults?: Record<string, unknown>; limit?: { max?: number } };
 function MenuLinkFields({ settings, destinations, onChange }: {
   settings: StorefrontBlock['settings'];
@@ -85,38 +95,12 @@ function MenuLinkFields({ settings, destinations, onChange }: {
   </div>;
 }
 
-function ContractSettingFields({ definitions, values, labelOverrides, onChange }: { definitions: ContractSetting[]; values: Record<string, string | number | boolean>; labelOverrides: Map<string, { label: string; type?: string; options?: string[] }>; onChange: (key: string, value: string | number | boolean) => void }) {
-  return <div className="space-y-3">{definitions.map((definition) => {
-    const value = values[definition.id] ?? definition.default as string | number | boolean | undefined ?? '';
-    if (definition.visibleWhen) {
-      const compared = values[definition.visibleWhen.setting];
-      if (JSON.stringify(compared) !== JSON.stringify(definition.visibleWhen.equals)) return null;
-    }
-    if (definition.type === 'image' || definition.type === 'video') return null;
-    const custom = labelOverrides.get(definition.id);
-    const type = custom?.type ?? definition.type;
-    const label = custom?.label ?? definition.label;
-    const choices = definition.options?.map((option) => ({ value: String(option.value ?? ''), label: option.label }))
-      ?? custom?.options?.map((option) => ({ value: option, label: option === 'still' ? 'Static' : option === 'scroll' ? 'Scrolling' : option === '3d' ? '3D model view' : option[0]!.toUpperCase() + option.slice(1) }));
-    const control = type === 'checkbox'
-      ? <input type="checkbox" aria-label={label} checked={Boolean(values[definition.id] ?? definition.default)} onChange={(event) => onChange(definition.id, event.target.checked)} className="accent-[#ef8a6c]" />
-      : type === 'select' || type === 'radio'
-        ? <select aria-label={label} value={String(value)} onChange={(event) => onChange(definition.id, event.target.value)} className={fieldClass}>{choices?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
-        : type === 'textarea' || type === 'richtext'
-          ? <textarea aria-label={label} rows={definition.id === 'items' ? 5 : 4} maxLength={definition.validation?.maxLength} placeholder={definition.placeholder} value={String(value)} onChange={(event) => onChange(definition.id, event.target.value)} className={fieldClass} />
-          : type === 'range'
-            ? <div className="flex items-center gap-3"><input aria-label={label} type="range" min={definition.validation?.min ?? 0} max={definition.validation?.max ?? 100} value={Number(value)} onChange={(event) => onChange(definition.id, Number(event.target.value))} className="min-w-0 flex-1 accent-[#ef8a6c]"/><output className="min-w-10 text-right text-xs tabular-nums">{String(value)}</output></div>
-            : <input aria-label={label} type={type === 'color' ? 'color' : type === 'number' || type === 'spacing' ? 'number' : type === 'datetime' ? 'datetime-local' : 'text'} min={definition.validation?.min} max={definition.validation?.max} maxLength={definition.validation?.maxLength} placeholder={definition.placeholder} value={type === 'color' ? normalizeColorInput(value) : String(value)} onChange={(event) => onChange(definition.id, type === 'number' || type === 'spacing' ? Number(event.target.value) : event.target.value)} className={type === 'color' ? 'mt-1 block h-10 w-full cursor-pointer rounded-lg border border-[#d9d6d3] bg-white p-1' : fieldClass} />;
-    return <div key={definition.id} className={type === 'checkbox' ? 'flex items-center justify-between rounded-lg border border-[#e4e0dd] bg-white px-3 py-2 text-xs font-medium' : 'block text-xs font-medium'}>{type === 'checkbox' ? <><span>{label}</span>{control}</> : <><span>{label}</span>{control}{definition.helpText && <p className="mt-1 text-[10px] font-normal leading-4 text-[#777]">{definition.helpText}</p>}{definition.default !== undefined && <button type="button" onClick={() => onChange(definition.id, definition.default as string | number | boolean)} className="mt-1 text-[10px] font-medium text-[#9a533e] hover:underline">Reset to default</button>}</>}</div>;
-  })}</div>;
-}
-
-export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeUrl, currency, customCodeActive, canRemoveBranding = false, canUsePaidWidgets = false, catalogFilterSettings, initialAppearance = defaultStorefrontAppearance, design, cartSettings, initialSections, homeLayoutSaved, pageSectionLayouts, uploadedHeroImageId, uploadedLogoImageId, uploadedLogoImageAlt, initialMenuItems = [], collections = [], initialEditorVersion = 0, headline, description, products, pages, contentPages, policies, contact, imageUpload, logoUpload }: {
+export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeUrl, currency, customCodeActive, canRemoveBranding = false, canUsePaidWidgets = false, catalogFilterSettings, initialAppearance = defaultStorefrontAppearance, design, cartSettings, initialSections, homeLayoutSaved, pageSectionLayouts, uploadedHeroImageId, uploadedLogoImageId, uploadedLogoImageAlt, initialMenuItems = [], collections = [], initialEditorVersion = 0, initialPublishedVersion, headline, description, products, pages, contentPages, policies, contact, imageUpload, logoUpload }: {
   initialLibrary?: StorefrontSection[]; storeName: string; storeSlug: string; storeUrl: string; currency: string; customCodeActive: boolean; canRemoveBranding?: boolean; canUsePaidWidgets?: boolean; design: StorefrontDesign | undefined; initialSections: StorefrontSection[] | undefined; homeLayoutSaved: boolean; pageSectionLayouts: Record<string, StorefrontSection[]>; uploadedHeroImageId?: string; uploadedLogoImageId?: string; uploadedLogoImageAlt?: string;
   initialMenuItems?: HeaderMenuItem[]; collections?: { handle: string; title: string }[];
-  initialEditorVersion?: number;
+  initialEditorVersion?: number; initialPublishedVersion?: number | null;
   cartSettings: StorefrontCartSettings; catalogFilterSettings: CatalogFilterSettings; initialAppearance?: StorefrontAppearance; logoUpload?: ReactNode;
-  headline: string; description: string; products: CanvasProduct[]; pages: { handle: string; title: string }[]; contentPages: { handle: string; title: string; body: string; published: boolean }[]; policies: { id: string; handle: string; title: string; visible: boolean }[]; imageUpload?: ReactNode;
+  headline: string; description: string; products: (CanvasProduct & { merchantId?: string })[]; pages: { handle: string; title: string }[]; contentPages: { handle: string; title: string; body: string; published: boolean }[]; policies: { id: string; handle: string; title: string; visible: boolean }[]; imageUpload?: ReactNode;
   contact?: { email: string | null; phone: string | null; address: string | null } | null;
 }) {
   const [policyLinks, setPolicyLinks] = useState(policies);
@@ -125,6 +109,10 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
   const pagePicker = useRef<HTMLDivElement>(null);
   useMenuDismiss(pagePicker, pagePickerOpen, () => setPagePickerOpen(false));
   const [pagePickerQuery, setPagePickerQuery] = useState('');
+  const [contextId, setContextId] = useState('');
+  const [inspectorEnabled, setInspectorEnabled] = useState(true);
+  const [fullPreview, setFullPreview] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [previewPath, setPreviewPath] = useState<string | null>(null);
   const [sections, setSections] = useState<StorefrontSection[]>(() => initialSections ?? createDefaultStorefrontSections(headline, description));
   const [sectionsByPage, setSectionsByPage] = useState<Record<string, StorefrontSection[]>>(() => ({ ...pageSectionLayouts, __home: initialSections ?? createDefaultStorefrontSections(headline, description) }));
@@ -132,24 +120,23 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
   const commerceSlot = commerceSlots.find(slot => slot.key === currentPageHandle);
   const [currentPageTitle, setCurrentPageTitle] = useState('Homepage');
   const [currentUploadedHeroId, setCurrentUploadedHeroId] = useState(uploadedHeroImageId ?? null);
-  const [history, setHistory] = useState<{ sections: StorefrontSection[]; designValue: string }[]>([]);
-  const [future, setFuture] = useState<{ sections: StorefrontSection[]; designValue: string }[]>([]);
+  const [history, setHistory] = useState<EditorSnapshot[]>([]);
+  const [future, setFuture] = useState<EditorSnapshot[]>([]);
   const [, setHasEditedSections] = useState(false);
   const [selectedId, setSectionId] = useState<string | null>(sections.find((item) => item.type === 'announcement')?.id ?? sections.find((item) => item.type === 'hero')?.id ?? sections[0]?.id ?? null);
   const [element, setElement] = useState<ElementKey>();
+  const [selectedBlockId, setSelectedBlockId] = useState<string>();
+  const [blockPickerOpen, setBlockPickerOpen] = useState(false);
+  const [blockQuery, setBlockQuery] = useState('');
   const [styleDevice, setStyleDevice] = useState<Viewport>('desktop');
-  const dropTarget = useRef<HTMLElement | null>(null);
-  function clearDrop() {
-    if (dropTarget.current) delete dropTarget.current.dataset.insert;
-    dropTarget.current = null;
-  }
   const previewRef = useRef<HTMLDivElement>(null);
   function setSelectedId(id: string | null) {
     setSectionId(id);
     setElement(undefined);
+    setSelectedBlockId(undefined);
   }
   function inspectElement(key?: ElementKey) {
-    const width = previewRef.current?.querySelector('.ssc-storefront')?.clientWidth || window.innerWidth;
+    const width = previewIframeRef.current?.clientWidth || window.innerWidth;
     setStyleDevice(width <= 760 ? 'mobile' : width <= 1024 ? 'tablet' : 'desktop');
     setElement(key);
   }
@@ -162,7 +149,7 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
   const [viewport, setViewport] = usePreviewSize(previewRef, toolsOpen);
   const [library, setLibrary] = useState(initialLibrary);
   function changeLibrary(next: StorefrontSection[]) {
-    setLibrary(next);
+    recordHistory(); setLibrary(next);
     setSaved(false);
     markAutoSaveRequested();
     setNotice('Unsaved library changes');
@@ -172,10 +159,13 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
   const [saved, setSaved] = useState(homeLayoutSaved);
   const [autoSaveRequested, setAutoSaveRequested] = useState(false);
   const editGeneration = useRef(0);
+  const activeChange = useRef(0);
+  const savedChange = useRef(homeLayoutSaved ? 0 : -1);
   const previewIframeRef = useRef<HTMLIFrameElement>(null);
+  const sentPreview = useRef<ThemePreviewState | null>(null);
+  const [publishedVersion, setPublishedVersion] = useState(initialPublishedVersion);
   const revision = useRef(initialEditorVersion);
   const [editorVersion, setEditorVersion] = useState(initialEditorVersion);
-  const [savedPages, setSavedPages] = useState<Record<string, boolean>>(() => ({ __home: homeLayoutSaved, ...Object.fromEntries(Object.keys(pageSectionLayouts).map((handle) => [handle, true])) }));
   const [designValue, setDesignValue] = useState<string>(design?.theme === 'fashion-snapshop' ? `fashion-snapshop:${design.layout}` : 'fashion-snapshop:bold-streetwear');
   const [designDirty, setDesignDirty] = useState(design?.theme !== 'fashion-snapshop');
   const [cartDraft, setCartDraft] = useState<StorefrontCartSettings>(cartSettings);
@@ -198,15 +188,21 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
   const [paidWidgetPrompt, setPaidWidgetPrompt] = useState(false);
   const selected = sections.find((section) => section.id === selectedId) ?? null;
 
-  function markAutoSaveRequested() { editGeneration.current += 1; setAutoSaveRequested(true); }
+  function markAutoSaveRequested(restoredChange?: number) {
+    editGeneration.current += 1;
+    activeChange.current = restoredChange ?? editGeneration.current;
+    const dirty = activeChange.current !== savedChange.current;
+    setSaved(!dirty);
+    setAutoSaveRequested(dirty);
+  }
   function changeCartSetting<K extends keyof StorefrontCartSettings>(key: K, value: StorefrontCartSettings[K]) {
-    setCartDraft((current) => ({ ...current, [key]: value })); setSaved(false); markAutoSaveRequested(); setNotice('Unsaved cart settings');
+    recordHistory(); setCartDraft((current) => ({ ...current, [key]: value })); setSaved(false); markAutoSaveRequested(); setNotice('Unsaved cart settings');
   }
   function changeCatalogFilters(next: CatalogFilterSettings) {
-    setCatalogFilters(next); setSaved(false); markAutoSaveRequested(); setNotice('Unsaved catalog filter settings');
+    recordHistory(); setCatalogFilters(next); setSaved(false); markAutoSaveRequested(); setNotice('Unsaved catalog filter settings');
   }
   function changeAppearance<K extends keyof StorefrontAppearance>(key: K, value: StorefrontAppearance[K]) {
-    setAppearance((current) => ({ ...current, [key]: value })); setSaved(false); markAutoSaveRequested(); setNotice('Unsaved theme appearance');
+    recordHistory(); setAppearance((current) => ({ ...current, [key]: value })); setSaved(false); markAutoSaveRequested(); setNotice('Unsaved theme appearance');
   }
   function togglePolicyLink(policy: (typeof policyLinks)[number]) {
     startTransition(async () => {
@@ -231,7 +227,7 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
     });
     setSections((items) => refresh(items));
     setSectionsByPage((items) => Object.fromEntries(Object.entries(items).map(([key, value]) => [key, refresh(value)])));
-    setSaved(false); markAutoSaveRequested(); setSavedPages((items) => Object.fromEntries(Object.keys(items).map((key) => [key, false]))); setNotice(nextId ? 'New image added. Save page layouts to include it.' : 'Image removed. Save page layouts to apply the change.');
+    setSaved(false); markAutoSaveRequested(); setNotice(nextId ? 'New image added. Save page layouts to include it.' : 'Image removed. Save page layouts to apply the change.');
   }, [uploadedHeroImageId, currentUploadedHeroId, currentPageHandle]);
 
   useEffect(() => {
@@ -244,14 +240,47 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
   }, [uploadedLogoImageId, uploadedLogoImageAlt]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  function update(next: StorefrontSection[]) { setHistory((items) => [...items.slice(-49), { sections, designValue }]); setFuture([]); setSections(next); setHasEditedSections(true); setSaved(false); markAutoSaveRequested(); setNotice('Unsaved changes'); }
+  function snapshot(): EditorSnapshot {
+    return { sections, changeId: activeChange.current, layouts: sectionsByPage, page: currentPageHandle, title: currentPageTitle, designValue, appearance, cart: cartDraft, filters: catalogFilters, library };
+  }
+  function recordHistory() {
+    const entry = snapshot();
+    setHistory(items => [...items, entry]);
+    setFuture([]);
+  }
+  function update(next: StorefrontSection[]) {
+    if (next === sections) return;
+    recordHistory();
+    setSections(next);
+    setHasEditedSections(true); setSaved(false); markAutoSaveRequested(); setNotice('Unsaved changes');
+  }
+  function applySnapshot(next: EditorSnapshot) {
+    setSections(next.sections);
+    setSectionsByPage(next.layouts);
+    setCurrentPageHandle(next.page);
+    setCurrentPageTitle(next.title);
+    setPreviewPath(null);
+    setDesignValue(next.designValue);
+    setAppearance(next.appearance);
+    setCartDraft(next.cart);
+    setCatalogFilters(next.filters);
+    setLibrary(next.library);
+    markAutoSaveRequested(next.changeId);
+    setNotice(next.changeId === savedChange.current ? 'Draft saved' : 'Unsaved changes');
+  }
   function undo() {
-    const previous = history.at(-1); if (!previous) return;
-    setFuture((items) => [...items, { sections, designValue }]); setHistory(history.slice(0, -1)); setDesignValue(previous.designValue); setSections(previous.sections); setHasEditedSections(true); setSaved(false); markAutoSaveRequested(); setNotice('Unsaved changes');
+    const previous = history.at(-1);
+    if (!previous) return;
+    const current = snapshot();
+    setFuture(items => [...items, current]); setHistory(history.slice(0, -1));
+    applySnapshot(previous);
   }
   function redo() {
-    const next = future.at(-1); if (!next) return;
-    setHistory((items) => [...items, { sections, designValue }]); setFuture(future.slice(0, -1)); setDesignValue(next.designValue); setSections(next.sections); setHasEditedSections(true); setSaved(false); markAutoSaveRequested(); setNotice('Unsaved changes');
+    const next = future.at(-1);
+    if (!next) return;
+    const current = snapshot();
+    setHistory(items => [...items, current]); setFuture(future.slice(0, -1));
+    applySnapshot(next);
   }
   function changeSetting(key: string, value: string | number | boolean) {
     if (selected?.type === 'footer' && key === 'showPoweredBy' && value === false && !canRemoveBranding) { setBrandingPrompt(true); return; }
@@ -277,28 +306,38 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
     const next = enabled ? [...new Set([...selectedBrands, brand])] : selectedBrands.filter((item) => item !== brand);
     changeSetting('paymentBrands', next.join(','));
   }
-  function addDesign(design: SectionDesign, position: number) {
-    if (previewPath || !availableDesigns.some(item => item.id === design.id)) return;
+  const selectedManifest = themeRegistry[0];
+  const activeSectionTypes = new Set([...(selectedManifest?.sections ?? storefrontSectionCatalog.map((item) => item.type)), 'socials']);
+  const compatibleDesigns = sectionDesigns.filter(item => activeSectionTypes.has(item.type)
+    && (commerceSlot ? commerceSlot.allowed.includes(item.type) : item.templates.includes(currentPageHandle ? 'page' : 'home')));
+  const availableDesigns = [...compatibleDesigns, ...savedDesigns(library, compatibleDesigns)];
+  function addDesign(design: SectionDesign, position: number, shared = false) {
+    if (!availableDesigns.some(item => item.id === design.id)) return;
     if (design.type === 'product-ratings' && !canUsePaidWidgets) { setPaidWidgetPrompt(true); return; }
     const id = design.type + '-' + crypto.randomUUID();
-    const next = insertDesign(sections, design, position, id);
+    const localAnnouncement = design.type === 'announcement' && Boolean(currentPageHandle) && !shared;
+    const zone = localAnnouncement ? 'template' : sectionZone(design.type);
+    const firstTemplate = sections.filter(item => sectionZone(item) === 'header').length;
+    const firstFooter = sections.filter(item => sectionZone(item) !== 'footer').length;
+    const [start, end] = zone === 'header' ? [0, firstTemplate] : zone === 'footer' ? [firstFooter, sections.length] : [firstTemplate, firstFooter];
+    const next = insertDesign(sections, design, Math.min(end, Math.max(start, position)), id);
     if (next === sections) { setNotice('Choose a valid position on a page with fewer than 30 sections.'); return; }
-    update(next); setSelectedId(id); setPanel('sections');
+    update(localAnnouncement ? next.map(section => section.id === id ? { ...section, settings: { ...section.settings, sectionZone: 'template' } } : section) : next); setSelectedId(id); setPanel('sections');
   }
   function openAnnouncementSettings() {
-    const announcement = sections.find((section) => section.type === 'announcement');
+    const announcement = sections.find(section => section.type === 'announcement' && sectionZone(section) === 'header');
     if (announcement) { setSelectedId(announcement.id); setPanel('sections'); return; }
     const design = availableDesigns.find(item => item.type === 'announcement');
-    if (design) addDesign(design, 0);
+    if (design) addDesign(design, 0, true);
   }
   function moveSection(index: number, delta: number) {
-    const destination = index + delta; if (destination < 0 || destination >= sections.length) return;
+    const destination = index + delta; if (destination < 0 || destination >= sections.length || sectionZone(sections[index]!) !== sectionZone(sections[destination]!)) return;
     const next = [...sections]; [next[index], next[destination]] = [next[destination]!, next[index]!]; update(next);
   }
   function moveDrop(targetId: string) {
     if (!dragging || dragging === targetId) return;
     const next = [...sections]; const from = next.findIndex((item) => item.id === dragging); const to = next.findIndex((item) => item.id === targetId);
-    if (from < 0 || to < 0) return;
+    if (from < 0 || to < 0 || sectionZone(next[from]!) !== sectionZone(next[to]!)) return;
     const [item] = next.splice(from, 1); next.splice(to, 0, item!); update(next); setDragging(null);
   }
   function duplicateSection(section: StorefrontSection) {
@@ -309,6 +348,7 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
   }
   async function save() {
     const saveGeneration = editGeneration.current;
+    const changeAtSave = activeChange.current;
     setNotice('Saving…');
     const before = await getThemeEditorConfig();
     if (!before.ok || before.data.version !== revision.current) {
@@ -334,30 +374,37 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
       const slot = commerceSlots.find(item => item.key === handle);
       const key = slot?.key ?? (handle === '__home' ? 'home' : 'page:' + handle);
       const name = slot?.name ?? (handle === '__home' ? 'Home page' : contentPages.find(page => page.handle === handle)?.title ?? handle);
-      templates[key] = { name, sections: layout };
+      templates[key] = { name, sections: layout.filter(section => sectionZone(section) === 'template') };
     }
-    const config = { contractVersion: currentConfig.contractVersion, themeId: currentConfigResult.data.theme.slug, themeVersion: currentConfigResult.data.theme.version, settings: { ...currentConfig.settings, headline, description, design: { theme: activeThemeId, layout: designValue.split(':')[1] }, appearance, cartSettings: cartDraft, catalogFilters, editorSettingsVersion: 1 }, templates, sectionGroups: { ...currentConfig.sectionGroups, merchantLibrary: { sections: library } }, appEmbeds: currentConfig.appEmbeds, sourceVersion: currentVersion, metadata: currentConfig.metadata };
+    const config = { contractVersion: currentConfig.contractVersion, themeId: currentConfigResult.data.theme.slug, themeVersion: currentConfigResult.data.theme.version, settings: { ...currentConfig.settings, headline, description, design: { theme: activeThemeId, layout: designValue.split(':')[1] }, appearance, cartSettings: cartDraft, catalogFilters, editorSettingsVersion: 1 }, templates, sectionGroups: { ...currentConfig.sectionGroups, header: { sections: sections.filter(section => sectionZone(section) === 'header') }, footer: { sections: sections.filter(section => sectionZone(section) === 'footer') }, merchantLibrary: { sections: library } }, appEmbeds: currentConfig.appEmbeds, sourceVersion: currentVersion, metadata: currentConfig.metadata };
     const result = await saveThemeEditorConfig(config, currentVersion);
     if (!result.ok) { if (editGeneration.current === saveGeneration) setAutoSaveRequested(false); setNotice(result.error); return false; }
     revision.current = result.version;
+    savedChange.current = changeAtSave;
     setEditorVersion(result.version);
     if (editGeneration.current !== saveGeneration) {
-      setNotice('Newer changes are waiting to save');
+      const dirty = activeChange.current !== changeAtSave;
+      setSaved(!dirty);
+      setAutoSaveRequested(dirty);
+      setNotice(dirty ? 'Newer changes are waiting to save' : 'Draft saved');
       return false;
     }
-    setSaved(true); setSavedPages((current) => ({ ...current, [currentPageHandle ?? '__home']: true })); setDesignDirty(false); setSectionsByPage((current) => ({ ...current, [currentPageHandle ?? '__home']: sections })); setAutoSaveRequested(false); setNotice('Draft saved');
+    setSaved(true); setDesignDirty(false); setSectionsByPage((current) => ({ ...current, [currentPageHandle ?? '__home']: sections })); setAutoSaveRequested(false); setNotice('Draft saved');
     return true;
   }
   const autoSave = useEffectEvent(() => startTransition(async () => { await save(); }));
   useEffect(() => {
-    if (!autoSaveRequested || isPending || previewPath) return;
+    if (!autoSaveRequested || isPending) return;
     const timeout = window.setTimeout(() => autoSave(), 1800);
     return () => window.clearTimeout(timeout);
-  }, [autoSaveRequested, isPending, previewPath, sections, cartDraft, catalogFilters, appearance, designValue, currentPageHandle]);
+  }, [autoSaveRequested, isPending, previewPath, sections, cartDraft, catalogFilters, appearance, designValue, currentPageHandle, library]);
   function saveDraft() { startTransition(async () => { await save(); }); }
-  const saveFromShortcut = useEffectEvent(() => { if (!previewPath && !isPending) saveDraft(); });
+  const saveFromShortcut = useEffectEvent(() => { if (!saved && !isPending) saveDraft(); });
+  const undoFromShortcut = useEffectEvent(undo);
+  const redoFromShortcut = useEffectEvent(redo);
   useEffect(() => {
     const handleEditorShortcut = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setFullPreview(false); setShortcutsOpen(false); setBlockPickerOpen(false); }
       const modifier = event.metaKey || event.ctrlKey;
       if (!modifier || event.altKey) return;
       const target = event.target;
@@ -365,13 +412,13 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
       const key = event.key.toLowerCase();
       if (key === 's') { event.preventDefault(); saveFromShortcut(); return; }
       if (typing) return;
-      if (key === 'z' && event.shiftKey) { event.preventDefault(); redo(); }
-      else if (key === 'z') { event.preventDefault(); undo(); }
-      else if (key === 'y') { event.preventDefault(); redo(); }
+      if (key === 'z' && event.shiftKey) { event.preventDefault(); redoFromShortcut(); }
+      else if (key === 'z') { event.preventDefault(); undoFromShortcut(); }
+      else if (key === 'y') { event.preventDefault(); redoFromShortcut(); }
     };
     window.addEventListener('keydown', handleEditorShortcut);
     return () => window.removeEventListener('keydown', handleEditorShortcut);
-  }, [history, future, sections, redo, undo]);
+  }, []);
   function changeDesign(nextValue: string) {
     if (currentPageHandle !== null) { setNotice('Switch to the homepage before changing the Pretty N’ Pink layout.'); return; }
     if (designValue === nextValue) return;
@@ -391,6 +438,7 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
       if ('version' in result && typeof result.version === 'number') {
         revision.current = result.version;
         setEditorVersion(result.version);
+        setPublishedVersion(result.version);
       }
       setNotice(result.success ?? result.error ?? 'Could not publish the storefront.');
     });
@@ -410,15 +458,14 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
   }
   function selectPage(page: { handle: string; title: string } | null) {
     if (page?.handle === currentPageHandle || (!page && currentPageHandle === null)) { setCurrentPageTitle(page?.title ?? 'Homepage'); setPreviewPath(null); setPanel('sections'); setToolsOpen(false); setNotice(''); return; }
-    if (!saved) { setNotice('Save this page layout before switching pages.'); return; }
     setSectionsByPage((current) => ({ ...current, [currentPageHandle ?? '__home']: sections }));
     const slot = commerceSlots.find(item => item.key === page?.handle);
     const target = page && slot ? sectionsByPage[slot.key] ?? [] : page ? sectionsByPage[page.handle] ?? createContentPageSections(page.title, contentPages.find((item) => item.handle === page.handle)?.body ?? '')
       : sectionsByPage.__home ?? initialSections ?? createDefaultStorefrontSections(headline, description);
-    setToolsOpen(false); setPreviewPath(null); setSections(target); setCurrentPageHandle(page?.handle ?? null); setCurrentPageTitle(page?.title ?? 'Homepage');
+    const nextSections = withSharedSections(target, sections);
+    setToolsOpen(false); setPreviewPath(null); setSections(nextSections); setCurrentPageHandle(page?.handle ?? null); setCurrentPageTitle(page?.title ?? 'Homepage');
     setSelectedId(target.find((item) => item.type === 'hero')?.id ?? target[0]?.id ?? null);
-    setSaved(Boolean(slot || savedPages[page?.handle ?? '__home']));
-    setNotice(''); setHistory([]); setFuture([]); setPanel('sections');
+    setNotice(''); setPanel('sections');
   }
   function previewStorePage(path: string, title: string) {
     const slot = commerceSlots.find(item => item.key === path);
@@ -426,15 +473,38 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
     if (path === '') { selectPage(null); setPagePickerOpen(false); return; }
     const contentPage = pages.find((page) => path === `/pages/${page.handle}`);
     if (contentPage) { selectPage(contentPage); setPagePickerOpen(false); return; }
-    if (!saved) { setNotice('Save your current page layout before switching pages.'); return; }
-    if (currentPageHandle !== null) selectPage(null);
     setToolsOpen(false); setPreviewPath(path); setCurrentPageTitle(title); setPagePickerOpen(false); setPanel('sections'); setSelectedId(null); setNotice('Previewing published page');
   }
-  const selectedManifest = themeRegistry[0];
-  const activeSectionTypes = new Set([...(selectedManifest?.sections ?? storefrontSectionCatalog.map((item) => item.type)), 'socials']);
-  const compatibleDesigns = sectionDesigns.filter(item => activeSectionTypes.has(item.type)
-    && (commerceSlot ? commerceSlot.allowed.includes(item.type) : item.templates.includes(currentPageHandle ? 'page' : 'home')));
-  const availableDesigns = [...compatibleDesigns, ...savedDesigns(library, compatibleDesigns)];
+  const contextProduct = commerceSlot?.type === 'product' ? products.find(product => product.id === contextId) ?? products[0] : undefined;
+  const previewProductId = contextProduct?.merchantId;
+  const [previewProduct, setPreviewProduct] = useState<{ id: string; detail: PreviewProductDetail | null }>();
+  useEffect(() => {
+    if (!previewProductId) return;
+    let current = true;
+    void getThemePreviewProduct(previewProductId).then(detail => {
+      if (current) setPreviewProduct({ id: previewProductId, detail });
+    }).catch(() => {
+      if (current) setPreviewProduct({ id: previewProductId, detail: null });
+    });
+    return () => { current = false; };
+  }, [previewProductId]);
+  const contextCollection = commerceSlot?.type === 'collection' ? collections.find(collection => collection.handle === contextId) ?? collections[0] : undefined;
+  const sourceValues = {
+    ...(contextProduct ? { 'product.title': contextProduct.title, 'product.image': contextProduct.image ?? '', 'product.price': contextProduct.priceCents ?? '' } : {}),
+    ...(contextCollection ? { 'collection.title': contextCollection.title } : {}),
+    ...(currentPageHandle && !commerceSlot ? { 'page.title': currentPageTitle } : {}),
+  };
+  const previewState: ThemePreviewState = {
+    sections, storeName, products, collections, pages, policies: policyLinks.filter(policy => policy.visible),
+    menuItems: headerMenuItems, contact, storeSlug, currency, cartSettings: cartDraft, viewport,
+    base: '/shop/' + encodeURIComponent(storeSlug), theme: 'fashion-snapshop', themeLayout: designValue.split(':')[1],
+    appearance, sourceValues, preview: true,
+    commerce: commerceSlot ? {
+      type: commerceSlot.type, position: commerceSlot.position,
+      product: previewProduct && previewProduct.id === previewProductId ? previewProduct.detail : undefined,
+      contextName: contextProduct?.title ?? contextCollection?.title,
+    } : undefined, interactive: inspectorEnabled && !fullPreview, selectedId, selectedElement: element,
+  };
   const pageDestinations = [
     { title: 'Homepage', path: '' }, { title: 'All products', path: '/products' }, { title: 'All collections', path: '/collections' },
     { title: 'Shopping bag', path: '/cart' }, { title: 'Checkout', path: '/checkout' }, { title: 'Shipping', path: '/shipping' },
@@ -450,9 +520,51 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
     { title: 'Collections', path: '/collections', icon: 'Collections' }, ...collections.map((item) => ({ title: item.title, path: `/collections/${item.handle}`, icon: 'Collection' })),
     ...pages.map((item) => ({ title: item.title, path: `/pages/${item.handle}`, icon: 'Page' })),
     { title: 'Shopping bag', path: '/cart', icon: 'Cart' }, { title: 'Checkout', path: '/checkout', icon: 'Checkout' },
-    { title: 'Shipping', path: '/shipping', icon: 'Checkout' }, { title: 'Search', path: '/search', icon: 'Page' },
+    { title: '404 page', path: '/preview-page-not-found', icon: 'Preview' }, { title: 'Shipping', path: '/shipping', icon: 'Checkout' }, { title: 'Search', path: '/search', icon: 'Page' },
     ...policies.map((item) => ({ title: item.title, path: `/policies/${item.handle}`, icon: 'Policy' })),
   ];
+  const receivePreview = useEffectEvent((event: MessageEvent) => {
+    if (previewPath || event.origin !== window.location.origin || event.source !== previewIframeRef.current?.contentWindow || event.data?.channel !== previewChannel) return;
+    if (event.data.type === 'ready') {
+      sentPreview.current = previewState;
+      previewIframeRef.current?.contentWindow?.postMessage({ channel: previewChannel, type: 'replace', state: previewState }, window.location.origin);
+    }
+    if (event.data.type === 'select' && inspectorEnabled && !fullPreview) {
+      const section = sections.find(item => item.id === event.data.id);
+      if (!section) return;
+      setSelectedId(section.id);
+      inspectElement(editableElements(section.type).find(key => key === event.data.element));
+      setPanel('sections'); setToolsOpen(true); setSidebarCollapsed(false);
+    }
+    if (event.data.type === 'shortcut') {
+      if (event.data.action === 'save' && !saved && !isPending) saveDraft();
+      if (event.data.action === 'undo') undo();
+      if (event.data.action === 'redo') redo();
+      if (event.data.action === 'escape') setFullPreview(false);
+    }
+    if (event.data.type === 'navigate' && typeof event.data.path === 'string') {
+      const item = pagePickerItems.find(item => item.path === event.data.path);
+      if (item) previewStorePage(item.path, item.title);
+    }
+    if (event.data.type === 'insert') {
+      const design = availableDesigns.find(item => item.id === event.data.id);
+      if (design && Number.isInteger(event.data.position)) addDesign(design, event.data.position);
+    }
+  });
+  useEffect(() => {
+    const listener = (event: MessageEvent) => receivePreview(event);
+    window.addEventListener('message', listener);
+    return () => window.removeEventListener('message', listener);
+  }, []);
+  useEffect(() => {
+    if (previewPath) sentPreview.current = null;
+    const current = sentPreview.current;
+    if (!current) return;
+    const entries = Object.entries(previewState).filter(([key, value]) => value !== current[key as keyof ThemePreviewState]);
+    if (entries.length) previewIframeRef.current?.contentWindow?.postMessage({ channel: previewChannel, type: 'patch', state: Object.fromEntries(entries) }, window.location.origin);
+    sentPreview.current = previewState;
+  });
+
   const updateHeaderMenuItem = (id: string, patch: Partial<HeaderMenuItem>) => setHeaderMenuItems((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
   const saveHeaderMenu = () => startTransition(async () => { const result = await saveEditorNavigationMenu(headerMenuItems); setNotice(result.ok ? 'Header menu saved' : result.error); });
   const changeMenuDestination = (id: string, href: string) => {
@@ -467,8 +579,53 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
   ];
   const viewportButton = (value: Viewport, label: string, Icon: typeof Monitor) => <button type="button" onClick={() => { setViewport(value); setStyleDevice(value); setToolsOpen(false); }} aria-label={`${label} preview`} aria-pressed={viewport === value} className={`grid size-9 place-items-center rounded-md ${viewport === value ? 'bg-[#ff9a7a] text-[#27292c]' : 'text-white/70 hover:bg-white/10'}`}><Icon size={17} /></button>;
   const selectedSectionDefinition = selected ? selectedManifest?.contract.sections[selected.type] : undefined;
-  const settingDefinitions = (selectedSectionDefinition?.settings ?? []) as ContractSetting[];
+  const manuallyManagedMedia = new Set(['videoUrl', 'posterUrl', 'images', 'logoUrl']);
+  const settingDefinitions: ContractSetting[] = [
+    ...(selectedSectionDefinition?.settings ?? []).filter(field => !(field.type === 'image' || field.type === 'video') || (field.id === 'imageUrl')).map(field => ({
+      ...field,
+      type: field.type === 'image' ? 'image_picker' : field.type,
+      dynamicSources: field.dynamicSources.length ? field.dynamicSources : ['store', 'product', 'collection', 'page'],
+    })),
+    ...(selected?.type === 'featured-products' ? [{ id: 'productHandles', label: 'Choose products', type: 'product_list', limit: 24 }] : []),
+    ...(selected?.type === 'collection-list' ? [{ id: 'collectionHandles', label: 'Choose collections', type: 'collection_list', limit: 12 }] : []),
+    ...(selected?.type === 'hero' || selected?.type === 'image-text' ? [
+      { id: 'imageAlt', label: 'Image alt text', type: 'text' },
+      { id: 'imageFocal', label: 'Image focal point', type: 'focal_point' },
+    ] : []),
+    ...(selected?.type === 'slideshow' ? [
+      { id: 'autoRotate', label: 'Auto-rotate slides', type: 'checkbox', default: true },
+      { id: 'slideDuration', label: 'Time between slides', type: 'range', default: 6, min: 2, max: 30, unit: 's', visible_if: { setting: 'autoRotate', equals: true } },
+    ] : []),
+    ...(selected?.type === 'video' ? [
+      { id: 'externalVideoUrl', label: 'External video', type: 'video_url' },
+      { id: 'videoAutoPlay', label: 'Autoplay hosted video', type: 'checkbox' },
+      { id: 'videoLoop', label: 'Loop hosted video', type: 'checkbox' },
+      { id: 'videoMuted', label: 'Mute hosted video', type: 'checkbox' },
+    ] : []),
+    { id: 'colorScheme', label: 'Color scheme', type: 'color_scheme' },
+    { id: 'backgroundGradient', label: 'Background gradient', type: 'color_background' },
+  ].filter((field, index, fields) => !manuallyManagedMedia.has(field.id) && fields.findIndex(item => item.id === field.id) === index);
+  const { colorSchemes, ...appearanceFields } = appearance;
+  const resources: SettingResources = {
+    color_scheme: [{ label: 'Use section colors', value: '' }, ...(colorSchemes ?? []).map((scheme, index) => ({ label: scheme.name || 'Scheme ' + (index + 1), value: scheme.id }))],
+    product: products.map(product => ({ label: product.title, value: product.id })),
+    collection: collections.map(collection => ({ label: collection.title, value: collection.handle })),
+    page: pages.map(page => ({ label: page.title, value: page.handle })),
+    url: pageDestinations.map(destination => ({ label: destination.title, value: destination.path || '/' })),
+  };
   const blockDefinitions = (selectedSectionDefinition?.blocks ?? []) as ContractBlockDefinition[];
+  function canAddBlock(definition: ContractBlockDefinition) {
+    const blocks = selected?.blocks ?? [];
+    return blocks.length < 100 && blocks.filter(block => block.type === definition.type).length < (definition.limit?.max ?? 100);
+  }
+  function addBlock(definition: ContractBlockDefinition) {
+    if (!selected || !canAddBlock(definition)) return;
+    const settings = Object.fromEntries(definition.settings.map(field => [field.id, field.default ?? ''])) as StorefrontBlock['settings'];
+    const block: StorefrontBlock = { id: crypto.randomUUID(), type: definition.type, enabled: true, settings };
+    update(sections.map(section => section.id === selected.id ? { ...section, blocks: [...(section.blocks ?? []), block] } : section));
+    setSelectedBlockId(block.id);
+    setBlockPickerOpen(false);
+  }
   const settingLabelOverrides = new Map((selected ? propertyFields[selected.type] ?? [] : []).map((field) => [field.key, field]));
   const propertyPanel = selected && element && editableElements(selected.type).includes(element)
     ? <ElementInspector section={selected} current={element} select={inspectElement}
@@ -493,9 +650,9 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
     {settingDefinitions.some((field) => field.id.startsWith('showOn')) && <details className="rounded-lg border border-[#e4e0dd] bg-white p-3">
       <summary className="cursor-pointer text-sm font-semibold">Responsive layout</summary>
       <p className="my-2 text-xs text-gray-600">Visibility follows the width of the storefront preview.</p>
-      <ContractSettingFields definitions={settingDefinitions.filter((field) => field.id.startsWith('showOn') || field.id === 'swipeOnMobile')} values={selected.settings} labelOverrides={settingLabelOverrides} onChange={changeSetting} />
+      <ContractSettingFields definitions={settingDefinitions.filter((field) => field.id.startsWith('showOn') || field.id === 'swipeOnMobile')} values={selected.settings} labelOverrides={settingLabelOverrides} resources={resources} sources={themeSources} onChange={changeSetting} />
     </details>}
-    <ContractSettingFields definitions={settingDefinitions.filter((field) => !field.id.startsWith('showOn') && field.id !== 'swipeOnMobile')} values={selected.settings} labelOverrides={settingLabelOverrides} onChange={changeSetting} />
+    <ContractSettingFields definitions={settingDefinitions.filter((field) => !field.id.startsWith('showOn') && field.id !== 'swipeOnMobile')} values={selected.settings} labelOverrides={settingLabelOverrides} resources={resources} sources={themeSources} onChange={changeSetting} />
     {(selected.type === 'featured-products' || selected.type === 'collection-grid') && selected.settings.cardLayout === '3d' && <p className="rounded-lg border border-[#e5e1de] bg-white p-3 text-[11px] leading-4 text-[#777]">Products with an uploaded GLB show an interactive 3D viewer. Other products keep their regular product photo. Upload or manage 3D models from <Link href="/products" className="font-semibold text-[#9a533e] underline">Products</Link>.</p>}
     {selected.type === 'footer' && <section className="space-y-5 border-t border-[#e8e4e1] pt-4">
       <div><h3 className="mb-2 text-xs font-semibold">Footer colors</h3><div className="grid grid-cols-2 gap-2"><label className="rounded-lg border border-[#e5e1de] bg-white p-2 text-[11px] font-medium">Background<span className="mt-1 flex items-center gap-2"><input type="color" value={String(selected.settings.background ?? '#181616')} onChange={(event) => changeSetting('background', event.target.value)} className="size-8 cursor-pointer rounded border border-[#ddd] bg-white p-0.5"/><span className="font-mono text-[10px] text-[#777]">{String(selected.settings.background ?? '#181616')}</span></span></label><label className="rounded-lg border border-[#e5e1de] bg-white p-2 text-[11px] font-medium">Text<span className="mt-1 flex items-center gap-2"><input type="color" value={String(selected.settings.color ?? '#fffafa')} onChange={(event) => changeSetting('color', event.target.value)} className="size-8 cursor-pointer rounded border border-[#ddd] bg-white p-0.5"/><span className="font-mono text-[10px] text-[#777]">{String(selected.settings.color ?? '#fffafa')}</span></span></label></div><p className="mt-2 text-[10px] leading-4 text-[#777]">These colors apply to the footer section and its text in the storefront preview.</p></div>
@@ -503,15 +660,10 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
       <div><div className="mb-2"><h3 className="text-xs font-semibold">Payment icons</h3><p className="mt-1 text-[10px] leading-4 text-[#777]">Choose which payment marks to show in your footer.</p></div><div className="grid grid-cols-2 gap-2">{([{ id: 'visa', name: 'Visa' }, { id: 'mastercard', name: 'Mastercard' }, { id: 'amex', name: 'American Express' }, { id: 'paypal', name: 'PayPal' }, { id: 'apple-pay', name: 'Apple Pay' }, { id: 'google-pay', name: 'Google Pay' }] as const).map(({ id, name }) => { const checked = String(selected.settings.paymentBrands ?? '').split(',').map((brand) => brand.trim()).includes(id); return <label key={id} className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-xs font-medium transition ${checked ? 'border-[#ef8a6c] bg-[#fff7f4]' : 'border-[#e5e1de] bg-white hover:bg-[#faf8f7]'}`}><input type="checkbox" checked={checked} onChange={(event) => toggleFooterPayment(id, event.target.checked)} className="size-4 rounded accent-[#ef8a6c]"/><span>{name}</span></label>; })}</div></div>
     </section>}
     {selected.type === 'footer' && <><label className="flex items-center justify-between rounded-lg border border-[#e4e0dd] bg-white px-3 py-2 text-xs font-medium"><span>Powered by SnapShop</span><input type="checkbox" checked={selected.settings.showPoweredBy !== false} onChange={(event) => changeSetting('showPoweredBy', event.target.checked)} className="accent-[#ef8a6c]" /></label><p className="-mt-2 text-[10px] leading-4 text-[#777]">{canRemoveBranding ? 'You can hide SnapShop branding while your paid plan is active.' : 'SnapShop branding stays visible during the free trial. A paid plan is required to remove it.'}</p>{brandingPrompt && <div className="fixed inset-0 z-[120] grid place-items-center bg-[#201713]/45 p-4 backdrop-blur-[3px]" role="presentation" onClick={() => setBrandingPrompt(false)}><section role="dialog" aria-modal="true" aria-labelledby="branding-plan-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-md rounded-2xl border border-white bg-white p-6 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-[#a94a2e]">Paid plan feature</p><h2 id="branding-plan-title" className="mt-2 text-xl font-semibold">Keep SnapShop branding visible</h2></div><button type="button" aria-label="Close" onClick={() => setBrandingPrompt(false)} className="rounded-full p-2 text-gray-500 hover:bg-gray-100"><X size={17}/></button></div><p className="mt-3 text-sm leading-6 text-gray-600">Removing “Powered by SnapShop” is available on a paid plan. It will stay visible on your storefront during the trial, including after publishing.</p><Link href="/billing-plan" className="mt-5 flex justify-center rounded-lg bg-[#FFA07A] px-4 py-3 text-sm font-semibold text-[#3b251d] hover:bg-[#f28d68]">View paid plans</Link><button type="button" onClick={() => setBrandingPrompt(false)} className="mt-2 w-full rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">Got it</button></section></div>}</>}
-    {blockDefinitions.length > 0 && !(selected.type === 'menu' && selected.settings.useMainMenu) && <section className="space-y-2 border-t border-[#e8e4e1] pt-4"><div className="flex items-center justify-between"><div><h3 className="text-xs font-semibold">{selected.type === 'menu' ? 'Menu links' : 'Content blocks'}</h3><p className="mt-1 text-[10px] text-[#777]">Add and arrange individual {selected.type === 'menu' ? 'links' : selected.type === 'faq' ? 'questions' : selected.type === 'testimonials' ? 'quotes' : 'benefits'}.</p></div><button type="button" disabled={Boolean(blockDefinitions[0]?.limit?.max && (selected.blocks?.length ?? 0) >= blockDefinitions[0]!.limit!.max!)} onClick={() => {
-      const definition = blockDefinitions[0]!;
-      const settings = Object.fromEntries(definition.settings.map((setting) => [setting.id, setting.default ?? ''])) as Record<string, string | number | boolean>;
-      const nextBlock: StorefrontBlock = { id: crypto.randomUUID(), type: definition.type, enabled: true, settings };
-      update(sections.map((section) => section.id === selected.id ? { ...section, blocks: [...(section.blocks ?? []), nextBlock] } : section));
-    }} className="inline-flex items-center gap-1 rounded-md bg-[#ff9a7a] px-2 py-1.5 text-[10px] font-semibold disabled:opacity-40"><Plus size={12}/> {selected.type === 'menu' ? 'Add link' : 'Add block'}</button></div>
+    {blockDefinitions.length > 0 && !(selected.type === 'menu' && selected.settings.useMainMenu) && <section className="space-y-2 border-t border-[#e8e4e1] pt-4"><div className="flex items-center justify-between"><div><h3 className="text-xs font-semibold">{selected.type === 'menu' ? 'Menu links' : 'Content blocks'}</h3><p className="mt-1 text-[10px] text-[#777]">Add and arrange individual {selected.type === 'menu' ? 'links' : selected.type === 'faq' ? 'questions' : selected.type === 'testimonials' ? 'quotes' : 'benefits'}.</p></div><button type="button" disabled={!blockDefinitions.some(canAddBlock)} onClick={() => { setBlockQuery(''); setBlockPickerOpen(true); }} className="inline-flex items-center gap-1 rounded-md bg-[#ff9a7a] px-2 py-1.5 text-[10px] font-semibold disabled:opacity-40"><Plus size={12}/> {selected.type === 'menu' ? 'Add link' : 'Add block'}</button></div>
       {(selected.blocks ?? []).map((block, index) => {
         const definition = blockDefinitions.find((item) => item.type === block.type);
-        if (!definition) return null;
+        if (!definition || (selectedBlockId && selectedBlockId !== block.id)) return null;
         const updateBlock = (patch: Partial<StorefrontBlock>) => update(sections.map((section) => section.id === selected.id ? { ...section, blocks: (section.blocks ?? []).map((item) => item.id === block.id ? { ...item, ...patch } : item) } : section));
         return <article key={block.id} draggable
           onDragStart={event => event.dataTransfer.setData('application/x-snapshop-block', block.id)}
@@ -527,11 +679,11 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
             update(sections.map(item => item.id === selected.id ? { ...item, blocks: next } : item));
           }} className="rounded-lg border border-[#e5e1de] bg-white p-3"><div className="mb-2 flex items-center justify-between gap-2"><label className="flex min-w-0 items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={block.enabled} onChange={(event) => updateBlock({ enabled: event.target.checked })} className="accent-[#ef8a6c]"/><span className="truncate">{definition.name} {index + 1}</span></label><div className="flex shrink-0 items-center"><button type="button" aria-label={`Move ${definition.name} up`} disabled={index === 0} onClick={() => update(sections.map((section) => { if (section.id !== selected.id) return section; const next = [...(section.blocks ?? [])]; [next[index - 1], next[index]] = [next[index]!, next[index - 1]!]; return { ...section, blocks: next }; }))} className="p-1 text-[#777] disabled:opacity-30"><ArrowUp size={13}/></button><button type="button" aria-label={`Move ${definition.name} down`} disabled={index === (selected.blocks?.length ?? 0) - 1} onClick={() => update(sections.map((section) => { if (section.id !== selected.id) return section; const next = [...(section.blocks ?? [])]; [next[index], next[index + 1]] = [next[index + 1]!, next[index]!]; return { ...section, blocks: next }; }))} className="p-1 text-[#777] disabled:opacity-30"><ArrowDown size={13}/></button><button type="button" aria-label={`Remove ${definition.name} ${index + 1}`} onClick={() => update(sections.map((section) => section.id === selected.id ? { ...section, blocks: (section.blocks ?? []).filter((item) => item.id !== block.id) } : section))} className="p-1 text-[#777] hover:text-red-600"><Trash2 size={13}/></button></div></div>{selected.type === 'menu' ? <MenuLinkFields settings={block.settings} destinations={pageDestinations}
             onChange={patch => updateBlock({ settings: { ...block.settings, ...patch } })} />
-            : <ContractSettingFields definitions={definition.settings} values={block.settings} labelOverrides={new Map()} onChange={(key, value) => updateBlock({ settings: { ...block.settings, [key]: value } })}/>}</article>;
+            : <ContractSettingFields definitions={definition.settings} values={block.settings} resources={resources} sources={themeSources} onChange={(key, value) => updateBlock({ settings: { ...block.settings, [key]: value } })}/>}</article>;
       })}
     </section>}
+    <ContractSettingFields definitions={[{ id: 'customCss', type: 'css', label: 'Section custom CSS', validation: { maxLength: 5000 } }]} values={selected.settings} onChange={changeSetting}/>
     {selected.type === 'hero' && <StorefrontMediaField label="Background video" mediaType="video" value={String(selected.settings.videoUrl ?? '')} onChange={(value) => changeSetting('videoUrl', value)}/>}
-    {selected.type === 'image-text' && <StorefrontMediaField label="Section image" value={String(selected.settings.imageUrl ?? '')} onChange={(value) => changeSetting('imageUrl', value)}/>}
     {selected.type === 'video' && <><StorefrontMediaField label="Section video" mediaType="video" value={String(selected.settings.videoUrl ?? '')} onChange={(value) => changeSetting('videoUrl', value)}/><StorefrontMediaField label="Video poster image" value={String(selected.settings.posterUrl ?? '')} onChange={(value) => changeSetting('posterUrl', value)}/></>}
     {selected.type === 'image-gallery' && <StorefrontMediaField label="Gallery images" multiple value={String(selected.settings.images ?? '')} onChange={(value) => changeSetting('images', value)}/>}
     {selected.type === 'logo-showcase' && <StorefrontMediaField label="Brand and press logos" multiple value={String(selected.settings.imageUrls ?? '')} onChange={(value) => changeSetting('imageUrls', value)}/>}
@@ -559,27 +711,57 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
       return <><StorefrontMediaField label="Slide images" multiple value={slideImages} onChange={updateSlideImages}/><label className="block text-xs font-medium">Slide text, one per image: heading | description | link<textarea rows={4} value={contents} onChange={(event) => updateSlideContents(event.target.value)} className={fieldClass}/></label></>;
     })()}
     <div className="flex gap-2 border-t border-[#e8e4e1] pt-3"><button type="button" onClick={() => duplicateSection(selected)} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#ddd9d6] bg-white px-2 py-2 text-xs font-medium"><Copy size={14} /> Duplicate</button><button type="button" onClick={() => { if (!window.confirm('Remove this section from the page?')) return; const next = sections.filter((item) => item.id !== selected.id); update(next); setSelectedId(next[0]?.id ?? null); }} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#f1d1c7] bg-white px-2 py-2 text-xs font-medium text-[#a74930]"><Trash2 size={14} /> Remove</button></div>
-  </div> : <div className="space-y-3">
+  </div> : null;
+  const sectionTree = <div className="space-y-3">
     <div className="flex items-center justify-between gap-2"><h2 className="text-base font-semibold">Page sections</h2><div className="flex gap-1.5">{!commerceSlot && <button type="button" onClick={() => setPuckOpen(true)} className="rounded-md border border-[#e3d8d1] bg-white px-2.5 py-1.5 text-xs font-semibold hover:bg-[#fff7f4]">Open Puck builder</button>}<button type="button" onClick={() => setPanel('add')} disabled={sections.length >= 30} className="flex items-center gap-1 rounded-md bg-[#ff9a7a] px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50"><Plus size={14} /> Add section</button></div></div>
     {sections.length > 0 && <button type="button" className="w-full rounded-lg border border-gray-200 bg-white p-3 text-left text-xs" onClick={() => {
-      if (!window.confirm('Clear this layout and start with a blank canvas? Your products, pages and payment settings will be kept. You can undo this change.')) return;
-      update([]);
+      if (!window.confirm('Clear the sections in this template? You can undo this change.')) return;
+      update(sections.filter(section => sectionZone(section) !== 'template'));
       setSelectedId(null);
       setPanel('add');
     }}>Start with a blank canvas</button>}
     <p className="text-xs leading-5 text-[#7b7b7b]">Select a section to edit it. Drag sections or use the arrows to change their order.</p>
-    <ol className="space-y-1.5">{sections.map((section, index) => {
+    {(['header', 'template', 'footer'] as const).map(zone => <section key={zone} className="space-y-2">
+      <h3 className="text-xs font-semibold text-[#595653]">{zone === 'header' ? 'Header' : zone === 'footer' ? 'Footer' : 'Template'}</h3>
+      <ol className="space-y-1.5">{sections.map((section, index) => {
+      if (sectionZone(section) !== zone) return null;
       const title = storefrontSectionCatalog.find((item) => item.type === section.type)?.name ?? section.type;
       return <li key={section.id} draggable onDragStart={() => setDragging(section.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => moveDrop(section.id)} onDragEnd={() => setDragging(null)}>
         <div className={`flex items-center gap-1 rounded-lg border ${selectedId === section.id ? 'border-[#ed987e] bg-[#fff1ec]' : 'border-[#e7e3e0] bg-white'} ${!section.enabled ? 'opacity-50' : ''}`}>
-          <button type="button" onClick={() => { setSelectedId(section.id); setPanel('sections'); }} className="min-w-0 flex-1 px-3 py-2.5 text-left text-sm"><span className="block truncate font-medium">{title}</span><span className="mt-0.5 block truncate text-[10px] text-[#888]">{String(section.settings.heading || section.settings.text || section.settings.eyebrow || '')}</span></button>
-          <button type="button" onClick={() => moveSection(index, -1)} disabled={index === 0} aria-label={`Move ${title} up`} className="p-1 text-[#777] disabled:opacity-30"><ArrowUp size={14} /></button><button type="button" onClick={() => moveSection(index, 1)} disabled={index === sections.length - 1} aria-label={`Move ${title} down`} className="mr-2 p-1 text-[#777] disabled:opacity-30"><ArrowDown size={14} /></button>
+          <button type="button" onClick={() => { setSelectedId(section.id); setPanel('sections'); }} className="min-w-0 flex-1 px-3 py-2.5 text-left text-sm"><span className="block truncate font-medium">{title}</span><span className="mt-0.5 block truncate text-[10px] text-[#888]">{String(section.settings.heading || section.settings.eyebrow || (section.type === 'rich-text' ? '' : section.settings.text) || '')}</span></button>
+          <button type="button" aria-label={`${section.enabled ? 'Hide' : 'Show'} ${title}`} onClick={() => update(sections.map(item => item.id === section.id ? { ...item, enabled: !item.enabled } : item))} className="p-1 text-[#777]">{section.enabled ? <Eye size={14}/> : <EyeOff size={14}/>}</button>
+          <button type="button" onClick={() => moveSection(index, -1)} disabled={index === 0 || sectionZone(sections[index - 1]!) !== zone} aria-label={`Move ${title} up`} className="p-1 text-[#777] disabled:opacity-30"><ArrowUp size={14} /></button><button type="button" onClick={() => moveSection(index, 1)} disabled={index === sections.length - 1 || sectionZone(sections[index + 1]!) !== zone} aria-label={`Move ${title} down`} className="mr-2 p-1 text-[#777] disabled:opacity-30"><ArrowDown size={14} /></button>
         </div>
+        {!!section.blocks?.length && <ol className="ml-3 mt-1 space-y-1 border-l border-gray-200 pl-2">
+          {section.blocks.map((block, blockIndex) => <li key={block.id} className="flex items-center gap-1 rounded border border-gray-200 bg-white" draggable
+            onDragStart={event => { event.stopPropagation(); event.dataTransfer.setData('application/x-snapshop-block', block.id); }}
+            onDragOver={event => { if (event.dataTransfer.types.includes('application/x-snapshop-block')) { event.stopPropagation(); event.preventDefault(); } }}
+            onDrop={event => {
+              if (!event.dataTransfer.types.includes('application/x-snapshop-block')) return;
+              event.stopPropagation(); event.preventDefault();
+              const blocks = section.blocks ?? [];
+              const next = moveItem(blocks, blocks.findIndex(item => item.id === event.dataTransfer.getData('application/x-snapshop-block')), blockIndex);
+              if (next !== blocks) update(sections.map(item => item.id === section.id ? { ...item, blocks: next } : item));
+            }}>
+            <button type="button" aria-current={selectedBlockId === block.id || undefined} className="min-w-0 flex-1 truncate p-2 text-left text-xs aria-current:bg-[#fff1ec]" onClick={() => { setSelectedId(section.id); setSelectedBlockId(block.id); }}>
+              {String(block.settings.label || block.settings.question || (selectedManifest?.contract.sections[section.type]?.blocks as ContractBlockDefinition[] | undefined)?.find(item => item.type === block.type)?.name || block.type)}
+            </button>
+            <button type="button" className="p-2 text-gray-600" aria-label={(block.enabled ? 'Hide ' : 'Show ') + block.type}
+              onClick={() => update(sections.map(item => item.id === section.id ? { ...item, blocks: item.blocks?.map(child => child.id === block.id ? { ...child, enabled: !child.enabled } : child) } : item))}>
+              {block.enabled ? <Eye size={13}/> : <EyeOff size={13}/>}
+            </button>
+          </li>)}
+        </ol>}
       </li>;
-    })}</ol>
+    })}</ol></section>)}
   </div>;
 
-  return <div data-tools-open={toolsOpen} data-collapsed={sidebarCollapsed} className="ssc-editor-shell fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#f3f1ef] text-[#17191c]">
+  const showProperties = panel === 'sections' && !previewPath && Boolean(selected);
+  const uploads = <>
+    {imageUpload && selected?.type === 'hero' && <div className="mt-5">{imageUpload}</div>}
+    {logoUpload && selected?.type === 'header' && <div className="mt-5">{logoUpload}</div>}
+  </>;
+  return <div data-tools-open={toolsOpen && !fullPreview} data-collapsed={sidebarCollapsed} className="ssc-editor-shell fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#f3f1ef] text-[#17191c]">
     <header className="ssc-editor-topbar z-20 flex h-[64px] shrink-0 items-center gap-4 bg-[#25272a] px-4 text-white shadow-md">
       <Link href="/" aria-label="SnapShop home" className="flex shrink-0 items-center gap-2.5 border-r border-white/20 pr-5"><SnapShopLogo markClassName="grid size-8 place-items-center rounded-[9px] bg-[#ff9a7a] text-[#28292b]" wordmarkClassName="text-[20px] font-semibold tracking-[-.04em]" dotClassName="text-[#ff9a7a]" iconSize={18} /></Link>
       <Link href="/online-store" aria-label="Back to dashboard" className="ssc-back flex shrink-0 items-center gap-2 text-sm font-medium text-white/85 hover:text-white"><ArrowLeft size={17} /> <span>Back to dashboard</span></Link>
@@ -589,12 +771,44 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
       <div className="ssc-viewport-buttons ml-auto flex items-center gap-1 border-r border-white/20 pr-3">{viewportButton('desktop', 'Desktop', Monitor)}{viewportButton('tablet', 'Tablet', Tablet)}{viewportButton('mobile', 'Mobile', Smartphone)}</div>
       <div className="ssc-history-buttons flex items-center gap-1 border-r border-white/20 pr-3"><button type="button" onClick={undo} disabled={!history.length} title="Undo (Ctrl/⌘ Z)" aria-label="Undo (Ctrl/⌘ Z)" className="grid size-8 place-items-center text-white/75 disabled:text-white/30"><Undo2 size={17} /></button><button type="button" onClick={redo} disabled={!future.length} title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo (Ctrl/⌘ Shift Z)" className="grid size-8 place-items-center text-white/75 disabled:text-white/30"><Redo2 size={17} /></button></div>
       <span role="status" className="hidden max-w-44 truncate text-xs text-white/75 xl:block">{isPending ? 'Saving…' : notice || (saved ? 'Saved draft' : 'Unsaved changes')}</span>
+      <span className="hidden rounded border border-white/25 px-2 py-1 text-xs lg:inline">{saved && publishedVersion === editorVersion ? 'Live' : 'Draft'}</span>
+      <div className="ssc-preview-tools flex items-center gap-1">
+      <button type="button" aria-label="Select elements in preview" aria-pressed={inspectorEnabled && !fullPreview} disabled={Boolean(previewPath) || fullPreview} onClick={() => setInspectorEnabled(value => !value)} className="grid size-8 place-items-center rounded hover:bg-white/10 aria-pressed:bg-white/20 disabled:opacity-40"><MousePointer2 size={16}/></button>
+      <button type="button" aria-label={fullPreview ? 'Exit fullscreen preview' : 'Fullscreen preview'} aria-pressed={fullPreview} onClick={() => setFullPreview(value => !value)} className="grid size-8 place-items-center rounded hover:bg-white/10">{fullPreview ? <Minimize size={16}/> : <Maximize size={16}/>}</button>
+      <details className="relative">
+        <summary aria-label="Editor actions" className="grid size-8 cursor-pointer list-none place-items-center rounded hover:bg-white/10"><MoreHorizontal size={19}/></summary>
+        <div className="absolute right-0 z-50 mt-2 grid w-52 gap-1 rounded-lg bg-white p-2 text-sm text-gray-900 shadow-lg">
+          <button type="button" className="rounded p-2 text-left hover:bg-gray-100" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); setShortcutsOpen(true); }}>Keyboard shortcuts</button>
+          <Link className="rounded p-2 hover:bg-gray-100" href="/online-store/code">Edit theme code</Link>
+          <Link className="rounded p-2 hover:bg-gray-100" href="/settings/checkout">Checkout settings</Link>
+          <Link className="rounded p-2 hover:bg-gray-100" href="/help/edit-and-publish-themes">Theme editor documentation</Link>
+          <a className="rounded p-2 hover:bg-gray-100" href={storeUrl} target="_blank" rel="noreferrer">View live store</a>
+        </div>
+      </details>
+      </div>
       <a href={storeUrl} target="_blank" rel="noopener noreferrer" aria-label="Open published store in new tab" title="Open store" className="grid size-9 place-items-center rounded-md text-white/75 hover:bg-white/10"><Eye size={17} /></a>
-      <button type="button" onClick={saveDraft} disabled={isPending || saved || Boolean(previewPath)} title="Save draft (Ctrl/⌘ S)" className="rounded-lg border border-white/25 px-3 py-2 text-sm font-medium hover:bg-white/10 disabled:opacity-45">Save</button>
+      <button type="button" onClick={saveDraft} disabled={isPending || saved} title="Save draft (Ctrl/⌘ S)" className="rounded-lg border border-white/25 px-3 py-2 text-sm font-medium hover:bg-white/10 disabled:opacity-45">Save</button>
       <button type="button" onClick={publish} disabled={isPending} className="rounded-lg bg-[#ff9a7a] px-3.5 py-2 text-sm font-semibold text-[#242629] hover:bg-[#ffad93] disabled:opacity-60">{isPending ? 'Working…' : 'Publish'}</button>
     </header>
+    {shortcutsOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4" onClick={() => setShortcutsOpen(false)}>
+      <section role="dialog" aria-modal="true" aria-labelledby="shortcut-heading" onClick={event => event.stopPropagation()} className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl">
+        <button type="button" aria-label="Close keyboard shortcuts" autoFocus onClick={() => setShortcutsOpen(false)} className="float-right p-1"><X size={18}/></button>
+        <h2 id="shortcut-heading" className="mb-3 font-semibold">Keyboard shortcuts</h2>
+        <dl className="grid grid-cols-2 gap-2 text-sm"><dt>Save draft</dt><dd>Ctrl / ? + S</dd><dt>Undo</dt><dd>Ctrl / ? + Z</dd><dt>Redo</dt><dd>Ctrl / ? + Shift + Z</dd><dt>Exit fullscreen</dt><dd>Esc</dd></dl>
+      </section>
+    </div>}
+    {blockPickerOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4" onClick={() => setBlockPickerOpen(false)}>
+      <section aria-modal="true" role="dialog" aria-labelledby="block-picker-title" className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl" onClick={event => event.stopPropagation()}>
+        <button type="button" aria-label="Close block picker" className="float-right p-1" onClick={() => setBlockPickerOpen(false)}><X size={18}/></button>
+        <h2 id="block-picker-title" className="font-semibold">Add a block</h2>
+        <input autoFocus type="search" aria-label="Search blocks" placeholder="Search blocks" value={blockQuery} onChange={event => setBlockQuery(event.target.value)} className={fieldClass}/>
+        <div className="mt-2 grid gap-1">
+          {blockDefinitions.filter(definition => definition.name.toLowerCase().includes(blockQuery.trim().toLowerCase())).map(definition => <button key={definition.type} type="button" disabled={!canAddBlock(definition)} className="rounded p-2 text-left text-sm hover:bg-[#fff1ec] disabled:opacity-40" onClick={() => addBlock(definition)}>{definition.name}</button>)}
+        </div>
+      </section>
+    </div>}
     {toolsOpen && notice && <p role="status" className="max-h-16 overflow-y-auto bg-white px-4 py-2 text-xs lg:hidden">{notice}</p>}
-    <div className="ssc-workbench flex min-h-0 flex-1">
+    <div data-full-preview={fullPreview} className="ssc-workbench flex min-h-0 flex-1 data-[full-preview=true]:[&>nav]:hidden data-[full-preview=true]:[&>aside]:hidden">
       <nav className="ssc-editor-rail z-10 flex w-[84px] shrink-0 flex-col items-center gap-1.5 bg-[#202225] py-3 text-white" aria-label="Editor tools">{navItems.map(({ id, label, Icon }) => <button key={id} type="button" onClick={() => { setPagePickerOpen(false);
         setToolsOpen(window.matchMedia('(max-width: 1023px)').matches && (panel !== id || !toolsOpen));
         setSidebarCollapsed(window.matchMedia('(min-width: 1024px)').matches && panel === id && !sidebarCollapsed);
@@ -611,7 +825,10 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
           <button type="button" onClick={() => setPagePickerOpen(true)} className="w-full rounded-lg border border-[#e5e1de] px-3 py-2.5 text-xs font-medium">Switch page</button>
           <p className="border-t border-[#f0eeec] pt-3 text-[10px] leading-4 text-[#888]">Catalog content is managed in Products and Collections. Shared theme settings and navigation edits apply across your storefront.</p>
         </section>}
-        {panel === 'sections' && !previewPath && propertyPanel}
+        {panel === 'sections' && !previewPath && <>
+          <div className={showProperties ? 'hidden xl:block' : undefined}>{sectionTree}</div>
+          {showProperties && <div className="xl:hidden">{propertyPanel}{uploads}</div>}
+        </>}
         {panel === 'add' && (previewPath ? <p className="text-sm">Choose the homepage or a content page to add elements.</p>
           : <ElementLibrary onRemove={id => changeLibrary(library.filter(item => item.id !== id))} available={availableDesigns} sections={sections} onInsert={addDesign} onBack={() => setPanel('sections')}
             preview={design => <StorefrontCanvas embedded sections={[design.saved ?? { id: 'preview', type: design.type, enabled: true, settings: design.settings }]}
@@ -619,7 +836,14 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
               policies={policyLinks.filter(item => item.visible)} menuItems={headerMenuItems}
               contact={contact} base={'/shop/' + encodeURIComponent(storeSlug)} theme={designValue.split(':')[0]}
               themeLayout={designValue.split(':')[1]} appearance={appearance} interactive />}/>)}
-        {panel === 'theme' && <div className="space-y-3"><div className="rounded-xl border border-[#e5e1de] bg-white p-4"><p className="text-xs text-[#777]">Storefront theme</p><label className="mt-2 block text-xs font-medium">Pretty N’ Pink layout<select value={designValue} onChange={(event) => changeDesign(event.target.value)} className={fieldClass}>{fashionLayouts.map((layout) => <option key={layout.value} value={`fashion-snapshop:${layout.value}`}>{layout.label}</option>)}</select></label><p className="mt-2 text-xs leading-5 text-[#777]">Pretty N’ Pink runs on the shared SnapShop storefront engine. Its sections, catalog, product pages, cart and checkout use the same platform services.</p><div className="mt-4 space-y-4 border-t border-[#eee9e6] pt-4"><div><h3 className="text-sm font-semibold">Typography</h3><p className="mt-1 text-[11px] leading-4 text-[#777]">Set the type styles used across your storefront.</p></div><label className="block text-xs font-medium">Headings<select value={appearance.headingFont} onChange={(event) => changeAppearance('headingFont', event.target.value as StorefrontAppearance['headingFont'])} className={fieldClass}><option value="serif">Editorial serif</option><option value="sans">Modern sans serif</option><option value="display">Condensed display</option><option value="grotesk">Heavy grotesk</option><option value="rounded">Rounded geometric</option><option value="mono">Monospaced</option></select></label><label className="block text-xs font-medium">Body text<select value={appearance.bodyFont} onChange={(event) => changeAppearance('bodyFont', event.target.value as StorefrontAppearance['bodyFont'])} className={fieldClass}><option value="sans">Clean sans serif</option><option value="serif">Classic serif</option><option value="rounded">Rounded geometric</option><option value="mono">Monospaced</option></select></label><label className="block text-xs font-medium">Body text size <span className="float-right text-[#777]">{appearance.bodySize}px</span><input type="range" min="12" max="20" value={appearance.bodySize} onChange={(event) => changeAppearance('bodySize', Number(event.target.value))} className="ssc-editor-range mt-2 w-full"/></label><label className="block text-xs font-medium">Heading scale <span className="float-right text-[#777]">{appearance.headingScale}%</span><input type="range" min="80" max="130" step="5" value={appearance.headingScale} onChange={(event) => changeAppearance('headingScale', Number(event.target.value))} className="ssc-editor-range mt-2 w-full"/></label><div><h3 className="mb-2 text-sm font-semibold">Colors</h3><div className="grid grid-cols-2 gap-2">{([{ key: 'textColor', label: 'Text' }, { key: 'backgroundColor', label: 'Background' }, { key: 'accentColor', label: 'Accent and buttons' }, { key: 'buttonTextColor', label: 'Button text' }] as const).map(({ key, label }) => <label key={key} className="block rounded-lg border border-[#e5e1de] p-2 text-[11px] font-medium">{label}<span className="mt-1 flex items-center gap-2"><input type="color" value={appearance[key]} onChange={(event) => changeAppearance(key, event.target.value)} className="size-8 cursor-pointer rounded border border-[#ddd] bg-white p-0.5"/><span className="font-mono text-[10px] text-[#777]">{appearance[key]}</span></span></label>)}</div></div><div><h3 className="mb-2 text-sm font-semibold">Buttons</h3><label className="block text-xs font-medium">Style<select value={appearance.buttonStyle} onChange={(event) => changeAppearance('buttonStyle', event.target.value as StorefrontAppearance['buttonStyle'])} className={fieldClass}><option value="solid">Solid</option><option value="outline">Outline</option><option value="pill">Pill</option></select></label>{appearance.buttonStyle !== 'pill' && <label className="mt-3 block text-xs font-medium">Corner roundness <span className="float-right text-[#777]">{appearance.buttonRadius}px</span><input type="range" min="0" max="24" value={appearance.buttonRadius} onChange={(event) => changeAppearance('buttonRadius', Number(event.target.value))} className="ssc-editor-range mt-2 w-full"/></label>}<span className={`ssc-editor-button-sample ssc-editor-button-${appearance.buttonStyle}`} style={{ backgroundColor: appearance.buttonStyle === 'outline' ? 'transparent' : appearance.accentColor, borderColor: appearance.accentColor, borderRadius: appearance.buttonStyle === 'pill' ? 999 : appearance.buttonRadius, color: appearance.buttonStyle === 'outline' ? appearance.accentColor : appearance.buttonTextColor }}>Shop now</span></div></div>{selectedManifest && <p className="mt-2 text-[11px] font-semibold text-[#7c4d3d]">{selectedManifest.features.join(' · ')}</p>}<button type="button" onClick={saveDraft} disabled={isPending || (!designDirty && saved)} className="mt-3 w-full rounded-lg bg-[#ff9a7a] px-3 py-2 text-sm font-semibold disabled:opacity-45">Save theme settings</button></div>{customCodeActive && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Published Liquid or CSS overrides the visual section renderer on the live storefront. Review the theme code before publishing these layout changes.</p>}<Link href="/online-store/code" className="block rounded-lg border border-[#ddd9d6] bg-white px-3 py-2 text-center text-sm font-medium">Edit theme code</Link></div>}
+        {panel === 'theme' && <div className="space-y-3"><div className="rounded-xl border border-[#e5e1de] bg-white p-4"><p className="text-xs text-[#777]">Storefront theme</p><label className="mt-2 block text-xs font-medium">Pretty N’ Pink layout<select value={designValue} onChange={(event) => changeDesign(event.target.value)} className={fieldClass}>{fashionLayouts.map((layout) => <option key={layout.value} value={`fashion-snapshop:${layout.value}`}>{layout.label}</option>)}</select></label><p className="mt-2 text-xs leading-5 text-[#777]">Pretty N’ Pink runs on the shared SnapShop storefront engine. Its sections, catalog, product pages, cart and checkout use the same platform services.</p><div className="mt-4 space-y-3">
+          {appearanceGroups.map(group => <details key={group.name} className="rounded-lg border border-[#e5e1de] bg-white p-3" open={group.name === 'Typography' || undefined}>
+            <summary className="cursor-pointer text-sm font-semibold">{group.name}</summary>
+            <div className="mt-3"><ContractSettingFields definitions={group.fields} values={appearanceFields} onChange={(key, value) => changeAppearance(key as keyof StorefrontAppearance, value)}/></div>
+            {group.name === 'Logo and favicon' && logoUpload && <div className="mt-3">{logoUpload}</div>}
+            {group.name === 'Colors' && <div className="mt-3"><ColorSchemes appearance={appearance} change={value => changeAppearance('colorSchemes', value)}/></div>}
+          </details>)}
+        </div>{selectedManifest && <p className="mt-2 text-[11px] font-semibold text-[#7c4d3d]">{selectedManifest.features.join(' · ')}</p>}<button type="button" onClick={saveDraft} disabled={isPending || (!designDirty && saved)} className="mt-3 w-full rounded-lg bg-[#ff9a7a] px-3 py-2 text-sm font-semibold disabled:opacity-45">Save theme settings</button></div>{customCodeActive && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Published Liquid or CSS overrides the visual section renderer on the live storefront. Review the theme code before publishing these layout changes.</p>}<Link href="/online-store/code" className="block rounded-lg border border-[#ddd9d6] bg-white px-3 py-2 text-center text-sm font-medium">Edit theme code</Link></div>}
         {panel === 'theme' && <section className="ssc-appearance-card rounded-xl p-4"><div><h2 className="text-sm font-semibold">Header design</h2><p className="mt-1 text-[11px] leading-4 text-[#777]">Choose how your shared storefront header is arranged on every shopping page.</p></div><button type="button" onClick={openAnnouncementSettings} className="mt-3 w-full rounded-lg border border-[#e5e1de] bg-white px-3 py-2.5 text-left text-xs font-semibold hover:bg-[#fff7f4]">{sections.some((section) => section.type === 'announcement') ? 'Edit announcement bar' : 'Add announcement bar'}<span className="mt-1 block text-[10px] font-normal text-[#777]">Announcement text, colors, alignment, and scrolling</span></button><label className="mt-3 block text-xs font-medium">Desktop layout<select value={appearance.headerLayout} onChange={(event) => changeAppearance('headerLayout', event.target.value as StorefrontAppearance['headerLayout'])} className={fieldClass}><option value="logo-left">Logo left</option><option value="logo-center">Logo centered</option><option value="stacked">Logo above navigation</option></select></label><label className="mt-3 block text-xs font-medium">Header height <span className="float-right text-[#777]">{appearance.headerHeight}px</span><input type="range" min="56" max="104" step="4" value={appearance.headerHeight} onChange={(event) => changeAppearance('headerHeight', Number(event.target.value))} className="ssc-editor-range mt-2 w-full"/></label><div className="mt-3 grid grid-cols-2 gap-2">{([{ key: 'headerBorder', label: 'Bottom border' }, { key: 'showSearch', label: 'Search icon' }, { key: 'showBag', label: 'Shopping bag' }, { key: 'showAccount', label: 'Account icon' }] as const).map(({ key, label }) => <label key={key} className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#e5e1de] bg-white px-3 py-2.5 text-xs font-medium">{label}<input type="checkbox" checked={appearance[key]} onChange={(event) => changeAppearance(key, event.target.checked)} className="size-4 rounded accent-[#ef8a6c]"/></label>)}</div><div className="mt-4 rounded-lg border border-[#e9e3df] bg-white px-3 py-2 text-[10px] leading-4 text-[#777]">Mobile logo alignment and side menu position are edited in the Header section. The selected desktop layout and icon options apply across storefront pages.</div></section>}
         {panel === 'pages' && <div className="space-y-4"><div><h2 className="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-[#888]">Storefront templates</h2><input value={pagePickerQuery} onChange={(event) => setPagePickerQuery(event.target.value)} placeholder="Search pages and products" aria-label="Search pages and products" className={fieldClass}/><div className="mt-2 space-y-1">{pagePickerItems.filter((item) => item.title.toLowerCase().includes(pagePickerQuery.toLowerCase())).map((item) => <button key={`${item.path}:${item.title}`} type="button" onClick={() => previewStorePage(item.path, item.title)} className={`block w-full rounded-lg border px-3 py-2.5 text-left text-xs font-medium ${currentPageTitle === item.title ? 'border-[#ed987e] bg-[#fff1ec]' : 'border-[#e5e1de] bg-white hover:bg-gray-50'}`}>{item.title}<span className="mt-1 block text-[10px] font-normal text-[#888]">{item.path ? 'Open page preview' : 'Editable homepage layout'}</span></button>)}</div></div><div className="border-t border-[#e5e1de] pt-3"><h2 className="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-[#888]">Custom content pages</h2><div className="space-y-1">{contentPages.map((page) => <button key={page.handle} type="button" onClick={() => selectPage(page)} className={`block w-full rounded-lg border px-3 py-2.5 text-left text-xs font-medium ${currentPageHandle === page.handle ? 'border-[#ed987e] bg-[#fff1ec]' : 'border-[#e5e1de] bg-white hover:bg-gray-50'}`}>{page.title}<span className="mt-1 block text-[10px] font-normal text-[#888]">{page.published ? 'Published' : 'Draft'} · visual editor</span></button>)}</div></div>
           {policyLinks.length > 0 && <section className="mt-4 border-t border-[#e5e1de] pt-3"><h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#717477]">Footer policies</h2><div className="space-y-1">{policyLinks.map((policy) => <div key={policy.id} className="flex items-center justify-between rounded-lg border border-[#e5e1de] bg-white px-3 py-2"><span className="min-w-0 truncate text-sm">{policy.title}</span><button type="button" onClick={() => togglePolicyLink(policy)} disabled={isPending} aria-label={`${policy.visible ? 'Hide' : 'Show'} ${policy.title} in footer`} title={policy.visible ? 'Hide from footer' : 'Show in footer'} className="ml-2 rounded p-1.5 text-[#555] hover:bg-[#f3f1ef] disabled:opacity-50">{policy.visible ? <Eye size={16} /> : <EyeOff size={16} />}</button></div>)}</div><p className="mt-2 text-[11px] text-[#888]">Use the eye to show or hide each published policy link in your storefront footer.</p></section>}
@@ -643,38 +867,25 @@ export function VisualEditor({ initialLibrary = [], storeName, storeSlug, storeU
         {panel === 'apps' && <div className="rounded-xl border border-[#e5e1de] bg-white p-4"><h2 className="text-sm font-semibold">App extensions</h2><p className="mt-2 text-xs leading-5 text-[#777]">The SnapShop app extension platform is not connected yet.</p><Link href="/apps" className="mt-3 inline-block text-xs font-medium text-[#b75539]">View app platform status →</Link></div>}
         {panel === 'filters' && <section className="space-y-4"><div className="rounded-xl border border-[#e5e1de] bg-white p-3"><label className="block text-xs font-semibold">Filter layout<select value={catalogFilters.layout} onChange={(event) => changeCatalogFilters({ ...catalogFilters, layout: event.target.value as CatalogFilterSettings['layout'] })} className={fieldClass}><option value="collapsible">Collapsible filter bar</option><option value="inline">Inline filter toolbar</option><option value="sidebar">Sidebar filters</option></select></label><p className="mt-2 text-[10px] leading-4 text-[#777]">This layout applies to the Products page and every collection page.</p></div><div className="rounded-xl border border-[#e5e1de] bg-white p-3"><h2 className="text-xs font-semibold">Visible filters</h2><p className="mb-3 mt-1 text-[10px] leading-4 text-[#777]">Turn options on or off, then use the arrows to reorder visible filters.</p><div className="space-y-2">{catalogFilterKeys.map((key) => { const labels: Record<CatalogFilterKey, string> = { vendor: 'Brand / vendor', type: 'Product type', category: 'Category / tag', availability: 'Availability', size: 'Size', color: 'Color', price: 'Price range' }; const enabled = catalogFilters.filters.includes(key); const visibleIndex = catalogFilters.filters.indexOf(key); return <div key={key} className="flex items-center justify-between gap-2 rounded-lg border border-[#ece8e5] px-2.5 py-2"><label className="flex min-w-0 items-center gap-2 text-xs font-medium"><input type="checkbox" checked={enabled} onChange={(event) => changeCatalogFilters({ ...catalogFilters, filters: event.target.checked ? [...catalogFilters.filters, key] : catalogFilters.filters.filter((item) => item !== key) })} className="accent-[#ef8a6c]"/><span>{labels[key]}</span></label><span className="flex shrink-0"><button type="button" aria-label={`Move ${labels[key]} up`} disabled={visibleIndex <= 0} onClick={() => { const next = [...catalogFilters.filters]; const at = next.indexOf(key); if (at > 0) [next[at - 1], next[at]] = [next[at]!, next[at - 1]!]; changeCatalogFilters({ ...catalogFilters, filters: next }); }} className="px-1 text-xs text-gray-500 disabled:opacity-30">↑</button><button type="button" aria-label={`Move ${labels[key]} down`} disabled={visibleIndex < 0 || visibleIndex >= catalogFilters.filters.length - 1} onClick={() => { const next = [...catalogFilters.filters]; const at = next.indexOf(key); if (at >= 0 && at < next.length - 1) [next[at], next[at + 1]] = [next[at + 1]!, next[at]!]; changeCatalogFilters({ ...catalogFilters, filters: next }); }} className="px-1 text-xs text-gray-500 disabled:opacity-30">↓</button></span></div>; })}</div></div><label className="flex items-center justify-between rounded-lg border border-[#e5e1de] bg-white px-3 py-2 text-xs font-medium">Show sorting options<input type="checkbox" checked={catalogFilters.showSort} onChange={(event) => changeCatalogFilters({ ...catalogFilters, showSort: event.target.checked })} className="accent-[#ef8a6c]" /></label><div className="rounded-lg bg-[#f1efed] p-3 text-[10px] leading-4 text-[#666]">Products, collections, and product details are powered by the Pretty N’ Pink storefront engine. Filter settings are saved with the theme and appear after publishing.</div></section>}
         {panel === 'settings' && <div className="space-y-2">{[['', 'Store details'], ['brand', 'Brand'], ['domains', 'Domains'], ['policies', 'Policies'], ['locations', 'Locations']].map(([slug, label]) => <Link key={label} href={slug ? `/settings/${slug}` : '/settings'} className="block rounded-lg border border-[#e5e1de] bg-white px-3 py-2.5 text-sm font-medium">{label}</Link>)}</div>}
-        {imageUpload && panel === 'sections' && selected?.type === 'hero' && <div className="mt-5 border-t border-[#e8e4e1] pt-4"><p className="mb-2 text-xs font-semibold">Upload hero image</p>{imageUpload}</div>}
-        {logoUpload && panel === 'sections' && selected?.type === 'header' && <div className="mt-5 border-t border-[#e8e4e1] pt-4"><p className="mb-2 text-xs font-semibold">Header logo</p>{logoUpload}</div>}
       </aside>
       {paidWidgetPrompt && <div className="fixed inset-0 z-[130] grid place-items-center bg-[#201713]/45 p-4 backdrop-blur-[3px]" role="presentation" onClick={() => setPaidWidgetPrompt(false)}><section role="dialog" aria-modal="true" aria-labelledby="ratings-plan-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-md rounded-2xl border border-white bg-white p-6 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-[#a94a2e]">Paid plan feature</p><h2 id="ratings-plan-title" className="mt-2 text-xl font-semibold">Add product ratings</h2></div><button type="button" aria-label="Close" onClick={() => setPaidWidgetPrompt(false)} className="rounded-full p-2 text-gray-500 hover:bg-gray-100"><X size={17}/></button></div><p className="mt-3 text-sm leading-6 text-gray-600">The product ratings widget is available on a paid plan. Once enabled, you can edit the rating, review count, and customer review text for product pages.</p><Link href="/billing-plan" className="mt-5 flex justify-center rounded-lg bg-[#FFA07A] px-4 py-3 text-sm font-semibold text-[#3b251d] hover:bg-[#f28d68]">View paid plans</Link><button type="button" onClick={() => setPaidWidgetPrompt(false)} className="mt-2 w-full rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">Got it</button></section></div>}
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#e9e7e5] p-3 md:p-4"><div className="mb-2 flex items-center justify-between px-1 text-xs text-[#66696d]"><span role="status" className="inline-flex min-w-0 items-center gap-1.5"><span className={`size-1.5 rounded-full ${saved ? 'bg-emerald-500' : 'bg-amber-500'}`} />{notice || (previewPath ? 'Published page preview' : saved ? `Draft v${editorVersion} saved` : 'Previewing unsaved changes')}</span><span className="hidden sm:inline">{viewport[0]!.toUpperCase() + viewport.slice(1)} preview</span></div>{commerceSlot && !previewPath && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs">
+        {(commerceSlot.type === 'product' || commerceSlot.type === 'collection') && <label className="flex items-center gap-2">Preview with
+          <select className="max-w-52 rounded border border-gray-200 bg-white p-1" value={contextProduct?.id ?? contextCollection?.handle ?? ''} onChange={event => setContextId(event.target.value)}>
+            {(commerceSlot.type === 'product' ? resources.product : resources.collection)?.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+            {!contextProduct && !contextCollection && <option value="">No published items</option>}
+          </select>
+        </label>}
         <span>Appears {commerceSlot.position === 'before' ? 'above' : 'below'} the {commerceSlot.type === 'product' ? 'product details' : commerceSlot.type === 'cart' ? 'shopping bag' : 'collection grid'} on every {commerceSlot.type} page.</span>
         <button type="button" className="rounded-lg bg-brand-500 px-3 py-2 font-semibold" onClick={() => { setPanel('add'); setToolsOpen(true); setSidebarCollapsed(false); }}>Add element</button>
       </div>}{customCodeActive && !previewPath && <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">The live storefront uses published custom theme code. This canvas previews the visual section layout.</p>}<div className="flex min-h-0 flex-1 items-start justify-center overflow-auto rounded-xl border border-[#dedbd8] bg-white p-2 shadow-[0_5px_24px_rgba(25,25,25,.10)]"><div ref={previewRef}
-          onDragOver={event => {
-            if (!event.dataTransfer.types.includes(designDragType) || previewPath) return;
-            event.preventDefault();
-            event.dataTransfer.dropEffect = 'copy';
-            const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-slot]') : null;
-            clearDrop();
-            if (!target || !event.currentTarget.contains(target)) return;
-            const rect = target.getBoundingClientRect();
-            target.dataset.insert = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
-            dropTarget.current = target;
-          }}
-          onDragLeave={event => {
-            if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) clearDrop();
-          }}
-          onDrop={event => {
-            const design = availableDesigns.find(item => item.id === event.dataTransfer.getData(designDragType));
-            const target = dropTarget.current;
-            const position = target ? Number(target.dataset.slot) + Number(target.dataset.insert === 'after') : sections.length;
-            clearDrop();
-            if (!design || (!target && sections.some(item => item.enabled))) return;
-            event.preventDefault();
-            addDesign(design, position);
-          }} className={`ssc-editor-device-preview relative min-h-full shrink-0 bg-white ${viewport === 'desktop' ? 'w-full' : viewport === 'tablet' ? 'w-[820px] max-w-full' : 'w-[440px] max-w-full overflow-hidden rounded-[42px] border-[7px] border-[#282a2d] shadow-[0_0_0_2px_#111,0_16px_36px_rgba(0,0,0,.2)]'}`}>{viewport === 'mobile' && <div aria-hidden="true" className="ssc-editor-phone-island"/>}{previewPath ? <iframe ref={previewIframeRef} onLoad={() => previewIframeRef.current?.contentWindow?.postMessage({ type: 'snapshop-editor-appearance', appearance }, window.location.origin)} key={previewPath} title={`${currentPageTitle} storefront preview`} src={`/shop/${encodeURIComponent(storeSlug)}${previewPath}`} className="h-[calc(100vh-112px)] min-h-[520px] w-full border-0"/> : <ShoppingBagProvider previewViewport={viewport} storeSlug={storeSlug} products={products.map((product) => ({ id: product.id, title: product.title, priceCents: product.priceCents ?? null, href: product.href }))} currency={currency} settings={cartDraft}><StorefrontCanvas sections={sections} storeName={storeName} products={products} collections={collections} pages={pages} policies={policyLinks.filter((policy) => policy.visible)} menuItems={headerMenuItems} contact={contact} base={`/shop/${encodeURIComponent(storeSlug)}`} theme={designValue.startsWith('fashion-snapshop:') ? 'fashion-snapshop' : designValue} themeLayout={designValue.startsWith('fashion-snapshop:') ? designValue.split(':')[1] : undefined} appearance={appearance} interactive selectedId={selectedId} selectedElement={element} onSelect={(id, key) => { setSectionId(id); inspectElement(key); setPanel('sections'); setToolsOpen(true); setSidebarCollapsed(false); }} /></ShoppingBagProvider>}</div></div></main>
-      {puckOpen && <PuckSectionComposer sections={sections} onClose={() => setPuckOpen(false)} onApply={(next) => { if (next.length > 30) { setNotice('A page can contain up to 30 sections. No changes applied.'); return; } update(next); setNotice('Puck layout applied. Save to keep these changes.'); setPanel('sections'); }}/>} 
+          className={`ssc-editor-device-preview relative min-h-full shrink-0 bg-white ${viewport === 'mobile' ? 'overflow-hidden rounded-[24px] border-[5px] border-[#282a2d]' : ''}`}>
+          {previewPath ? <iframe ref={previewIframeRef} onLoad={() => previewIframeRef.current?.contentWindow?.postMessage({ type: 'snapshop-editor-appearance', appearance }, window.location.origin)}
+            key={previewPath} title={`${currentPageTitle} storefront preview`} src={`/shop/${encodeURIComponent(storeSlug)}${previewPath}`} className="block h-[calc(100dvh-116px)] w-full border-0"/>
+            : <iframe ref={previewIframeRef} key="draft-preview" onLoad={() => previewIframeRef.current?.contentWindow?.postMessage({ channel: previewChannel, type: 'request-ready' }, window.location.origin)} title={`${currentPageTitle} draft preview`} src="/theme-editor-preview" className="block h-[calc(100dvh-116px)] w-full border-0"/>}
+          </div></div></main>
+      {showProperties && !fullPreview && !sidebarCollapsed && <aside aria-label="Section settings" className="hidden w-[min(320px,25vw)] shrink-0 overflow-y-auto border-l border-[#e5e1de] bg-[#fbfaf9] p-4 xl:block">{propertyPanel}{uploads}</aside>}
+      {puckOpen && <PuckSectionComposer sections={sections.filter(section => sectionZone(section) === 'template')} onClose={() => setPuckOpen(false)} onApply={(next) => { const layout = withSharedSections(next, sections); if (layout.length > 30 || (commerceSlot && next.some(section => !commerceSlot.allowed.includes(section.type)))) { setNotice('This template cannot use the proposed layout.'); return; } update(layout); setNotice('Puck layout applied. Save to keep these changes.'); setPanel('sections'); }}/>} 
     </div>
   </div>;
 }

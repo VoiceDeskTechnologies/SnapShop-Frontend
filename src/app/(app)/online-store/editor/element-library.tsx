@@ -3,7 +3,7 @@ import { ArrowLeft, GripVertical, Plus } from 'lucide-react';
 import { sectionDesigns, type SectionDesign } from '@/lib/section-designs';
 import { storefrontSectionCatalog, type StorefrontSection, type StorefrontSectionType } from '@/lib/storefront-sections';
 
-export const designDragType = 'application/x-snapshop-design';
+import { designDragType } from '@/lib/theme-preview';
 
 export function ElementLibrary({ available, sections, onInsert, onBack, onRemove, preview }: {
   available: SectionDesign[]; sections: StorefrontSection[];
