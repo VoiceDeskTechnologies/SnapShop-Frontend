@@ -1,5 +1,7 @@
 'use client';
 
+import type { ThemeStudio } from '@snapshop/theme-contract';
+import { useStorefrontThemeStrings } from '@/lib/use-storefront-theme-strings';
 import Image from 'next/image';
 import { useMemo, useState } from 'react';
 import { Maximize2, Minus, Plus, Star, X } from 'lucide-react';
@@ -13,11 +15,13 @@ export interface StorefrontVariant {
 }
 export interface StorefrontProductImage { id: string; alt: string; position: number }
 
-export function ProductDetailClient({ slug, handle, currency, product, theme, ratings }: {
+export function ProductDetailClient({ slug, handle, currency, product, theme, ratings, translations, locale }: {
   slug: string; handle: string; currency: string; theme: string;
+  translations?: ThemeStudio['translations']; locale?: string;
   ratings?: { rating: string; reviewCount: number; heading: string; items: string };
   product: { title: string; description: string; vendor: string | null; product_type: 'physical' | 'digital'; price_cents: string | null; image_id: string | null; image_alt: string | null; images?: StorefrontProductImage[]; video_url?: string | null; model_url?: string | null; tags: string[]; variants: StorefrontVariant[] };
 }) {
+  const strings = useStorefrontThemeStrings(translations, locale);
   const bag = useShoppingBag();
   const variants: StorefrontVariant[] = product.variants.length ? product.variants : product.price_cents === null ? [] : [{ id: '', title: 'Default', sku: null, price_cents: product.price_cents, compare_at_price_cents: null, options: {}, available: 1 }];
   const optionNames = useMemo(() => {
@@ -91,7 +95,7 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
       {selected?.sku && <p className="ssc-pdp-sku">SKU {selected.sku}</p>}
       <p className={`ssc-pdp-stock ${maxQuantity ? '' : 'is-out'}`}>{maxQuantity ? (maxQuantity <= 5 ? `Only ${maxQuantity} available` : 'In stock') : 'Currently unavailable'}</p>
       {maxQuantity > 0 && <div className="ssc-pdp-quantity"><span>Quantity</span><div><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}><Minus size={16} /></button><output aria-live="polite">{quantity}</output><button type="button" aria-label="Increase quantity" disabled={quantity >= maxQuantity} onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}><Plus size={16} /></button></div></div>}
-      <button type="button" className="ssc-pdp-add" disabled={!selected || !maxQuantity} onClick={addToBag}>{maxQuantity ? 'Add to bag' : 'Sold out'}</button>
+      <button type="button" className="ssc-pdp-add" disabled={!selected || !maxQuantity} onClick={addToBag}>{maxQuantity ? 'Add to bag' : strings.soldOut}</button>
       {notice && <p role="status" className="ssc-pdp-notice">{notice}</p>}
       {product.description && <section className="ssc-pdp-description"><h2>Details</h2><p>{product.description}</p></section>}
       {product.tags.length > 0 && <p className="ssc-pdp-tags">{product.tags.join(' · ')}</p>}

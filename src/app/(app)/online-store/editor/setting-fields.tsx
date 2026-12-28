@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import Image from 'next/image';
 import { useId, useState } from 'react';
@@ -133,7 +133,8 @@ export function ContractSettingFields({ definitions, values, labelOverrides, res
     let control;
     switch (type) {
       case 'checkbox':
-        return <label key={id} className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium">{label}<input type="checkbox" role="switch" checked={value === true} onChange={event => change(event.target.checked)} className="accent-[#ef8a6c]"/></label>;
+        control = <label className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium">{label}<input type="checkbox" role="switch" checked={value === true} onChange={event => change(event.target.checked)} className="accent-[#ef8a6c]"/></label>;
+        break;
       case 'radio':
         control = <div className="mt-1 grid gap-1">{choices.map(option => <label key={option.value} className="flex items-center gap-2"><input name={formId + id} type="radio" checked={text === option.value} onChange={() => change(option.value)}/>{option.label}</label>)}</div>;
         break;
@@ -212,11 +213,13 @@ export function ContractSettingFields({ definitions, values, labelOverrides, res
     }
     const sourcesForField = sources.filter(source => definition.dynamicSources?.includes(source.group) && source.types.includes(type));
     return <div key={id} className="text-xs font-medium">
-      {type !== 'image_picker' && type !== 'video' && <span>{label}</span>}
-      {sourcesForField.length > 0 && <details className="my-1 rounded border border-gray-200 bg-white p-2">
+      {type !== 'image_picker' && type !== 'video' && type !== 'checkbox' && <span>{label}</span>}
+      {(sourcesForField.length > 0 || values[bindingKey(id)]) && <details className="my-1 rounded border border-gray-200 bg-white p-2">
         <summary className="cursor-pointer"><Database className="mr-1 inline" size={13}/>{values[bindingKey(id)] ? 'Dynamic source connected' : 'Connect dynamic source'}</summary>
         <select aria-label={label + ' dynamic source'} className={inputClass} value={String(values[bindingKey(id)] ?? '')} onChange={event => onChange(bindingKey(id), event.target.value)}>
-          <option value="">Static value</option>{sourcesForField.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}
+          <option value="">Static value</option>
+          {values[bindingKey(id)] && !sourcesForField.some(source => source.id === values[bindingKey(id)]) && <option value={String(values[bindingKey(id)])}>Unavailable source</option>}
+          {sourcesForField.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}
         </select>
         {values[bindingKey(id)] && <p className="mt-1 text-gray-600">The field below is used as the fallback.</p>}
       </details>}

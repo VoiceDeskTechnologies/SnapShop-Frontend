@@ -9,9 +9,8 @@ export function SharedStoreFooter({ sections, storeName, pages = [], policies = 
   contact?: { email: string | null; phone: string | null; address: string | null } | null;
   appearance?: StorefrontAppearance;
 }) {
-  const footer = sections?.find((section) => section.type === 'footer' && section.enabled);
-  const socials = sections?.find((section) => section.type === 'socials' && section.enabled);
-  if (!footer && !socials) return null;
+  const footer = sections?.filter(section => section.enabled && (section.type === 'footer' || section.type === 'socials')) ?? [];
+  if (!footer.length) return null;
   const menuItems: CanvasMenuItem[] = [];
-  return <StorefrontCanvas sections={[socials, footer].filter((section): section is StorefrontSection => Boolean(section))} storeName={storeName} products={[]} pages={pages} policies={policies} menuItems={menuItems} contact={contact} base={base} theme={theme} themeLayout={themeLayout} appearance={appearance} />;
+  return <StorefrontCanvas sections={footer} storeName={storeName} products={[]} pages={pages} policies={policies} menuItems={menuItems} contact={contact} base={base} theme={theme} themeLayout={themeLayout} appearance={appearance} />;
 }

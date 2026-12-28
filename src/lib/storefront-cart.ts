@@ -11,6 +11,9 @@ export interface StorefrontCartSettings {
   showFreeShippingProgress: boolean;
   showRecommendations: boolean;
   showQuantityControls: boolean;
+  showCartNote?: boolean;
+  showVendor?: boolean;
+  freeShippingThresholdCents?: number;
   checkoutButtonStyle: 'primary' | 'outline';
 }
 
@@ -20,3 +23,10 @@ export const defaultStorefrontCartSettings: StorefrontCartSettings = {
   showShippingEstimate: false, showFreeShippingProgress: false, showRecommendations: true,
   showQuantityControls: true, checkoutButtonStyle: 'primary',
 };
+
+export function cartNoteKey(slug: string, preview = false) {
+  return 'snapshop-cart-note:' + (preview ? 'preview:' : '') + slug;
+}
+export function readCartNote(slug: string, preview = false) {
+  try { return sessionStorage.getItem(cartNoteKey(slug, preview))?.slice(0, 500) ?? ''; } catch { return ''; }
+}

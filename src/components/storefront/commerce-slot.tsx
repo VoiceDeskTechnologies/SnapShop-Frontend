@@ -1,4 +1,5 @@
-import { commerceSlots } from '@snapshop/theme-contract';
+import { commerceSlots, type ThemeStudio } from '@snapshop/theme-contract';
+import { commerceTemplateKey, storefrontMetafieldValues } from '@/lib/theme-studio';
 import { formatMoney } from '@/lib/format';
 import type { StorefrontAppearance, StorefrontDesign } from '@/lib/hyperion';
 import type { StorefrontSection } from '@/lib/storefront-sections';
@@ -11,18 +12,19 @@ type Store = {
   navigation?: CanvasMenuItem[];
   pages?: { handle: string; title: string }[];
   currency: string;
-  theme: { commerceSections?: CommerceLayouts; design?: StorefrontDesign; appearance?: StorefrontAppearance };
+  theme: { themeStudio?: ThemeStudio; wishlistAvailable?: boolean; commerceSections?: CommerceLayouts; design?: StorefrontDesign; appearance?: StorefrontAppearance };
   products: (StoreProductForBag & {
-    tags?: string[]; image_id?: string | null; image_alt?: string | null; model_asset_id?: string | null;
+    tags?: string[]; vendor?: string | null; image_id?: string | null; image_alt?: string | null; model_asset_id?: string | null;
     product_type?: string;
   })[];
 };
 
-export function CommerceSlot({ store, slug, page, position }: {
-  store: Store; slug: string; page: 'product' | 'collection' | 'cart'; position: 'before' | 'after';
+export function CommerceSlot({ store, slug, page, position, handle, sourceValues }: {
+  store: Store; slug: string; page: 'product' | 'collection' | 'cart'; position: 'before' | 'after'; handle?: string; sourceValues?: Record<string, string | number | boolean>;
 }) {
   const slot = commerceSlots.find(item => item.type === page && item.position === position)!;
-  const sections = store.theme.commerceSections?.[slot.key]?.filter(section => section.enabled && slot.allowed.includes(section.type));
+  const selectedKey = commerceTemplateKey(store.theme.themeStudio, page, position, handle);
+  const sections = (store.theme.commerceSections?.[selectedKey] ?? store.theme.commerceSections?.[slot.key])?.filter(section => section.enabled && slot.allowed.includes(section.type));
   if (!sections?.length) return null;
   const base = '/shop/' + encodeURIComponent(slug);
   const design = store.theme.design;
@@ -31,7 +33,7 @@ export function CommerceSlot({ store, slug, page, position }: {
       const handle = encodeURIComponent(product.handle);
       const href = base + '/products/' + handle;
       return {
-        id: product.handle, href, title: product.title, tags: product.tags,
+        id: product.handle, href, title: product.title, vendor: product.vendor, tags: product.tags,
         price: product.price_cents === null ? 'Price unavailable' : formatMoney(Number(product.price_cents), store.currency.trim()),
         priceCents: product.price_cents === null ? null : Number(product.price_cents),
         image: product.image_id ? href + '/image/' + encodeURIComponent(product.image_id) : undefined,
@@ -46,5 +48,5 @@ export function CommerceSlot({ store, slug, page, position }: {
     }) : [];
   return <StorefrontCanvas embedded sections={sections} storeName={store.name} products={products} pages={store.pages ?? []} menuItems={store.navigation} policies={[]}
     base={base} theme={design?.theme} themeLayout={design && 'layout' in design ? design.layout : undefined}
-    appearance={store.theme.appearance}/>;
+    appearance={store.theme.appearance} wishlistAvailable={store.theme.wishlistAvailable} translations={store.theme.themeStudio?.translations} sourceValues={{ ...storefrontMetafieldValues(store.theme.themeStudio, handle && page !== 'cart' ? { [page]: handle } : {}), ...sourceValues }}/>;
 }

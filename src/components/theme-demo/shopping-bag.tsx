@@ -5,11 +5,11 @@ import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { PlatformIcon } from '@/components/icons/icon-system';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { formatMoney } from '../../lib/format';
-import { defaultStorefrontCartSettings, type StorefrontCartSettings } from '../../lib/storefront-cart';
+import { cartNoteKey, readCartNote, defaultStorefrontCartSettings, type StorefrontCartSettings } from '../../lib/storefront-cart';
 import { usePathname } from 'next/navigation';
 import { create } from 'zustand';
 
-export interface BagProduct { id: string; title: string; variantTitle?: string; priceCents: number | null; href: string; available?: number; legacy?: boolean }
+export interface BagProduct { id: string; title: string; vendor?: string | null; variantTitle?: string; priceCents: number | null; href: string; available?: number; legacy?: boolean }
 type Quantities = Record<string, number>;
 type ServerCartItem = { variantId: string; quantity: number } | { productHandle: string; quantity: number };
 interface BagContextValue {
@@ -144,7 +144,7 @@ export function ShoppingBagProvider({ storeSlug, products, currency, settings = 
       if (settings.autoOpenAfterAdd) setOpen(true);
     }
   }
-  function clear() { if (write({})) setOpen(false); }
+  function clear() { if (write({})) { try { sessionStorage.removeItem(cartNoteKey(storeSlug, Boolean(previewViewport))); } catch {} setOpen(false); } }
 
   const value = { quantities, products, currency, storeSlug, settings, open, setOpen, update, clear, message, previewViewport };
   return <BagContext.Provider value={value}>{serverCartEnabled && <StorefrontAnalyticsTracker slug={storeSlug}/>}{themeClass ? <div className={themeClass}>{children}</div> : children}<CartSurface themeClass={themeClass} /></BagContext.Provider>;
@@ -152,10 +152,19 @@ export function ShoppingBagProvider({ storeSlug, products, currency, settings = 
 
 export function useShoppingBag() { return useContext(BagContext); }
 
+function CartNote({ bag }: { bag: BagContextValue }) {
+  const [value, setValue] = useState(() => readCartNote(bag.storeSlug, Boolean(bag.previewViewport)));
+  return <label className="my-3 block text-sm">Order note<textarea value={value} maxLength={500} rows={2} className="mt-1 block w-full rounded border border-gray-300 bg-white p-2 text-gray-900" onChange={event => {
+    setValue(event.target.value);
+    try { sessionStorage.setItem(cartNoteKey(bag.storeSlug, Boolean(bag.previewViewport)), event.target.value); } catch { /* Storage is optional. */ }
+  }}/></label>;
+}
+
 function CartContents({ bag }: { bag: BagContextValue }) {
   const entries = Object.entries(bag.quantities ?? {});
   const count = entries.reduce((sum, [, quantity]) => sum + quantity, 0);
   const subtotal = entries.reduce((sum, [id, quantity]) => sum + (bag.products.find((item) => item.id === id)?.priceCents ?? 0) * quantity, 0);
+  const threshold = bag.settings.showFreeShippingProgress ? bag.settings.freeShippingThresholdCents ?? 0 : 0;
   const suggested = bag.products.filter((product) => !product.legacy && !Object.hasOwn(bag.quantities ?? {}, product.id)).slice(0, 3);
   return <>
     {bag.message && <p role="alert" className="snap-cart-alert">{bag.message}</p>}
@@ -164,12 +173,18 @@ function CartContents({ bag }: { bag: BagContextValue }) {
     {entries.length > 0 && <ul className="snap-cart-items">{entries.map(([id, quantity]) => {
       const product = bag.products.find((item) => item.id === id); const name = product?.title ?? id;
       return <li key={id}>
-      {product ? <Link href={product.href} className="snap-cart-product">{name}{product.variantTitle && product.variantTitle !== 'Default' ? <small className="block opacity-70">{product.variantTitle}</small> : null}</Link> : <span>{name} (unavailable)</span>}
+      {product ? <Link href={product.href} className="snap-cart-product">{name}{product.variantTitle && product.variantTitle !== 'Default' ? <small className="block opacity-70">{product.variantTitle}</small> : null}{bag.settings.showVendor && product.vendor && <small className="block opacity-70">{product.vendor}</small>}</Link> : <span>{name} (unavailable)</span>}
         <span>{product?.priceCents == null ? 'Price unavailable' : formatMoney(product.priceCents, bag.currency)}</span>
         {bag.settings.showQuantityControls ? <div className="snap-cart-qty"><button type="button" aria-label={`Remove one ${name}`} onClick={() => bag.update(id, -1)}><PlatformIcon glyph={Minus} size={15} /></button><span>{quantity}</span><button type="button" aria-label={`Add one ${name}`} disabled={!product || product.priceCents === null || quantity >= Math.min(99, product.available ?? 99)} onClick={() => bag.update(id, 1)}><PlatformIcon glyph={Plus} size={15} /></button><button type="button" aria-label={`Remove ${name}`} onClick={() => bag.update(id, -quantity)} className="snap-cart-remove"><PlatformIcon glyph={Trash2} size={15} /></button></div> : <span className="snap-cart-quantity">Quantity: {quantity}</span>}
       </li>;
     })}</ul>}
     {entries.length > 0 && <p className="snap-cart-subtotal"><span>Subtotal</span><strong>{formatMoney(subtotal, bag.currency)}</strong></p>}
+    {entries.length > 0 && threshold > 0 && <section className="my-3 space-y-1 text-xs">
+      <p>{subtotal < threshold ? formatMoney(threshold - subtotal, bag.currency) + ' away from the free shipping threshold.' : 'Free shipping threshold reached.'}</p>
+      <progress className="block w-full" value={Math.min(threshold, subtotal)} max={threshold} aria-label="Progress toward free shipping"/>
+      <p>Available rates depend on your delivery address.</p>
+    </section>}
+    {entries.length > 0 && bag.settings.showCartNote && <CartNote key={bag.storeSlug} bag={bag}/>}
     {entries.some(([id]) => !bag.products.some((product) => product.id === id && product.priceCents !== null)) && <p className="snap-cart-note">Subtotal excludes unavailable products.</p>}
     {bag.settings.showRecommendations && suggested.length > 0 && <section className="snap-cart-recommendations"><h3>You may also like</h3>{suggested.map((item) => <div key={item.id}><Link href={item.href}>{item.title}</Link><button type="button" disabled={item.priceCents === null} onClick={() => bag.update(item.id, 1)}>Add</button></div>)}</section>}
     {bag.settings.continueShopping && <Link href={`/shop/${encodeURIComponent(bag.storeSlug)}`} onClick={() => bag.setOpen(false)} className="snap-cart-continue">Continue shopping</Link>}

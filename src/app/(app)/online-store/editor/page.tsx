@@ -1,7 +1,7 @@
 import { ErrorState, describeApiError } from '@/components/ui/ui';
 import { removeStorefrontHero, removeStorefrontLogo } from '@/app/actions';
 import { StorefrontImageUpload } from '@/components/storefront/storefront-image-upload';
-import { commerceSlots } from '@snapshop/theme-contract';
+import { ThemeStudioSchema, resolveCommerceSlot } from '@snapshop/theme-contract';
 import { VisualEditor } from './visual-editor';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
@@ -21,7 +21,7 @@ interface ContentList { items: { handle: string; title: string; body: string; pu
 interface PolicyList { items: { id: string; handle: string; title: string; published_title: string | null; published_at: string | null; show_in_footer: boolean }[] }
 interface ContactDetails { contact: { email: string | null; phone: string | null; address: string | null; show_on_storefront?: boolean } }
 interface ThemeCode { items: { path: string; published: string | null }[] }
-interface ThemeEditorConfig { theme: { id: string; slug: string; version: string }; config: { contractVersion: number; themeId: string; themeVersion: string; settings: Record<string, unknown>; templates: Record<string, { name?: string; sections: StorefrontSection[] }>; sectionGroups: Record<string, { sections: StorefrontSection[] }>; appEmbeds: unknown[]; sourceVersion: number; metadata: { migrationWarnings?: string[]; legacySnapshot?: unknown } } | null; version: number; publishedVersion: number | null; publishedAt: string | null; migrationWarnings: string[]; migrationIssues?: { message: string }[] }
+interface ThemeEditorConfig { storefrontApps?: string[]; theme: { id: string; slug: string; version: string }; config: { contractVersion: number; themeId: string; themeVersion: string; settings: Record<string, unknown>; templates: Record<string, { name?: string; sections: StorefrontSection[] }>; sectionGroups: Record<string, { sections: StorefrontSection[] }>; appEmbeds: unknown[]; sourceVersion: number; metadata: { migrationWarnings?: string[]; legacySnapshot?: unknown } } | null; version: number; publishedVersion: number | null; publishedAt: string | null; migrationWarnings: string[]; migrationIssues?: { message: string }[] }
 
 export default async function OnlineStorePage() {
   const { store } = await getContext();
@@ -85,10 +85,10 @@ export default async function OnlineStorePage() {
   if (typeof headerMenuItems === 'string') { try { headerMenuItems = JSON.parse(headerMenuItems) as typeof headerMenuItems; } catch { headerMenuItems = []; } }
   const collections = collectionRes.ok ? collectionRes.data.items.filter((item) => item.status === 'active').map(({ handle, title, image_url }) => ({ handle, title, image: image_url ?? undefined })) : [];
   const configuredPageLayouts = editorConfig?.config ? Object.fromEntries(Object.entries(editorConfig.config.templates).filter(([key]) => key.startsWith('page:')).map(([key, value]) => [key.slice(5), value.sections])) : {};
-  const commerceLayouts = Object.fromEntries(commerceSlots.flatMap(slot => {
-    const template = editorConfig?.config?.templates[slot.key];
-    return template ? [[slot.key, template.sections] as const] : [];
-  }));
+  const studio = ThemeStudioSchema.safeParse(editorConfig?.config?.settings.themeStudio ?? {});
+  const commerceLayouts = Object.fromEntries(Object.entries(editorConfig?.config?.templates ?? {})
+    .filter(([key]) => resolveCommerceSlot(key) || /^(blog|article):/.test(key) || key === 'password')
+    .map(([key, template]) => [key, template.sections]));
   const sharedAnnouncementIds = new Set(top.filter(section => section.type === 'announcement').map(section => section.id));
   const pageSectionLayouts = Object.fromEntries(Object.entries({ ...res.data.draft.pageSections, ...configuredPageLayouts, ...commerceLayouts }).map(([handle, layouts]) => [handle, layouts.map((section) => {
     if (section.type === 'announcement' && !sharedAnnouncementIds.has(section.id)) section = { ...section, settings: { ...section.settings, sectionZone: 'template' } };
@@ -104,5 +104,5 @@ export default async function OnlineStorePage() {
   const customCodeActive = codeRes.ok && codeRes.data.items.some((file) => file.published !== null);
   const imageUpload = <StorefrontImageUpload title="Banner image" usage="hero" currentImageUrl={res.data.draft.heroImageId ? `/online-store/editor/media/${encodeURIComponent(res.data.draft.heroImageId)}` : undefined} currentAlt={res.data.draft.heroImageAlt ?? ''} removeAction={removeStorefrontHero} />;
   const logoUpload = <StorefrontImageUpload title="Store logo" usage="logo" currentImageUrl={res.data.draft.logoImageId ? `/online-store/editor/media/${encodeURIComponent(res.data.draft.logoImageId)}` : undefined} currentAlt={res.data.draft.logoImageAlt ?? store.name} removeAction={removeStorefrontLogo} />;
-  return <VisualEditor initialLibrary={editorConfig?.config?.sectionGroups.merchantLibrary?.sections} canRemoveBranding={canRemoveBranding} canUsePaidWidgets={canRemoveBranding} catalogFilterSettings={resolveCatalogFilterSettings(res.data.draft.catalogFilters ?? defaultCatalogFilterSettings)} initialAppearance={{ ...defaultStorefrontAppearance, ...res.data.draft.appearance }} uploadedHeroImageId={res.data.draft.heroImageId} uploadedLogoImageId={res.data.draft.logoImageId} uploadedLogoImageAlt={res.data.draft.logoImageAlt} initialMenuItems={headerMenuItems as never} collections={collections} initialEditorVersion={editorConfig?.version ?? 0} initialPublishedVersion={editorConfig?.publishedVersion} storeName={store.name} storeSlug={store.slug} storeUrl={storeUrl} currency={store.currency.trim()} customCodeActive={customCodeActive} design={design} cartSettings={{ ...defaultStorefrontCartSettings, ...res.data.draft.cartSettings }} initialSections={sections} homeLayoutSaved={Boolean(res.data.draft.sections)} pageSectionLayouts={pageSectionLayouts} headline={res.data.draft.headline} description={res.data.draft.description} products={products} pages={pages} contentPages={contentPages} policies={policies} contact={contact} imageUpload={imageUpload} logoUpload={logoUpload} />;
+  return <VisualEditor initialStudio={studio.success ? studio.data : undefined} activeStorefrontApps={editorConfig?.storefrontApps} initialAppEmbeds={editorConfig?.config?.appEmbeds} initialLibrary={editorConfig?.config?.sectionGroups.merchantLibrary?.sections} canRemoveBranding={canRemoveBranding} canUsePaidWidgets={canRemoveBranding} catalogFilterSettings={resolveCatalogFilterSettings(res.data.draft.catalogFilters ?? defaultCatalogFilterSettings)} initialAppearance={{ ...defaultStorefrontAppearance, ...res.data.draft.appearance }} uploadedHeroImageId={res.data.draft.heroImageId} uploadedLogoImageId={res.data.draft.logoImageId} uploadedLogoImageAlt={res.data.draft.logoImageAlt} initialMenuItems={headerMenuItems as never} collections={collections} initialEditorVersion={editorConfig?.version ?? 0} initialPublishedVersion={editorConfig?.publishedVersion} storeName={store.name} storeSlug={store.slug} storeUrl={storeUrl} currency={store.currency.trim()} customCodeActive={customCodeActive} design={design} cartSettings={{ ...defaultStorefrontCartSettings, ...res.data.draft.cartSettings }} initialSections={sections} homeLayoutSaved={Boolean(res.data.draft.sections)} pageSectionLayouts={pageSectionLayouts} headline={res.data.draft.headline} description={res.data.draft.description} products={products} pages={pages} contentPages={contentPages} policies={policies} contact={contact} imageUpload={imageUpload} logoUpload={logoUpload} />;
 }
