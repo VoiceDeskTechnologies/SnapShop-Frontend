@@ -1,9 +1,5 @@
-<<<<<<< HEAD
 import { describe, expect, it } from 'vitest';
 import { diffThemeSections, applyThemeSectionPatch } from './theme-preview';
-=======
-﻿import { describe, expect, it } from 'vitest';
->>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
 import { scopedThemeCss } from './scoped-theme-css';
 import { richTextHtml, storeRichText } from './theme-rich-text';
 import { resolveThemeSources } from './theme-sources';
@@ -22,7 +18,6 @@ describe('visual theme editor rendering', () => {
     expect(withSharedSections([local, ...template], groups)).toEqual([groups[0], groups[1], local, template[1], groups[2]]);
   });
 
-<<<<<<< HEAD
   it('applies sparse preview updates and uses a full replacement for reorder', () => {
     const original = [section('one', 'header'), section('two', 'hero')];
     const changed = [original[0]!, { ...original[1]!, settings: { heading: 'New heading' } }];
@@ -33,8 +28,6 @@ describe('visual theme editor rendering', () => {
     expect(diffThemeSections(original, [original[1]!, original[0]!])).toBeUndefined();
   });
 
-=======
->>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
   it('resolves storefront sources and retains editable fallbacks', () => {
     const settings = { heading: 'Fallback', 'source:heading': 'product.title', count: 4, 'source:count': 'product.price' };
     expect(resolveThemeSources(settings, { 'product.title': '', 'product.price': 0 })).toMatchObject({ heading: 'Fallback', count: 0 });

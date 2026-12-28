@@ -46,11 +46,7 @@ export async function proxy(request: NextRequest) {
     } catch { /* Unmapped custom hostnames continue through normal app routing. */ }
   }
 
-<<<<<<< HEAD
   // The preview shell has no store data. The same-origin editor sends it after the frame loads.
-=======
-  // The preview shell has no store data. The same-origin editor sends it after the frame loads.
->>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
   if (path === '/theme-editor-preview' || path === '/' || publicStoreApi || path === '/api/public/plans' || path === '/pricing' ||
       path.startsWith('/theme-demos/') ||
       path === '/api/auth/account-status' || path === '/api/auth/email-status') return NextResponse.next();

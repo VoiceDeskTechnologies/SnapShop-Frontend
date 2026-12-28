@@ -1,8 +1,4 @@
-<<<<<<< HEAD
 const prefix = 'snapshop:rich-text:';
-=======
-﻿const prefix = 'snapshop:rich-text:';
->>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
 const allowedTags = new Set(['b', 'strong', 'i', 'em', 'ul', 'ol', 'li', 'p', 'div', 'br', 'a']);
 
 function escapeText(text: string) {

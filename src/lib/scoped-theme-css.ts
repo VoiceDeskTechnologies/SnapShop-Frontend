@@ -1,8 +1,4 @@
-<<<<<<< HEAD
 import { parse } from 'postcss';
-=======
-﻿import { parse } from 'postcss';
->>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
 
 /** Browser-enforced scope boundaries for merchant CSS. */
 export function scopedThemeCss(css: unknown, scope: string) {
