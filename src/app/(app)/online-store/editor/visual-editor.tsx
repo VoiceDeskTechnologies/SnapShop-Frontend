@@ -52,8 +52,8 @@ function studioResourcesFromPages(pages: { handle: string; title: string }[], ha
 }
 type Viewport = 'desktop' | 'tablet' | 'mobile';
 
-function syncPreviewScrollbar(frame: HTMLIFrameElement | null, viewport: Viewport) {
-  frame?.contentDocument?.documentElement.toggleAttribute('data-editor-hide-scrollbar', viewport === 'mobile');
+function hidePreviewScrollbar(frame: HTMLIFrameElement) {
+  frame.contentDocument?.documentElement.setAttribute('data-editor-hide-scrollbar', '');
 }
 type HeaderMenuItem = { id: string; label: string; href: string; type: 'home'|'product'|'collection'|'category'|'page'|'blog'|'article'|'external'|'custom'; children: HeaderMenuItem[] };
 const fieldClass = 'mt-1 block w-full rounded-lg border border-[#d9d6d3] bg-white px-3 py-2 text-sm outline-none focus:border-[#ef8a6c] focus:ring-2 focus:ring-[#ef8a6c]/15';
@@ -189,7 +189,6 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   const activeChange = useRef(0);
   const savedChange = useRef(homeLayoutSaved ? 0 : -1);
   const previewIframeRef = useRef<HTMLIFrameElement>(null);
-  useEffect(() => syncPreviewScrollbar(previewIframeRef.current, viewport), [viewport]);
   const sentPreview = useRef<ThemePreviewState | null>(null);
   const [publishedVersion, setPublishedVersion] = useState(initialPublishedVersion);
   const revision = useRef(initialEditorVersion);
@@ -968,12 +967,12 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       </div>}{customCodeActive && !previewPath && <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">The live storefront uses published custom theme code. This canvas previews the visual section layout.</p>}<div data-device={viewport} className="ssc-editor-preview-stage flex min-h-0 flex-1 items-start justify-center overflow-auto rounded-xl border border-[#dedbd8] bg-white p-2 shadow-[0_5px_24px_rgba(25,25,25,.10)]">
           <div ref={previewRef} data-device={viewport} className="ssc-editor-device-preview relative shrink-0 bg-white">
           {previewPath ? <iframe ref={previewIframeRef} onLoad={({ currentTarget }) => {
-            syncPreviewScrollbar(currentTarget, viewport);
+            hidePreviewScrollbar(currentTarget);
             currentTarget.contentWindow?.postMessage({ type: 'snapshop-editor-appearance', appearance }, window.location.origin);
           }}
             key={previewPath} title={`${currentPageTitle} storefront preview`} src={`/shop/${encodeURIComponent(storeSlug)}${previewPath}`} className="ssc-editor-preview-frame block w-full border-0"/>
             : <iframe ref={previewIframeRef} key="draft-preview" onLoad={({ currentTarget }) => {
-              syncPreviewScrollbar(currentTarget, viewport);
+              hidePreviewScrollbar(currentTarget);
               currentTarget.contentWindow?.postMessage({ channel: previewChannel, type: 'request-ready' }, window.location.origin);
             }} title={`${currentPageTitle} draft preview`} src="/theme-editor-preview" className="ssc-editor-preview-frame block w-full border-0"/>}
           </div></div></main>

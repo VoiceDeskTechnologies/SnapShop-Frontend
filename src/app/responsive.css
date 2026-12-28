@@ -82,8 +82,8 @@
 }
 .ssc-editor-device-preview[data-device="mobile"] .ssc-editor-preview-frame { height: 100%; border-radius: 30px; background: white; }
 html:has(.ssc-theme-preview) { overscroll-behavior: none; }
-html[data-editor-hide-scrollbar] { scrollbar-width: none; }
-html[data-editor-hide-scrollbar]::-webkit-scrollbar { display: none; }
+html[data-editor-hide-scrollbar], .ssc-editor-preview-stage { scrollbar-width: none; }
+html[data-editor-hide-scrollbar]::-webkit-scrollbar, .ssc-editor-preview-stage::-webkit-scrollbar { display: none; }
 .ssc-page-picker button { min-width: 0; }
 .ssc-editor-topbar > a, .ssc-editor-topbar > button { flex-shrink: 0; }
 
