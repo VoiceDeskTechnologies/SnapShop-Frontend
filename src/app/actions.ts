@@ -323,7 +323,7 @@ export async function prepareProductAssetUpload(input: { productId?: string; var
     productId = created.data.id;
   }
   const upload = await api<{ assetId: string; uploadUrl: string; contentType: string }>(`/stores/${encodeURIComponent(store.id)}/products/${encodeURIComponent(productId)}/assets/upload-url`, { method: 'POST', body: { assetType: parsed.data.assetType, fileName: parsed.data.fileName, contentType: parsed.data.contentType, sizeBytes: parsed.data.sizeBytes, ...(parsed.data.position === undefined ? {} : { position: parsed.data.position }), ...(parsed.data.variantId ? { variantId: parsed.data.variantId } : {}), alt: parsed.data.alt } });
-  if (!upload.ok) return { ok: false as const, error: upload.error === 'google_storage_not_configured' ? 'Google Cloud Storage is not configured on the API yet.' : upload.error === 'unsupported_image_file' ? 'Choose a PNG, JPEG or WebP image under 3 MB.' : upload.error === 'unsupported_video_file' ? 'Choose an MP4 or WebM video under 500 MB.' : upload.error === 'unsupported_model_file' ? 'Choose a GLB 3D model under 100 MB.' : `Could not prepare the upload (${upload.error}).`, productId };
+  if (!upload.ok) return { ok: false as const, error: upload.error === 'google_storage_not_configured' ? 'Google Cloud Storage is not configured on the API yet.' : upload.error === 'unsupported_image_file' ? 'Choose a PNG, JPEG or WebP image under 3 MB.' : upload.error === 'unsupported_video_file' ? 'Choose an MP4, MOV or WebM video under 500 MB.' : upload.error === 'unsupported_model_file' ? 'Choose a GLB 3D model under 100 MB.' : `Could not prepare the upload (${upload.error}).`, productId };
   return { ok: true as const, productId, ...upload.data };
 }
 
@@ -974,6 +974,40 @@ export async function uploadStorefrontHero(_: FormState, formData: FormData): Pr
   revalidatePath('/online-store');
   revalidatePath('/online-store/editor');
   return { success: 'Banner image uploaded to the draft and shown in the editor preview.' };
+}
+
+export async function getThemePreviewProduct(productId: string) {
+  if (!z.string().uuid().safeParse(productId).success) return null;
+  const { store } = await getContext();
+  type Detail = import('@/lib/theme-preview').PreviewProductDetail;
+  const result = await api<{
+    product: Pick<Detail['product'], 'title' | 'description' | 'vendor' | 'product_type' | 'tags'> & { handle: string; status: string };
+    variants: (Omit<Detail['product']['variants'][number], 'available'> & { quantity: string | number })[];
+    images: NonNullable<Detail['product']['images']>;
+  }>(`/stores/${store.id}/products/${productId}`);
+  if (!result.ok || result.data.product.status !== 'active') return null;
+  const { product, variants, images } = result.data;
+  const { handle, title, description, vendor, product_type, tags } = product;
+  return {
+    handle,
+    product: {
+      title, description, vendor, product_type, tags, images,
+      price_cents: variants[0]?.price_cents ?? null,
+      image_id: images[0]?.id ?? null, image_alt: images[0]?.alt ?? null,
+      variants: variants.map(({ id, title, sku, price_cents, compare_at_price_cents, options, quantity, image_id, image_alt }) => ({
+        id, title, sku, price_cents, compare_at_price_cents, options, available: Number(quantity), image_id, image_alt,
+      })),
+    },
+  } satisfies Detail;
+}
+
+export async function listStorefrontMedia(mediaType: 'image' | 'video', query: string) {
+  const search = z.object({ mediaType: z.enum(['image', 'video']), query: z.string().trim().max(120) }).safeParse({ mediaType, query });
+  if (!search.success) return { ok: false as const, error: 'Search text is too long.' };
+  const { store } = await getContext();
+  const params = new URLSearchParams(search.data);
+  const response = await api<{ items: { id: string; name: string; alt: string; url: string }[] }>(`/stores/${store.id}/storefront/media?${params}`);
+  return response.ok ? { ok: true as const, items: response.data.items } : { ok: false as const, error: 'Could not load storefront media.' };
 }
 
 export async function prepareStorefrontMediaUpload(input: { usage: 'hero' | 'logo' | 'section'; mediaType: 'image' | 'video'; fileName: string; contentType: string; sizeBytes: number; alt?: string }) {
