@@ -323,7 +323,7 @@ export async function prepareProductAssetUpload(input: { productId?: string; var
     productId = created.data.id;
   }
   const upload = await api<{ assetId: string; uploadUrl: string; contentType: string }>(`/stores/${encodeURIComponent(store.id)}/products/${encodeURIComponent(productId)}/assets/upload-url`, { method: 'POST', body: { assetType: parsed.data.assetType, fileName: parsed.data.fileName, contentType: parsed.data.contentType, sizeBytes: parsed.data.sizeBytes, ...(parsed.data.position === undefined ? {} : { position: parsed.data.position }), ...(parsed.data.variantId ? { variantId: parsed.data.variantId } : {}), alt: parsed.data.alt } });
-  if (!upload.ok) return { ok: false as const, error: upload.error === 'google_storage_not_configured' ? 'Google Cloud Storage is not configured on the API yet.' : upload.error === 'unsupported_image_file' ? 'Choose a PNG, JPEG or WebP image under 3 MB.' : upload.error === 'unsupported_video_file' ? 'Choose an MP4, MOV or WebM video under 500 MB.' : upload.error === 'unsupported_model_file' ? 'Choose a GLB 3D model under 100 MB.' : `Could not prepare the upload (${upload.error}).`, productId };
+  if (!upload.ok) return { ok: false as const, error: ['storage_not_configured', 'google_storage_not_configured'].includes(upload.error) ? 'Supabase Storage is not configured on the API yet.' : upload.error === 'unsupported_image_file' ? 'Choose a PNG, JPEG or WebP image under 3 MB.' : upload.error === 'unsupported_video_file' ? 'Choose an MP4, MOV or WebM video under 500 MB.' : upload.error === 'unsupported_model_file' ? 'Choose a GLB 3D model under 100 MB.' : `Could not prepare the upload (${upload.error}).`, productId };
   return { ok: true as const, productId, ...upload.data };
 }
 
@@ -1015,7 +1015,7 @@ export async function prepareStorefrontMediaUpload(input: { usage: 'hero' | 'log
   if (!parsed.success) return { ok: false as const, error: 'Choose a supported image or video file.' };
   const { store } = await getContext();
   const result = await api<{ assetId: string; uploadUrl: string; contentType: string }>(`/stores/${store.id}/storefront/media/upload-url`, { method: 'POST', body: parsed.data });
-  if (!result.ok) return { ok: false as const, error: result.error === 'google_storage_not_configured' ? 'Google Cloud Storage is not configured on the API yet.' : result.error === 'unsupported_image_file' ? 'Choose a PNG, JPEG or WebP image under 3 MB.' : result.error === 'unsupported_video_file' ? 'Choose an MP4 or WebM video under 500 MB.' : `Could not prepare the upload (${result.error}).` };
+  if (!result.ok) return { ok: false as const, error: ['storage_not_configured', 'google_storage_not_configured'].includes(result.error) ? 'Supabase Storage is not configured on the API yet.' : result.error === 'unsupported_image_file' ? 'Choose a PNG, JPEG or WebP image under 3 MB.' : result.error === 'unsupported_video_file' ? 'Choose an MP4 or WebM video under 500 MB.' : `Could not prepare the upload (${result.error}).` };
   return { ok: true as const, ...result.data };
 }
 

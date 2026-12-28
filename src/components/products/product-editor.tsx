@@ -112,7 +112,7 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
       if (!prepared.ok) { setMediaMessage(prepared.error); return; }
       try {
         const response = await fetch(prepared.uploadUrl, { method: 'PUT', headers: { 'Content-Type': prepared.contentType }, body: file });
-        if (!response.ok) throw new Error('Google Cloud Storage rejected the upload. Check the bucket CORS settings and retry.');
+        if (!response.ok) throw new Error('Supabase Storage rejected the upload. Check the file size and try again.');
         const completed = await completeProductImageUpload(prepared.productId, prepared.assetId);
         if (!completed.ok) throw new Error(completed.error);
         if (pendingKey !== undefined) {
@@ -123,7 +123,7 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
             return next;
           });
         }
-        setMediaMessage('Variant image uploaded to Google Cloud Storage.'); router.refresh();
+        setMediaMessage('Variant image uploaded to Supabase Storage.'); router.refresh();
       } catch (error) { setMediaMessage(error instanceof Error ? error.message : 'The variant image could not be uploaded.'); await removeProductAsset(prepared.productId, prepared.assetId); }
     });
   };
@@ -164,11 +164,11 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
       if (prepared.productId && !activeProductId) setDraftProductId(prepared.productId);
       try {
         const response = await fetch(prepared.uploadUrl, { method: 'PUT', headers: { 'Content-Type': prepared.contentType }, body: file });
-        if (!response.ok) throw new Error('Google Cloud Storage could not accept this upload. Check the bucket CORS settings and retry.');
+        if (!response.ok) throw new Error('Supabase Storage could not accept this upload. Check the file size and try again.');
       } catch (error) { setMediaMessage(error instanceof Error ? error.message : 'The image could not be uploaded.'); await removeProductAsset(prepared.productId, prepared.assetId); return; }
       const completed = await completeProductImageUpload(prepared.productId, prepared.assetId);
       if (!completed.ok) { setMediaMessage(completed.error); await removeProductAsset(prepared.productId, prepared.assetId); return; }
-      setMediaMessage('Image uploaded to Google Cloud Storage.'); setImages((current) => { const next = [...current]; next[completed.position] = { id: completed.id, position: completed.position, alt }; return next; });
+      setMediaMessage('Image uploaded to Supabase Storage.'); setImages((current) => { const next = [...current]; next[completed.position] = { id: completed.id, position: completed.position, alt }; return next; });
     });
   };
   const removeGalleryImage = (imageId: string) => {
@@ -186,7 +186,7 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
       if (!prepared.ok) { setMediaMessage(prepared.error); URL.revokeObjectURL(preview); if (assetType === 'video') setVideoPreview(assets.find((asset) => asset.asset_type === 'video')?.preview_url ?? null); else setModelPreview(assets.find((asset) => asset.asset_type === 'model')?.preview_url ?? null); return; }
       try {
         const response = await fetch(prepared.uploadUrl, { method: 'PUT', headers: { 'Content-Type': prepared.contentType }, body: file });
-        if (!response.ok) throw new Error('Google Cloud Storage rejected the upload. Check the bucket CORS settings and try again.');
+        if (!response.ok) throw new Error('Supabase Storage rejected the upload. Check the file size and try again.');
       } catch (error) {
         setMediaMessage(error instanceof Error ? error.message : 'The file could not be uploaded.');
         URL.revokeObjectURL(preview);
@@ -196,7 +196,7 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
       }
       const completed = await completeProductAssetUpload(prepared.productId, prepared.assetId);
       if (!completed.ok) { setMediaMessage(completed.error); URL.revokeObjectURL(preview); await removeProductAsset(prepared.productId, prepared.assetId); if (assetType === 'video') setVideoPreview(assets.find((asset) => asset.asset_type === 'video')?.preview_url ?? null); else setModelPreview(assets.find((asset) => asset.asset_type === 'model')?.preview_url ?? null); return; }
-      setMediaMessage(`${assetType === 'video' ? 'Product video' : '3D model'} uploaded to Google Cloud Storage.`);
+      setMediaMessage(`${assetType === 'video' ? 'Product video' : '3D model'} uploaded to Supabase Storage.`);
       setAssets((current) => [...current.filter((asset) => asset.asset_type !== assetType), { ...completed.asset, preview_url: preview }]);
     });
   };
@@ -241,7 +241,7 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
             {imageCount < 7 && <p className="mt-3 text-xs text-gray-500">{7 - imageCount} of 7 image slots available. Upload into an open tile; the first image becomes the main image.</p>}
           </>
         </section>
-        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><div className="mb-4"><h2 className="font-semibold">Product video</h2><p className="mt-1 text-xs leading-5 text-gray-500">Add an MP4 or WebM video file. It uploads directly to your Google Cloud Storage bucket.</p></div><ProductAssetBox kind="video" icon={<Film size={18}/>} fileName={assets.find((asset) => asset.asset_type === 'video')?.file_name} preview={videoPreview} busy={uploadingVariant} onFile={(file) => uploadProductAsset('video', file)} onRemove={() => removeProductAssetFromEditor('video')}/></section>
+        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><div className="mb-4"><h2 className="font-semibold">Product video</h2><p className="mt-1 text-xs leading-5 text-gray-500">Add an MP4 or WebM video file. It uploads directly to your Supabase Storage bucket.</p></div><ProductAssetBox kind="video" icon={<Film size={18}/>} fileName={assets.find((asset) => asset.asset_type === 'video')?.file_name} preview={videoPreview} busy={uploadingVariant} onFile={(file) => uploadProductAsset('video', file)} onRemove={() => removeProductAssetFromEditor('video')}/></section>
         <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><div className="mb-4"><h2 className="font-semibold">Interactive 3D model</h2><p className="mt-1 text-xs leading-5 text-gray-500">Upload a self-contained GLB model. Customers can rotate and inspect it on desktop or touch devices.</p></div><ProductAssetBox kind="model" icon={<Box size={18}/>} fileName={assets.find((asset) => asset.asset_type === 'model')?.file_name} preview={modelPreview} busy={uploadingVariant} onFile={(file) => uploadProductAsset('model', file)} onRemove={() => removeProductAssetFromEditor('model')}/></section>
         <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
           <div className="border-b border-gray-100 p-5 sm:px-6"><div className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#fff2ec] text-[#a94e32]"><Box size={17}/></span><div><h2 className="font-semibold">Variants</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-gray-500">Set up options like size and color. SnapShop creates each combination so you can manage its price, inventory, and image.</p></div></div></div>
@@ -277,6 +277,6 @@ function ProductAssetBox({ kind, icon, fileName, preview, busy, onFile, onRemove
   }
   return <div onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); receive(event.dataTransfer.files?.[0]); }} className="rounded-xl border-2 border-dashed border-gray-300 bg-[#fcfbfa] p-4 transition hover:border-[#eea08a] sm:p-5">
     {preview ? <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">{kind === 'video' ? <video controls playsInline preload="metadata" src={preview} className="max-h-80 w-full bg-black"/> : <ProductModelViewer src={preview} alt="Interactive product 3D preview"/>}<div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 p-3"><div className="flex min-w-0 items-center gap-2 text-sm text-gray-700">{icon}<span className="truncate">{fileName ?? (kind === 'video' ? 'Product video' : 'GLB model')}</span></div><div className="flex items-center gap-2"><label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:border-[#e6a08c]">Replace<input type="file" accept={accept} disabled={busy} className="sr-only" onChange={(event) => { receive(event.target.files?.[0]); event.target.value = ''; }}/></label><button type="button" onClick={onRemove} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-600 hover:border-red-200 hover:text-red-600 disabled:opacity-50"><Trash2 size={14}/>Remove</button></div></div></div> : <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg px-4 py-6 text-center text-gray-500 hover:bg-white"><span className="grid size-10 place-items-center rounded-xl bg-[#fff0eb] text-[#bd6249]">{icon}</span><span className="text-sm font-semibold text-gray-800">{busy ? 'Uploading…' : `Drop ${kind === 'video' ? 'a video' : 'a 3D model'} here`}</span><span className="text-xs">or browse files · {kind === 'video' ? 'MP4 or WebM, up to 500 MB' : 'GLB, up to 100 MB'}</span><input type="file" accept={accept} disabled={busy} className="sr-only" onChange={(event) => { receive(event.target.files?.[0]); event.target.value = ''; }}/></label>}
-    {!preview && <p className="mt-2 text-center text-[11px] text-gray-400">Stored in your connected Google Cloud Storage bucket.</p>}
+    {!preview && <p className="mt-2 text-center text-[11px] text-gray-400">Stored in your connected Supabase Storage bucket.</p>}
   </div>;
 }
