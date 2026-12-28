@@ -67,6 +67,7 @@ export function getLegacyThemeContract(themeId: string, name: string, version: s
       const setting: Record<string, unknown> = { id, label: id.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()), type: storefrontSettingTypes[type], default: fallback, responsive: ['swipeOnMobile', 'showOnMobile', 'showOnTablet', 'showOnDesktop'].includes(id), dynamicSources: [] };
       if (type === 'select') setting.options = (id === 'motion' ? ['still','scroll'] : id === 'align' ? ['left','center','right'] : []).map((value) => ({ label: value[0]!.toUpperCase() + value.slice(1), value }));
       if (type === 'number') setting.validation = { min: id === 'height' ? 28 : id === 'speed' ? 1 : 0, max: id === 'columns' ? 6 : id === 'count' ? 100 : id === 'height' ? 2000 : 1000 };
+      if (id === 'speed' && section.type === 'announcement') setting.visible_if = { setting: 'motion', equals: 'scroll' };
       if (type === 'image') setting.dynamicSources = ['store','product','collection','page'];
       return setting;
     }),
@@ -292,5 +293,21 @@ export function createContentPageSections(title: string, body: string): Storefro
     { id: `header-${crypto.randomUUID()}`, type: 'header', enabled: true, settings: { ...header.settings } },
     { id: `rich-text-${crypto.randomUUID()}`, type: 'rich-text', enabled: true, settings: { ...copy.settings, heading: title, text: body, align: 'left' } },
     { id: `footer-${crypto.randomUUID()}`, type: 'footer', enabled: true, settings: { ...footer.settings } },
+  ];
+}
+
+export function sectionZone(section: StorefrontSectionType | StorefrontSection) {
+  const type = typeof section === 'string' ? section : section.type;
+  if (typeof section !== 'string' && type === 'announcement' && section.settings.sectionZone === 'template') return 'template';
+  if (type === 'announcement' || type === 'header') return 'header';
+  if (type === 'footer') return 'footer';
+  return 'template';
+}
+
+export function withSharedSections(template: StorefrontSection[], shared: StorefrontSection[]) {
+  return [
+    ...shared.filter(section => sectionZone(section) === 'header'),
+    ...template.filter(section => sectionZone(section) === 'template'),
+    ...shared.filter(section => sectionZone(section) === 'footer'),
   ];
 }
