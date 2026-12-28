@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { insertDesign, sectionDesigns } from '@/lib/section-designs';
+import { makeMoodTilesEditable } from '@/lib/mood-tiles';
+import type { StorefrontSection } from '@/lib/storefront-sections';
 import { StorefrontCanvas } from './storefront-canvas';
 
 const common = { storeName: 'Sample shop', products: [], pages: [], policies: [], base: '/shop/sample' };
@@ -43,6 +45,40 @@ describe('theme section blocks', () => {
     expect(html).toContain('When does it ship?');
     expect(html).toContain('Within two days.');
     expect(html).not.toContain('Hidden question?');
+  });
+
+  it('opens existing Shop Your Mood tiles as individual editable blocks', () => {
+    const legacy: StorefrontSection = { id: 'mood', type: 'fashion-categories', enabled: true,
+      settings: { heading: 'Shop your mood', items: 'Workwear | /work.jpg | work\nWeekend | /weekend.jpg' } };
+    const converted = makeMoodTilesEditable(legacy);
+    expect(converted.blocks?.map(block => block.settings.href)).toEqual(['/collections/work', '/collections/weekend']);
+    expect(renderToStaticMarkup(<StorefrontCanvas {...common} sections={[legacy]}/>))
+      .toContain('href="/shop/sample/collections/work"');
+    expect(renderToStaticMarkup(<StorefrontCanvas {...common} sections={[{ ...converted, blocks: [] } ]}/>))
+      .not.toContain('Workwear');
+  });
+
+  it('renders each tile?s own image, text, style and internal or external link', () => {
+    const html = renderToStaticMarkup(<StorefrontCanvas {...common} sections={[{
+      id: 'mood', type: 'fashion-categories', enabled: true, settings: { moodTilesVersion: 1 }, blocks: [
+        { id: 'tile-1', type: 'mood-tile', enabled: true, settings: {
+          label: 'After dark', description: 'Looks for late nights', imageUrl: '/night.jpg', imageAlt: 'Red dress',
+          cardStyle: 'framed', cardColor: '#c99', cornerRadius: 20, buttonLabel: 'View dresses',
+          buttonStyle: 'outline', buttonTextColor: '#211b19', href: '/products/night-dress',
+        } },
+        { id: 'tile-2', type: 'mood-tile', enabled: true, settings: { label: 'Lookbook', href: 'https://example.com/lookbook' } },
+        { id: 'tile-3', type: 'mood-tile', enabled: false, settings: { label: 'Hidden tile' } },
+      ],
+    }]} />);
+    expect(html).toContain('href="/shop/sample/products/night-dress"');
+    expect(html).toContain('href="https://example.com/lookbook"');
+    expect(html).toContain('alt="Red dress"');
+    expect(html).toContain('Looks for late nights');
+    expect(html).toContain('View dresses');
+    expect(html).toContain('data-card-style="framed"');
+    expect(html).toContain('data-button-style="outline"');
+    expect(html).toContain('--ssc-mood-background:#c99');
+    expect(html).not.toContain('Hidden tile');
   });
 
   it('renders benefit blocks while retaining compatibility with legacy item settings', () => {

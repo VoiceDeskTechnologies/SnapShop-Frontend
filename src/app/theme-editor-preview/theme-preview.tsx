@@ -82,7 +82,7 @@ export function ThemePreview() {
     handle: product.id, title: product.title, vendor: product.vendor, price_cents: product.priceCents == null ? null : String(product.priceCents),
     variants: detail?.handle === product.id ? detail.product.variants : undefined,
   })));
-  const onSelect: NonNullable<ComponentProps<typeof StorefrontCanvas>['onSelect']> = (id, element) => send('select', { id, element });
+  const onSelect: NonNullable<ComponentProps<typeof StorefrontCanvas>['onSelect']> = (id, element, blockId) => send('select', { id, element, blockId });
   return <div className="min-h-dvh" onClickCapture={event => {
     if (!(event.target instanceof Element) || (canvas.interactive && event.target.closest('[data-slot]'))) return;
     const link = event.target.closest('a');

@@ -1,5 +1,6 @@
 export type StorefrontSectionType = 'announcement' | 'header' | 'menu' | 'hero' | 'slideshow' | 'featured-products' | 'collection-grid' | 'collection-list' | 'fashion-categories' | 'rich-text' | 'image-text' | 'video' | 'image-gallery' | 'benefits' | 'faq' | 'testimonials' | 'product-ratings' | 'promotional-banner' | 'logo-showcase' | 'socials' | 'footer';
 import { commerceSlots } from '@snapshop/theme-contract';
+import { moodTileDefinition } from './mood-tiles';
 import { getDemoTheme } from './demo-themes';
 export interface StorefrontSection {
   name?: string;
@@ -71,7 +72,8 @@ export function getLegacyThemeContract(themeId: string, name: string, version: s
       if (type === 'image') setting.dynamicSources = ['store','product','collection','page'];
       return setting;
     }),
-    blocks: section.type === 'menu' ? [{ type: 'link', name: 'Link', settings: [
+    blocks: section.type === 'fashion-categories' ? [moodTileDefinition]
+      : section.type === 'menu' ? [{ type: 'link', name: 'Link', settings: [
       { id: 'label', label: 'Link label', type: 'text', default: 'New link' },
       { id: 'href', label: 'Destination', type: 'url', default: '/' },
     ], limit: { min: 0, max: 20 } }]

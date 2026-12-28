@@ -14,6 +14,7 @@ import { useId, useEffect, useState, type CSSProperties, type MouseEvent } from 
 import Link from 'next/link';
 import { formatMoney } from '@/lib/format';
 import { PlatformIcon, PaymentMethodIcons, SocialIcon, parseSocialProfile, type PaymentBrand, type SocialPlatform } from '@/components/icons/icon-system';
+import { getMoodTiles } from '@/lib/mood-tiles';
 import type { StorefrontSection } from '@/lib/storefront-sections';
 import { ShoppingBagToggle, useShoppingBag } from '@/components/theme-demo/shopping-bag';
 import { ScrollingAnnouncement } from './scrolling-announcement';
@@ -41,6 +42,12 @@ function parseSocialProfiles(value: unknown) {
     const profile = parseSocialProfile(rawPlatform, rawUrl);
     return profile ? [profile] : [];
   });
+}
+
+function tileColor(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+  const color = value.trim();
+  return /^(#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\([0-9.,% /]+\))$/i.test(color) ? color : undefined;
 }
 
 export interface CanvasProduct {
@@ -109,14 +116,14 @@ export function ProductQuickView({ product, base, onClose }: { product: CanvasPr
 }
 
 export function StorefrontCanvas({
-  embedded = false, slotOffset = 0, sections, storeName, products, pages, policies, menuItems = [], collections = [], base, theme = 'default', interactive = false, preview = interactive, selectedId, selectedElement, onSelect,
+  embedded = false, slotOffset = 0, sections, storeName, products, pages, policies, menuItems = [], collections = [], base, theme = 'default', interactive = false, preview = interactive, selectedId, selectedElement, selectedBlockId, onSelect,
   contact, themeLayout, sourceValues, translations, locale, wishlistAvailable, appearance = defaultStorefrontAppearance,
 }: {
   embedded?: boolean; slotOffset?: number; sections: StorefrontSection[]; storeName: string; products: CanvasProduct[];
   pages: { handle: string; title: string }[]; policies: { handle: string; title: string }[];
   collections?: CanvasCollection[];
   menuItems?: CanvasMenuItem[];
-  base: string; theme?: string; interactive?: boolean; preview?: boolean; selectedId?: string | null; selectedElement?: ElementKey | null; onSelect?: (id: string, element?: ElementKey) => void;
+  base: string; theme?: string; interactive?: boolean; preview?: boolean; selectedId?: string | null; selectedElement?: ElementKey | null; selectedBlockId?: string; onSelect?: (id: string, element?: ElementKey, blockId?: string) => void;
   contact?: { email: string | null; phone: string | null; address: string | null } | null;
   themeLayout?: string;
   sourceValues?: Record<string, string | number | boolean>; translations?: ThemeStudio['translations']; locale?: string; wishlistAvailable?: boolean;
@@ -224,7 +231,8 @@ export function StorefrontCanvas({
     const key = target instanceof Element ? target.closest<HTMLElement>('[data-element]')?.dataset.element : undefined;
     const section = sections.find(item => item.id === id);
     event.stopPropagation();
-    onSelect?.(id, section && editableElements(section.type).find(item => item === key));
+    const blockId = target instanceof Element ? target.closest<HTMLElement>('[data-block-id]')?.dataset.blockId : undefined;
+    onSelect?.(id, section && editableElements(section.type).find(item => item === key), blockId);
   };
   const sourceContext = { 'store.name': storeName, ...sourceValues };
   const displaySections = sections.map(section => {
@@ -313,8 +321,52 @@ export function StorefrontCanvas({
         return <section className="ssc-collections" data-preview-mock={preview && collections.length === 0 ? 'true' : undefined} style={style}><div className="ssc-section-heading"><h2 {...part('heading')}>{String(s.heading || 'Shop categories')}</h2></div>{shownCollections.length ? <div className="ssc-collection-list ssc-collection-cards" role="region" aria-label={String(s.heading || "Collections")} tabIndex={0}>{shownCollections.map((collection, index) => <Link key={collection.handle} href={`${base}/collections/${encodeURIComponent(collection.handle)}`} className="ssc-preview-collection">{collection.image && <img src={safeImage(collection.image)} alt="" loading="lazy"/>}<span>{String(index + 1).padStart(2, '0')}</span><strong>{collection.title}</strong><span aria-hidden="true">↗</span></Link>)}</div> : tags.length ? <div className="ssc-collection-list">{tags.map(([handle, title], index) => <Link key={handle} href={`${base}/collections/${encodeURIComponent(handle)}`}><span>{String(index + 1).padStart(2, '0')}</span><strong>{title}</strong><span aria-hidden="true">↗</span></Link>)}</div> : <p className="ssc-empty">Product categories will appear here from tags on your active products.</p>}</section>;
       }
       case 'fashion-categories': {
-        const categories = String(s.items || '').split('\n').map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts[0] && parts[1]);
-        return categories.length ? <section id="collections" className="ssc-fashion-categories" data-preview-mock={preview && collections.length === 0 ? 'true' : undefined} style={style}><h2>{String(s.heading || 'Shop by category')}</h2><div>{categories.map(([title, rawImage, rawHandle], index) => <Link key={`${title}-${index}`} href={menuHref(`/collections/${encodeURIComponent(rawHandle || String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-'))}`)}><img src={safeImage(rawImage) || ''} alt="" loading="lazy"/><span><strong>{title}</strong><small>Shop now <span aria-hidden="true">→</span></small></span></Link>)}</div></section> : preview ? <section className="ssc-fashion-categories ssc-empty">Add a category per line: title | image URL | optional product tag.</section> : null;
+        const tiles = getMoodTiles(section).filter(tile => tile.enabled);
+        if (!tiles.length) return preview
+          ? <section className="ssc-fashion-categories ssc-empty">Add a tile in the section settings.</section> : null;
+
+        return <section id="collections" className="ssc-fashion-categories" data-preview-mock={preview && collections.length === 0 ? 'true' : undefined} style={style}>
+          <h2 {...part('heading')}>{String(s.heading || 'Shop by category')}</h2>
+          <div>{tiles.map(tile => {
+            const settings = tile.settings;
+            const title = String(settings.label ?? '').trim();
+            const image = safeImage(settings.imageUrl);
+            const rawHref = typeof settings.href === 'string' && !/[\\\p{Cc}]/u.test(settings.href) ? safeHref(settings.href, '') : '';
+            const href = rawHref ? menuHref(rawHref) : '';
+            const cardStyle = settings.cardStyle === 'caption' || settings.cardStyle === 'framed' ? settings.cardStyle : 'overlay';
+            const buttonStyle = ['solid', 'outline', 'pill', 'hidden'].find(option => option === settings.buttonStyle) ?? 'text';
+            const radius = typeof settings.cornerRadius === 'number' ? Math.min(48, Math.max(0, settings.cornerRadius)) : undefined;
+            const position = /^\d{1,3} \d{1,3}$/.test(String(settings.imageFocal))
+              ? String(settings.imageFocal).split(' ').map(value => Math.min(100, Number(value)) + '%').join(' ') : undefined;
+            const attributes = {
+              className: 'ssc-mood-tile',
+              'data-card-style': cardStyle,
+              'data-block-id': tile.id,
+              'data-tile-selected': interactive && selectedId === section.id && selectedBlockId === tile.id || undefined,
+              style: {
+                borderRadius: radius,
+                '--ssc-mood-background': tileColor(settings.cardColor),
+                '--ssc-mood-text': tileColor(settings.textColor),
+                '--ssc-mood-button-color': tileColor(settings.buttonColor),
+                '--ssc-mood-button-text': tileColor(settings.buttonTextColor),
+              } as CSSProperties,
+            };
+            const buttonLabel = String(settings.buttonLabel ?? 'Shop now').trim();
+            const content = <>
+              {image ? <img src={image} alt={String(settings.imageAlt ?? '')} loading="lazy" style={{ objectPosition: position }}/> : <div className="ssc-mood-placeholder" aria-hidden="true"/>}
+              <span className="ssc-mood-copy">
+                <span className="ssc-mood-label">
+                  {(title || preview) && <strong>{title || 'Tile title'}</strong>}
+                  {settings.description && <span className="ssc-mood-description">{String(settings.description)}</span>}
+                </span>
+                {href && buttonStyle !== 'hidden' && buttonLabel && <small className="ssc-mood-button" data-button-style={buttonStyle}>{buttonLabel} <span aria-hidden="true">&rarr;</span></small>}
+              </span>
+            </>;
+            return href
+              ? <Link key={tile.id} {...attributes} href={href} aria-label={title || String(settings.imageAlt || buttonLabel || 'Shop category')}>{content}</Link>
+              : <article key={tile.id} {...attributes} tabIndex={interactive ? 0 : undefined}>{content}</article>;
+          })}</div>
+        </section>;
       }
       case 'rich-text': return <section className="ssc-rich-text" style={style}><div className={`ssc-copy ssc-copy-${s.align === 'left' ? 'left' : 'center'}`}>{s.eyebrow && <p {...part('eyebrow')} className="ssc-eyebrow">{String(s.eyebrow)}</p>}<h2 {...part('heading')}>{String(s.heading || '')}</h2><div {...part('text')} className="ssc-formatted-copy" dangerouslySetInnerHTML={{ __html: richTextHtml(String(s.text || '')) }}/></div></section>;
       case 'image-text': return <section className={`ssc-image-text${safeImage(s.imageUrl) ? '' : ' ssc-image-text-no-image'}`} style={style}>{(safeImage(s.imageUrl) || preview) && <div className="ssc-image-text-media">{safeImage(s.imageUrl) ? <img {...part('imageUrl')} src={safeImage(s.imageUrl)} alt={String(s.imageAlt || '')} style={{ objectPosition: focalPoint }} /> : <span>Add an image URL in section settings</span>}</div>}<div className="ssc-image-text-copy"><h2 {...part('heading')}>{String(s.heading || '')}</h2><p {...part('text')}>{String(s.text || '')}</p>{s.buttonText && <a {...part('buttonText')} className="ssc-button" href={safeHref(s.buttonUrl, `${base}#products`)}>{String(s.buttonText)} <span aria-hidden="true">→</span></a>}</div></section>;
@@ -378,7 +430,7 @@ export function StorefrontCanvas({
     // Next Link navigates in its own click handler before bubbling reaches select().
     // Cancel links during editing so a click selects the section instead of leaving the editor.
     if (interactive && event.target instanceof HTMLElement && event.target.closest('a')) event.preventDefault();
-  }} onClick={(event) => select(event, section.id)} className={`ssc-section-wrap${interactive && selectedId === section.id ? ' ssc-selected' : ''}${interactive ? ' ssc-selectable' : ''}${section.settings.showOnMobile === false ? ' ssc-hide-mobile' : ''}`} tabIndex={interactive ? 0 : undefined} onKeyDown={(event) => { if (interactive && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); const key = event.target instanceof HTMLElement ? event.target.dataset.element : undefined; onSelect?.(section.id, editableElements(section.type).find(item => item === key)); } }} aria-label={interactive ? `Select ${section.type} section` : undefined}>{render(section)}</div>)}</Root></>;
+  }} onClick={(event) => select(event, section.id)} className={`ssc-section-wrap${interactive && selectedId === section.id ? ' ssc-selected' : ''}${interactive ? ' ssc-selectable' : ''}${section.settings.showOnMobile === false ? ' ssc-hide-mobile' : ''}`} tabIndex={interactive ? 0 : undefined} onKeyDown={(event) => { if (interactive && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); const key = event.target instanceof HTMLElement ? event.target.dataset.element : undefined; const blockId = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-block-id]')?.dataset.blockId : undefined; onSelect?.(section.id, editableElements(section.type).find(item => item === key), blockId); } }} aria-label={interactive ? `Select ${section.type} section` : undefined}>{render(section)}</div>)}</Root></>;
 }
 
 function storefrontSectionName(type: string) {

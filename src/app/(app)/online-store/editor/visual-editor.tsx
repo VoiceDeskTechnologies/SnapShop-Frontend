@@ -16,6 +16,7 @@ import { SOCIAL_PLATFORMS, SocialIcon, type PaymentBrand, type SocialPlatform } 
 import { StorefrontCanvas, type CanvasProduct } from '@/components/storefront/storefront-canvas';
 import { StorefrontMediaField } from '@/components/storefront/storefront-media-field';
 import { ContractSettingFields, type EditorSetting as ContractSetting, type SettingResources } from './setting-fields';
+import { makeMoodTilesEditable } from '@/lib/mood-tiles';
 import { ThemeStudioSettings } from './theme-studio-settings';
 import { defaultThemeStudio, storefrontMetafieldSources, storefrontMetafieldValues } from '@/lib/theme-studio';
 import { themeSources } from '@/lib/theme-sources';
@@ -60,7 +61,7 @@ const propertyFields: Partial<Record<StorefrontSectionType, { key: string; label
   'featured-products': [{ key: 'heading', label: 'Heading' }, { key: 'count', label: 'Products to show', type: 'number' }, { key: 'columns', label: 'Desktop columns', type: 'number' }, { key: 'cardLayout', label: 'Product card style', type: 'select', options: ['standard', 'editorial', 'compact', '3d'] }, { key: 'alignment', label: 'Product text alignment', type: 'select', options: ['left', 'center', 'right'] }],
   'collection-grid': [{ key: 'heading', label: 'Heading' }, { key: 'tag', label: 'Product tag filter' }, { key: 'count', label: 'Products to show', type: 'number' }, { key: 'columns', label: 'Desktop columns', type: 'number' }, { key: 'cardLayout', label: 'Product card style', type: 'select', options: ['standard', 'editorial', 'compact', '3d'] }, { key: 'alignment', label: 'Product text alignment', type: 'select', options: ['left', 'center', 'right'] }],
   'collection-list': [{ key: 'heading', label: 'Heading' }, { key: 'count', label: 'Categories to show', type: 'number' }],
-  'fashion-categories': [{ key: 'heading', label: 'Heading' }, { key: 'items', label: 'One category per line: title | image URL | optional product tag', type: 'textarea' }],
+  'fashion-categories': [{ key: 'heading', label: 'Heading' }],
   'rich-text': [{ key: 'eyebrow', label: 'Eyebrow' }, { key: 'heading', label: 'Heading' }, { key: 'text', label: 'Text', type: 'richtext' }, { key: 'align', label: 'Alignment', type: 'select', options: ['left', 'center'] }, { key: 'background', label: 'Background color', type: 'color' }, { key: 'color', label: 'Text color', type: 'color' }],
   'image-text': [{ key: 'heading', label: 'Heading' }, { key: 'text', label: 'Text', type: 'textarea' }, { key: 'imageAlt', label: 'Image description' }, { key: 'buttonText', label: 'Button label' }, { key: 'buttonUrl', label: 'Button link' }, { key: 'background', label: 'Background color', type: 'color' }, { key: 'color', label: 'Text color', type: 'color' }],
   video: [{ key: 'heading', label: 'Heading' }, { key: 'text', label: 'Description', type: 'textarea' }],
@@ -135,7 +136,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   const [fullPreview, setFullPreview] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [previewPath, setPreviewPath] = useState<string | null>(null);
-  const [sections, setSections] = useState<StorefrontSection[]>(() => initialSections ?? createDefaultStorefrontSections(headline, description));
+  const [sections, setSections] = useState<StorefrontSection[]>(() => (initialSections ?? createDefaultStorefrontSections(headline, description)).map(makeMoodTilesEditable));
   const [sectionsByPage, setSectionsByPage] = useState<Record<string, StorefrontSection[]>>(() => ({ ...pageSectionLayouts, __home: initialSections ?? createDefaultStorefrontSections(headline, description) }));
   const [currentPageHandle, setCurrentPageHandle] = useState<string | null>(null);
   const commerceSlot = currentPageHandle ? resolveCommerceSlot(currentPageHandle) : undefined;
@@ -272,7 +273,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   function update(next: StorefrontSection[]) {
     if (next === sections) return;
     recordHistory();
-    setSections(next);
+    setSections(next.map(makeMoodTilesEditable));
     setHasEditedSections(true); setSaved(false); markAutoSaveRequested(); setNotice('Unsaved changes');
   }
   function applySnapshot(next: EditorSnapshot) {
@@ -488,7 +489,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     const target = page && (slot || special) ? sectionsByPage[page.handle] ?? (sectionsByPage[fallbackKey] ?? []).map(section => copySection(section, section.type + '-' + crypto.randomUUID())) : page ? sectionsByPage[page.handle] ?? createContentPageSections(page.title, contentPages.find((item) => item.handle === page.handle)?.body ?? '')
       : sectionsByPage.__home ?? initialSections ?? createDefaultStorefrontSections(headline, description);
     const nextSections = withSharedSections(target, sections);
-    setToolsOpen(false); setPreviewPath(null); setSections(nextSections); setCurrentPageHandle(page?.handle ?? null); setCurrentPageTitle(page?.title ?? 'Homepage');
+    setToolsOpen(false); setPreviewPath(null); setSections(nextSections.map(makeMoodTilesEditable)); setCurrentPageHandle(page?.handle ?? null); setCurrentPageTitle(page?.title ?? 'Homepage');
     setSelectedId(target.find((item) => item.type === 'hero')?.id ?? target[0]?.id ?? null);
     setNotice(''); setPanel('sections');
   }
@@ -534,7 +535,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       type: commerceSlot.type, position: commerceSlot.position,
       product: previewProduct && previewProduct.id === previewProductId ? previewProduct.detail : undefined,
       contextName: contextProduct?.title ?? contextCollection?.title,
-    } : undefined, interactive: inspectorEnabled && !fullPreview, selectedId, selectedElement: element,
+    } : undefined, interactive: inspectorEnabled && !fullPreview, selectedId, selectedElement: element, selectedBlockId,
   };
   const pageDestinations = [
     { title: 'Homepage', path: '' }, { title: 'All products', path: '/products' }, { title: 'All collections', path: '/collections' },
@@ -569,6 +570,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       if (!section) return;
       setSelectedId(section.id);
       inspectElement(editableElements(section.type).find(key => key === event.data.element));
+      if (section.blocks?.some(block => block.id === event.data.blockId)) setSelectedBlockId(event.data.blockId);
       setPanel('sections'); setToolsOpen(true); setSidebarCollapsed(false);
     }
     if (event.data.type === 'shortcut') {
@@ -621,7 +623,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   const selectedSectionDefinition = selected ? selectedManifest?.contract.sections[selected.type] : undefined;
   const manuallyManagedMedia = new Set(['videoUrl', 'posterUrl', 'images', 'logoUrl']);
   const settingDefinitions: ContractSetting[] = [
-    ...(selectedSectionDefinition?.settings ?? []).filter(field => !(field.type === 'image' || field.type === 'video') || (field.id === 'imageUrl')).map(field => ({
+    ...(selectedSectionDefinition?.settings ?? []).filter(field => !(selected?.type === 'fashion-categories' && field.id === 'items')).filter(field => !(field.type === 'image' || field.type === 'video') || (field.id === 'imageUrl')).map(field => ({
       ...field,
       type: field.type === 'image' ? 'image_picker' : field.type,
       dynamicSources: [...(field.dynamicSources.length ? field.dynamicSources : ['store', 'product', 'collection', 'page']), 'metafield'],
@@ -705,7 +707,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       <div><div className="mb-2"><h3 className="text-xs font-semibold">Payment icons</h3><p className="mt-1 text-[10px] leading-4 text-[#777]">Choose which payment marks to show in your footer.</p></div><div className="grid grid-cols-2 gap-2">{([{ id: 'visa', name: 'Visa' }, { id: 'mastercard', name: 'Mastercard' }, { id: 'amex', name: 'American Express' }, { id: 'paypal', name: 'PayPal' }, { id: 'apple-pay', name: 'Apple Pay' }, { id: 'google-pay', name: 'Google Pay' }] as const).map(({ id, name }) => { const checked = String(selected.settings.paymentBrands ?? '').split(',').map((brand) => brand.trim()).includes(id); return <label key={id} className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-xs font-medium transition ${checked ? 'border-[#ef8a6c] bg-[#fff7f4]' : 'border-[#e5e1de] bg-white hover:bg-[#faf8f7]'}`}><input type="checkbox" checked={checked} onChange={(event) => toggleFooterPayment(id, event.target.checked)} className="size-4 rounded accent-[#ef8a6c]"/><span>{name}</span></label>; })}</div></div>
     </section>}
     {selected.type === 'footer' && <><label className="flex items-center justify-between rounded-lg border border-[#e4e0dd] bg-white px-3 py-2 text-xs font-medium"><span>Powered by SnapShop</span><input type="checkbox" checked={selected.settings.showPoweredBy !== false} onChange={(event) => changeSetting('showPoweredBy', event.target.checked)} className="accent-[#ef8a6c]" /></label><p className="-mt-2 text-[10px] leading-4 text-[#777]">{canRemoveBranding ? 'You can hide SnapShop branding while your paid plan is active.' : 'SnapShop branding stays visible during the free trial. A paid plan is required to remove it.'}</p>{brandingPrompt && <div className="fixed inset-0 z-[120] grid place-items-center bg-[#201713]/45 p-4 backdrop-blur-[3px]" role="presentation" onClick={() => setBrandingPrompt(false)}><section role="dialog" aria-modal="true" aria-labelledby="branding-plan-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-md rounded-2xl border border-white bg-white p-6 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-[#a94a2e]">Paid plan feature</p><h2 id="branding-plan-title" className="mt-2 text-xl font-semibold">Keep SnapShop branding visible</h2></div><button type="button" aria-label="Close" onClick={() => setBrandingPrompt(false)} className="rounded-full p-2 text-gray-500 hover:bg-gray-100"><X size={17}/></button></div><p className="mt-3 text-sm leading-6 text-gray-600">Removing “Powered by SnapShop” is available on a paid plan. It will stay visible on your storefront during the trial, including after publishing.</p><Link href="/billing-plan" className="mt-5 flex justify-center rounded-lg bg-[#FFA07A] px-4 py-3 text-sm font-semibold text-[#3b251d] hover:bg-[#f28d68]">View paid plans</Link><button type="button" onClick={() => setBrandingPrompt(false)} className="mt-2 w-full rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">Got it</button></section></div>}</>}
-    {blockDefinitions.length > 0 && !(selected.type === 'menu' && selected.settings.useMainMenu) && <section className="space-y-2 border-t border-[#e8e4e1] pt-4"><div className="flex items-center justify-between"><div><h3 className="text-xs font-semibold">{selected.type === 'menu' ? 'Menu links' : 'Content blocks'}</h3><p className="mt-1 text-[10px] text-[#777]">Add and arrange individual {selected.type === 'menu' ? 'links' : selected.type === 'faq' ? 'questions' : selected.type === 'testimonials' ? 'quotes' : 'benefits'}.</p></div><button type="button" disabled={!blockDefinitions.some(canAddBlock)} onClick={() => { setBlockQuery(''); setBlockPickerOpen(true); }} className="inline-flex items-center gap-1 rounded-md bg-[#ff9a7a] px-2 py-1.5 text-[10px] font-semibold disabled:opacity-40"><Plus size={12}/> {selected.type === 'menu' ? 'Add link' : 'Add block'}</button></div>
+    {blockDefinitions.length > 0 && !(selected.type === 'menu' && selected.settings.useMainMenu) && <section className="space-y-2 border-t border-[#e8e4e1] pt-4"><div className="flex items-center justify-between"><div><h3 className="text-xs font-semibold">{selected.type === 'menu' ? 'Menu links' : selected.type === 'fashion-categories' ? 'Shop Your Mood tiles' : 'Content blocks'}</h3><p className="mt-1 text-[10px] text-[#777]">Add and arrange individual {selected.type === 'menu' ? 'links' : selected.type === 'faq' ? 'questions' : selected.type === 'testimonials' ? 'quotes' : selected.type === 'fashion-categories' ? 'tiles' : 'benefits'}.</p></div><button type="button" disabled={!blockDefinitions.some(canAddBlock)} onClick={() => { setBlockQuery(''); setBlockPickerOpen(true); }} className="inline-flex items-center gap-1 rounded-md bg-[#ff9a7a] px-2 py-1.5 text-[10px] font-semibold disabled:opacity-40"><Plus size={12}/> {selected.type === 'menu' ? 'Add link' : selected.type === 'fashion-categories' ? 'Add tile' : 'Add block'}</button></div>
       {(selected.blocks ?? []).map((block, index) => {
         const definition = blockDefinitions.find((item) => item.type === block.type);
         if (!definition || (selectedBlockId && selectedBlockId !== block.id)) return null;
@@ -724,7 +726,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
             update(sections.map(item => item.id === selected.id ? { ...item, blocks: next } : item));
           }} className="rounded-lg border border-[#e5e1de] bg-white p-3"><div className="mb-2 flex items-center justify-between gap-2"><label className="flex min-w-0 items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={block.enabled} onChange={(event) => updateBlock({ enabled: event.target.checked })} className="accent-[#ef8a6c]"/><span className="truncate">{definition.name} {index + 1}</span></label><div className="flex shrink-0 items-center"><button type="button" aria-label={`Move ${definition.name} up`} disabled={index === 0} onClick={() => update(sections.map((section) => { if (section.id !== selected.id) return section; const next = [...(section.blocks ?? [])]; [next[index - 1], next[index]] = [next[index]!, next[index - 1]!]; return { ...section, blocks: next }; }))} className="p-1 text-[#777] disabled:opacity-30"><ArrowUp size={13}/></button><button type="button" aria-label={`Move ${definition.name} down`} disabled={index === (selected.blocks?.length ?? 0) - 1} onClick={() => update(sections.map((section) => { if (section.id !== selected.id) return section; const next = [...(section.blocks ?? [])]; [next[index], next[index + 1]] = [next[index + 1]!, next[index]!]; return { ...section, blocks: next }; }))} className="p-1 text-[#777] disabled:opacity-30"><ArrowDown size={13}/></button><button type="button" aria-label={`Remove ${definition.name} ${index + 1}`} onClick={() => update(sections.map((section) => section.id === selected.id ? { ...section, blocks: (section.blocks ?? []).filter((item) => item.id !== block.id) } : section))} className="p-1 text-[#777] hover:text-red-600"><Trash2 size={13}/></button></div></div>{selected.type === 'menu' ? <MenuLinkFields settings={block.settings} destinations={pageDestinations}
             onChange={patch => updateBlock({ settings: { ...block.settings, ...patch } })} />
-            : <ContractSettingFields definitions={definition.settings} values={block.settings} resources={resources} sources={[...themeSources, ...storefrontMetafieldSources(studio)]} onChange={(key, value) => updateBlock({ settings: { ...block.settings, [key]: value } })}/>}</article>;
+            : <ContractSettingFields definitions={definition.settings.map(field => block.type === 'mood-tile' && field.id === 'imageFocal' ? { ...field, type: 'focal_point' } : field)} values={block.settings} resources={resources} sources={[...themeSources, ...storefrontMetafieldSources(studio)]} onChange={(key, value) => updateBlock({ settings: { ...block.settings, [key]: value } })}/>}</article>;
       })}
     </section>}
     <ContractSettingFields definitions={[{ id: 'customCss', type: 'css', label: 'Section custom CSS', validation: { maxLength: 5000 } }]} values={selected.settings} onChange={changeSetting}/>
