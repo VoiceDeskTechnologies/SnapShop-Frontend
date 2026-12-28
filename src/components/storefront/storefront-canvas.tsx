@@ -1,5 +1,9 @@
 'use client';
 
+import { storefrontVideoEmbed } from '@/lib/storefront-video';
+import { resolveThemeSources } from '@/lib/theme-sources';
+import { richTextHtml } from '@/lib/theme-rich-text';
+import { scopedThemeCss } from '@/lib/scoped-theme-css';
 import Image from 'next/image';
 import { Eye, Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import { editableElements, elementRules, type ElementKey } from '@/lib/storefront-elements';
@@ -37,7 +41,7 @@ function parseSocialProfiles(value: unknown) {
 }
 
 export interface CanvasProduct {
-  id: string; title: string; price: string; priceCents?: number | null; href: string; image?: string; imageAlt?: string; modelUrl?: string; tags?: string[]; productType?: 'physical' | 'digital';
+  id: string; title: string; price: string; vendor?: string | null; priceCents?: number | null; href: string; image?: string; imageAlt?: string; modelUrl?: string; tags?: string[]; productType?: 'physical' | 'digital';
   variants?: { id: string; title: string; priceCents: number; available: number; options?: Record<string, string> }[];
 }
 const EDITOR_MOCK_PRODUCTS: CanvasProduct[] = [
@@ -102,29 +106,38 @@ export function ProductQuickView({ product, base, onClose }: { product: CanvasPr
 }
 
 export function StorefrontCanvas({
-  embedded = false, sections, storeName, products, pages, policies, menuItems = [], collections = [], base, theme = 'default', interactive = false, selectedId, selectedElement, onSelect,
-  contact, themeLayout, appearance = defaultStorefrontAppearance,
+  embedded = false, slotOffset = 0, sections, storeName, products, pages, policies, menuItems = [], collections = [], base, theme = 'default', interactive = false, preview = interactive, selectedId, selectedElement, onSelect,
+  contact, themeLayout, sourceValues, appearance = defaultStorefrontAppearance,
 }: {
-  embedded?: boolean; sections: StorefrontSection[]; storeName: string; products: CanvasProduct[];
+  embedded?: boolean; slotOffset?: number; sections: StorefrontSection[]; storeName: string; products: CanvasProduct[];
   pages: { handle: string; title: string }[]; policies: { handle: string; title: string }[];
   collections?: CanvasCollection[];
   menuItems?: CanvasMenuItem[];
-  base: string; theme?: string; interactive?: boolean; selectedId?: string | null; selectedElement?: ElementKey | null; onSelect?: (id: string, element?: ElementKey) => void;
+  base: string; theme?: string; interactive?: boolean; preview?: boolean; selectedId?: string | null; selectedElement?: ElementKey | null; onSelect?: (id: string, element?: ElementKey) => void;
   contact?: { email: string | null; phone: string | null; address: string | null } | null;
   themeLayout?: string;
+  sourceValues?: Record<string, string | number | boolean>;
   appearance?: StorefrontAppearance;
 }) {
   const Root = embedded ? 'div' : 'main';
   const scope = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const rules = elementRules(scope, sections);
+  const canvasSelector = '[data-canvas="' + scope + '"]';
+  const rules = [
+    elementRules(scope, sections),
+    scopedThemeCss(appearance.customCss, canvasSelector),
+    ...sections.flatMap((section, index) => section.enabled && section.settings.customCss
+      ? [scopedThemeCss(section.settings.customCss, canvasSelector + ' > [data-slot="' + (index + slotOffset) + '"]')] : []),
+  ].filter(Boolean).join('\n');
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
+  const query = searchText.trim().toLowerCase();
+  const suggestions = query && appearance.predictiveSearch ? products.filter(product => product.title.toLowerCase().includes(query)).slice(0, 5) : [];
   const [newsletterMessage, setNewsletterMessage] = useState('');
   const [slideIndices, setSlideIndices] = useState<Record<string, number>>({});
   const [quickViewProduct, setQuickViewProduct] = useState<CanvasProduct | null>(null);
-  const previewProducts = interactive && products.length === 0 ? EDITOR_MOCK_PRODUCTS : products;
-  const previewCollections = interactive && collections.length === 0 ? EDITOR_MOCK_COLLECTIONS : collections;
+  const previewProducts = preview && products.length === 0 ? EDITOR_MOCK_PRODUCTS : products;
+  const previewCollections = preview && collections.length === 0 ? EDITOR_MOCK_COLLECTIONS : collections;
   const bag = useShoppingBag();
   const appearanceStyle = {
     '--ssc-custom-text': appearance.textColor,
@@ -135,25 +148,33 @@ export function StorefrontCanvas({
     '--ssc-custom-heading-font': appearance.headingFont === 'serif' ? "Georgia, 'Times New Roman', serif" : appearance.headingFont === 'display' ? "Impact, 'Arial Narrow', sans-serif" : appearance.headingFont === 'grotesk' ? "'Arial Black', Arial, sans-serif" : appearance.headingFont === 'rounded' ? "'Trebuchet MS', Arial, sans-serif" : appearance.headingFont === 'mono' ? "'Courier New', monospace" : "Arial, Helvetica, sans-serif",
     '--ssc-custom-body-size': `${appearance.bodySize}px`,
     '--ssc-custom-heading-scale': String(appearance.headingScale / 100),
+    '--ssc-merchant-letter-spacing': appearance.letterSpacing !== undefined ? appearance.letterSpacing + 'px' : undefined,
+    '--ssc-merchant-line-height': appearance.lineHeight !== undefined ? appearance.lineHeight / 100 : undefined,
+    '--ssc-merchant-page-width': appearance.pageWidth !== undefined ? appearance.pageWidth + 'px' : undefined,
+    '--ssc-merchant-grid-gap': appearance.gridGap !== undefined ? appearance.gridGap + 'px' : undefined,
+    '--ssc-merchant-section-spacing': appearance.sectionSpacing !== undefined ? appearance.sectionSpacing + 'px' : undefined,
+    '--ssc-merchant-button-border': appearance.buttonBorder !== undefined ? appearance.buttonBorder + 'px' : undefined,
+    '--ssc-merchant-card-radius': appearance.cardRadius !== undefined ? appearance.cardRadius + 'px' : undefined,
+    '--ssc-merchant-card-shadow': appearance.cardShadow !== undefined ? '0 6px 18px rgb(0 0 0 / ' + appearance.cardShadow + '%)' : undefined,
+    '--ssc-merchant-card-ratio': appearance.cardAspectRatio === 'portrait' ? '4 / 5' : appearance.cardAspectRatio === 'square' ? '1' : undefined,
     '--ssc-custom-button-radius': `${appearance.buttonRadius}px`,
   } as CSSProperties;
   const headerLinks = menuItems.length ? menuItems : [{ id: 'shop', label: 'Shop', href: '/products' }, { id: 'collections', label: 'Collections', href: '/collections' }, ...pages.slice(0, 4).map((page) => ({ id: page.handle, label: page.title, href: `/pages/${page.handle}` }))];
   const menuHref = (href: string) => resolveStorefrontHref(href, base);
   useEffect(() => {
-    if (!sections.some((section) => section.type === 'slideshow' && section.enabled) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer = window.setInterval(() => setSlideIndices((values) => {
-      const next = { ...values };
-      for (const section of sections) if (section.type === 'slideshow') {
-        const slides = String(section.settings.slides || '').split('\n').filter(Boolean);
-        if (slides.length > 1) next[section.id] = ((next[section.id] ?? 0) + 1) % slides.length;
-      }
-      return next;
-    }), 6000);
-    return () => window.clearInterval(timer);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timers = sections.flatMap(section => {
+      if (!section.enabled || section.type !== 'slideshow' || section.settings.autoRotate === false) return [];
+      const count = String(section.settings.slides || '').split('\n').filter(Boolean).length;
+      if (count < 2) return [];
+      const duration = Math.min(30, Math.max(2, Number(section.settings.slideDuration) || 6));
+      return [window.setInterval(() => setSlideIndices(values => ({ ...values, [section.id]: ((values[section.id] ?? 0) + 1) % count })), duration * 1000)];
+    });
+    return () => timers.forEach(timer => window.clearInterval(timer));
   }, [sections]);
   useEffect(() => {
     const receiveAppearance = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.data?.type !== 'snapshop-editor-appearance') return;
+      if (event.source !== window.parent || event.origin !== window.location.origin || event.data?.type !== 'snapshop-editor-appearance') return;
       const next = event.data.appearance as Partial<StorefrontAppearance> | undefined;
       if (!next) return;
       const root = document.documentElement;
@@ -208,8 +229,12 @@ export function StorefrontCanvas({
       'data-editing': interactive && selectedId === section.id && selectedElement === key || undefined,
       tabIndex: interactive ? 0 : undefined,
     });
-    const s = section.settings;
-    const style = { backgroundColor: typeof s.background === 'string' ? s.background : undefined, color: typeof s.color === 'string' ? s.color : undefined };
+    const sourceContext = { 'store.name': storeName, ...sourceValues };
+    const s = resolveThemeSources(section.settings, sourceContext);
+    if (section.blocks?.length) section = { ...section, blocks: section.blocks.map(block => ({ ...block, settings: resolveThemeSources(block.settings, sourceContext) })) };
+    const scheme = appearance.colorSchemes?.find(item => item.id === s.colorScheme);
+    const focalPoint = (typeof s.imageFocal === 'string' ? s.imageFocal.split(' ') : [s.imageFocalX ?? 50, s.imageFocalY ?? 50]).map(value => Math.min(100, Math.max(0, Number(value) || 0)) + '%').join(' ');
+    const style = { backgroundImage: typeof s.backgroundGradient === 'string' && /^(linear|radial)-gradient\(/i.test(s.backgroundGradient) ? s.backgroundGradient : undefined, backgroundColor: scheme?.background ?? (typeof s.background === 'string' ? s.background : undefined), color: scheme?.text ?? (typeof s.color === 'string' ? s.color : undefined), '--ssc-custom-background': scheme?.background, '--ssc-custom-text': scheme?.text, '--ssc-custom-accent': scheme?.accent, '--ssc-custom-button-text': scheme?.buttonText } as CSSProperties;
     switch (section.type) {
       case 'announcement': {
         if (!s.text) return null;
@@ -229,21 +254,29 @@ export function StorefrontCanvas({
               label: String(block.settings.label || '').trim(), href: String(block.settings.href || '').trim(),
             })) ?? starterMenuLinks;
         const visible = links.filter(link => link.label && safeHref(link.href, ''));
-        if (!visible.length) return interactive ? <div className="ssc-empty">Add a menu link to get started.</div> : null;
+        if (!visible.length) return preview ? <div className="ssc-empty">Add a menu link to get started.</div> : null;
         return <nav aria-label="Page navigation" className="ssc-page-menu" style={style} data-align={s.align}>
           <div>{visible.map((link, index) =>
             <Link key={index} href={menuHref(link.href)}>{link.label}</Link>)}</div>
         </nav>;
       }
-      case 'header': { const links = headerLinks; return <header className="ssc-header" data-nav-alignment={s.navAlignment === 'left' || s.navAlignment === 'center' ? s.navAlignment : 'right'} data-mobile-alignment={s.mobileAlignment === 'left' || s.mobileAlignment === 'right' ? s.mobileAlignment : 'center'} data-mobile-menu-side={s.mobileMenuSide === 'right' ? 'right' : 'left'} data-header-layout={appearance.headerLayout} data-show-search={appearance.showSearch} data-show-bag={appearance.showBag} data-show-account={appearance.showAccount} data-header-border={appearance.headerBorder} style={{ ...style, minHeight: `${appearance.headerHeight}px`, position: s.sticky ? 'sticky' : undefined, top: s.sticky ? 0 : undefined, zIndex: s.sticky ? 4 : undefined }}><Link href={base} className="ssc-brand">{safeImage(s.logoUrl) ? <img src={safeImage(s.logoUrl)} alt={String(s.logoAlt || storeName)} style={{ maxHeight: 48, maxWidth: 180, objectFit: 'contain' }} /> : storeName}</Link><nav aria-label="Store navigation">{links.map((item) => <Link key={item.id} href={menuHref(item.href)}>{item.label}</Link>)}</nav><div className="ssc-header-actions"><button type="button" aria-label="Search products" onClick={() => { setSearchOpen((open) => !open); setSearchText(''); }}><PlatformIcon glyph={Search} size={19} /></button>{bag ? <ShoppingBagToggle /> : <a href={`${base}#products`} aria-label="Shopping bag">Bag</a>}<a href={`${base}#store-contact`} aria-label="Store contact"><PlatformIcon glyph={UserRound} size={19} /></a><button type="button" className="ssc-mobile-menu-toggle" aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)}>{mobileMenuOpen ? <PlatformIcon glyph={X} size={19} /> : <PlatformIcon glyph={Menu} size={19} />}</button></div><nav className="ssc-mobile-nav" data-open={mobileMenuOpen} aria-label="Mobile store navigation">{links.map((item) => <Link key={item.id} href={menuHref(item.href)} onClick={() => setMobileMenuOpen(false)}>{item.label}</Link>)}</nav>{searchOpen && <form className="ssc-search" action={`${base}/search`}><PlatformIcon glyph={Search} size={17} /><input autoFocus name="q" value={searchText} placeholder="Search products" aria-label="Search products" onChange={(event) => setSearchText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') setSearchOpen(false); }} /><button type="submit" aria-label="See results"><PlatformIcon glyph={Search} size={17} /></button>{searchText && <span>{products.filter((item) => item.title.toLowerCase().includes(searchText.toLowerCase())).length} matching products</span>}</form>}</header>; }
+      case 'header': { const links = headerLinks; return <header className="ssc-header" data-nav-alignment={s.navAlignment === 'left' || s.navAlignment === 'center' ? s.navAlignment : 'right'} data-mobile-alignment={s.mobileAlignment === 'left' || s.mobileAlignment === 'right' ? s.mobileAlignment : 'center'} data-mobile-menu-side={s.mobileMenuSide === 'right' ? 'right' : 'left'} data-header-layout={appearance.headerLayout} data-show-search={appearance.showSearch} data-show-bag={appearance.showBag} data-show-account={appearance.showAccount} data-header-border={appearance.headerBorder} style={{ ...style, minHeight: `${appearance.headerHeight}px`, position: s.sticky ? 'sticky' : undefined, top: s.sticky ? 0 : undefined, zIndex: s.sticky ? 4 : undefined }}><Link href={base} className="ssc-brand">{safeImage(s.logoUrl) || safeImage(appearance.mobileLogoUrl) ? <picture>
+        {safeImage(appearance.mobileLogoUrl) && <source media="(max-width: 760px)" srcSet={safeImage(appearance.mobileLogoUrl)}/>}
+        {safeImage(s.logoUrl) ? <img src={safeImage(s.logoUrl)} alt={String(s.logoAlt || storeName)} style={{ maxHeight: 48, maxWidth: appearance.logoWidth ?? 180, objectFit: 'contain' }}/>
+          : <><img className="ssc-mobile-only-logo" src={safeImage(appearance.mobileLogoUrl)} alt={String(s.logoAlt || storeName)} style={{ maxWidth: appearance.logoWidth ?? 180, maxHeight: 48 }}/><span className="ssc-desktop-brand-name">{storeName}</span></>}
+        </picture> : storeName}</Link><nav aria-label="Store navigation">{links.map((item) => <Link key={item.id} href={menuHref(item.href)}>{item.label}</Link>)}</nav><div className="ssc-header-actions"><button type="button" aria-label="Search products" onClick={() => { setSearchOpen((open) => !open); setSearchText(''); }}><PlatformIcon glyph={Search} size={19} /></button>{bag ? <ShoppingBagToggle /> : <a href={`${base}#products`} aria-label="Shopping bag">Bag</a>}<a href={`${base}#store-contact`} aria-label="Store contact"><PlatformIcon glyph={UserRound} size={19} /></a><button type="button" className="ssc-mobile-menu-toggle" aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)}>{mobileMenuOpen ? <PlatformIcon glyph={X} size={19} /> : <PlatformIcon glyph={Menu} size={19} />}</button></div><nav className="ssc-mobile-nav" data-open={mobileMenuOpen} aria-label="Mobile store navigation">{links.map((item) => <Link key={item.id} href={menuHref(item.href)} onClick={() => setMobileMenuOpen(false)}>{item.label}</Link>)}</nav>{searchOpen && <form className="ssc-search" action={`${base}/search`}><PlatformIcon glyph={Search} size={17} /><input autoFocus name="q" value={searchText} placeholder="Search products" aria-label="Search products" onChange={(event) => setSearchText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') setSearchOpen(false); }} /><button type="submit" aria-label="See results"><PlatformIcon glyph={Search} size={17} /></button>{query && !appearance.predictiveSearch && <span>{products.filter(item => item.title.toLowerCase().includes(query)).length} matching products</span>}
+    {suggestions.length > 0 && <ul className="ssc-search-suggestions" aria-label="Product suggestions">{suggestions.map(item => <li key={item.id}><Link href={item.href} onClick={() => setSearchOpen(false)}>
+      <span>{item.title}{appearance.searchShowVendor && item.vendor && <small>{item.vendor}</small>}</span>
+      {appearance.searchShowPrice && <small>{item.price}</small>}
+    </Link></li>)}</ul>}</form>}</header>; }
       case 'hero': {
         const image = safeImage(s.imageUrl);
         const video = safeImage(s.videoUrl);
-        return <section className={`ssc-hero ssc-align-${s.align === 'center' ? 'center' : 'left'}${image || video ? ' ssc-hero-has-image' : ''}`} style={{ ...style, minHeight: `${Math.min(900, Math.max(300, Number(s.height) || 440))}px` }}>{video ? <div className="ssc-hero-image"><video className="ssc-hero-video" src={video} poster={safeImage(s.videoPosterUrl) || image || undefined} autoPlay muted loop playsInline preload="metadata" aria-label={`${String(s.heading || storeName)} background video`} /></div> : image && <div className="ssc-hero-image"><img {...part('imageUrl')} src={image} alt={String(s.imageAlt || '')} /></div>}<div className="ssc-hero-copy">{s.eyebrow && <p {...part('eyebrow')} className="ssc-eyebrow">{String(s.eyebrow)}</p>}<h1 {...part('heading')}>{String(s.heading || storeName)}</h1>{s.text && <p {...part('text')}>{String(s.text)}</p>}<a {...part('buttonText')} className="ssc-button" href={safeHref(s.buttonUrl, `${base}#products`)}>{String(s.buttonText || 'Shop products')} <span aria-hidden="true">→</span></a></div></section>;
+        return <section className={`ssc-hero ssc-align-${s.align === 'center' ? 'center' : 'left'}${image || video ? ' ssc-hero-has-image' : ''}`} style={{ ...style, minHeight: `${Math.min(900, Math.max(300, Number(s.height) || 440))}px` }}>{video ? <div className="ssc-hero-image"><video className="ssc-hero-video" src={video} poster={safeImage(s.videoPosterUrl) || image || undefined} autoPlay muted loop playsInline preload="metadata" aria-label={`${String(s.heading || storeName)} background video`} /></div> : image && <div className="ssc-hero-image"><img {...part('imageUrl')} src={image} alt={String(s.imageAlt || '')} style={{ objectPosition: focalPoint }} /></div>}<div className="ssc-hero-copy">{s.eyebrow && <p {...part('eyebrow')} className="ssc-eyebrow">{String(s.eyebrow)}</p>}<h1 {...part('heading')}>{String(s.heading || storeName)}</h1>{s.text && <p {...part('text')}>{String(s.text)}</p>}<a {...part('buttonText')} className="ssc-button" href={safeHref(s.buttonUrl, `${base}#products`)}>{String(s.buttonText || 'Shop products')} <span aria-hidden="true">→</span></a></div></section>;
       }
       case 'slideshow': {
         const slides = String(s.slides || '').split('\n').map((line) => line.split('|').map((value) => value.trim())).filter((parts) => parts.some(Boolean));
-        if (!slides.length) return interactive ? <section className="ssc-slideshow ssc-empty">Add slides using image URL | heading | text | link.</section> : null;
+        if (!slides.length) return preview ? <section className="ssc-slideshow ssc-empty">Add slides using image URL | heading | text | link.</section> : null;
         const index = (slideIndices[section.id] ?? 0) % slides.length;
         const [image, heading, text, link] = slides[index]!;
         return <section className="ssc-slideshow" style={style} onTouchStart={(event) => { event.currentTarget.dataset.touchStartX = String(event.touches[0]?.clientX ?? 0); }} onTouchEnd={(event) => { const start = Number(event.currentTarget.dataset.touchStartX ?? 0); const delta = (event.changedTouches[0]?.clientX ?? start) - start; if (Math.abs(delta) > 55) setSlideIndices((value) => ({ ...value, [section.id]: (index + (delta < 0 ? 1 : -1) + slides.length) % slides.length })); }}>{safeImage(image) && <img src={safeImage(image)} alt="" />}{(heading || text) && <div className="ssc-slideshow-copy">{heading && <h2>{heading}</h2>}{text && <p>{text}</p>}{link && <a className="ssc-button" href={safeHref(link, `${base}#products`)}>Explore <span aria-hidden="true">→</span></a>}</div>}<div className="ssc-slide-controls"><button type="button" aria-label="Previous slide" onClick={() => setSlideIndices((value) => ({ ...value, [section.id]: (index - 1 + slides.length) % slides.length }))}>←</button><span>{index + 1} / {slides.length}</span><button type="button" aria-label="Next slide" onClick={() => setSlideIndices((value) => ({ ...value, [section.id]: (index + 1) % slides.length }))}>→</button></div></section>;
@@ -258,53 +291,65 @@ export function StorefrontCanvas({
         const inCollection = section.type !== 'collection-grid' || !tag || previewProducts.some((item) => item.tags?.some((itemTag) => itemTag.toLowerCase() === tag))
           ? previewProducts.filter((product) => section.type !== 'collection-grid' || !tag || product.tags?.some((itemTag) => itemTag.toLowerCase() === tag))
           : [];
-        const matchingProducts = inCollection.filter((product) => product.title.toLowerCase().includes(searchText.toLowerCase()));
-        return <section id="products" className={`ssc-products ssc-products-${cardLayout}`} data-alignment={alignment} data-preview-mock={interactive && products.length === 0 ? 'true' : undefined} style={style}><div className="ssc-section-heading"><h2 {...part('heading')}>{String(s.heading || 'Products')}</h2><a href={`${base}#products`}>View all <span aria-hidden="true">→</span></a></div>{matchingProducts.length === 0 ? <p className="ssc-empty">{products.length === 0 ? 'Products you activate in your catalog will appear here.' : tag ? `No active products use the “${tag}” tag yet.` : 'No products match your search.'}</p> : <div className="ssc-product-grid" role="region" aria-label={String(s.heading || "Products")} tabIndex={0} style={{ ['--ssc-columns' as string]: columns }}>{matchingProducts.slice(0, count).map((product) => <article key={product.id}><div className={`ssc-product-image${cardLayout === '3d' && product.modelUrl ? ' ssc-product-image-3d' : ''}`}>{cardLayout === '3d' && product.modelUrl ? <ProductModelViewer src={product.modelUrl} alt={`Interactive 3D model of ${product.title}`} /> : product.image ? <Image src={product.image} alt={product.imageAlt || product.title} fill unoptimized sizes="(max-width: 700px) 65vw, 24vw" /> : <span aria-hidden="true">◇</span>}{theme === 'paperform' && product.productType === 'digital' && <span className="ssc-digital-badge">Digital</span>}{!(cardLayout === '3d' && product.modelUrl) && <Link className="ssc-product-image-link" href={product.href} aria-label={`View ${product.title}`} />}{!interactive && <button type="button" className="ssc-quick-view" aria-label={`Quick view ${product.title}`} onClick={() => setQuickViewProduct(product)}><Eye size={19} /></button>}</div><div className="ssc-product-meta"><Link href={product.href}>{product.title}</Link><span>{product.price}</span></div>{bag && !interactive && <button type="button" className="ssc-quick-add" disabled={product.priceCents == null} onClick={() => bag.update(product.id, 1)}><ShoppingBag size={16} aria-hidden="true" /><span>Quick add</span></button>}{quickViewProduct?.id === product.id && <ProductQuickView product={quickViewProduct} base={base} onClose={() => setQuickViewProduct(null)} />}</article>)}</div>}</section>;
+        const chosen = String(s.productHandles ?? '').split('\n').filter(Boolean);
+        const ordered = chosen.length ? chosen.flatMap(handle => inCollection.find(product => product.id === handle) ?? []) : inCollection;
+        const matchingProducts = ordered.filter((product) => product.title.toLowerCase().includes(searchText.toLowerCase()));
+        return <section id="products" className={`ssc-products ssc-products-${cardLayout}`} data-alignment={alignment} data-preview-mock={preview && products.length === 0 ? 'true' : undefined} style={style}><div className="ssc-section-heading"><h2 {...part('heading')}>{String(s.heading || 'Products')}</h2><a href={`${base}#products`}>View all <span aria-hidden="true">→</span></a></div>{matchingProducts.length === 0 ? <p className="ssc-empty">{products.length === 0 ? 'Products you activate in your catalog will appear here.' : tag ? `No active products use the “${tag}” tag yet.` : 'No products match your search.'}</p> : <div className="ssc-product-grid" role="region" aria-label={String(s.heading || "Products")} tabIndex={0} style={{ ['--ssc-columns' as string]: columns }}>{matchingProducts.slice(0, count).map((product) => <article key={product.id}><div className={`ssc-product-image${cardLayout === '3d' && product.modelUrl ? ' ssc-product-image-3d' : ''}`}>{cardLayout === '3d' && product.modelUrl ? <ProductModelViewer src={product.modelUrl} alt={`Interactive 3D model of ${product.title}`} /> : product.image ? <Image src={product.image} alt={product.imageAlt || product.title} fill unoptimized sizes="(max-width: 700px) 65vw, 24vw" /> : <span aria-hidden="true">◇</span>}{theme === 'paperform' && product.productType === 'digital' && <span className="ssc-digital-badge">Digital</span>}{!(cardLayout === '3d' && product.modelUrl) && <Link className="ssc-product-image-link" href={product.href} aria-label={`View ${product.title}`} />}{!interactive && <button type="button" className="ssc-quick-view" aria-label={`Quick view ${product.title}`} onClick={() => setQuickViewProduct(product)}><Eye size={19} /></button>}</div><div className="ssc-product-meta"><Link href={product.href}>{product.title}</Link><span>{appearance.showCurrencyCode && bag && product.priceCents != null ? new Intl.NumberFormat('en', { style: 'currency', currency: bag.currency, currencyDisplay: 'code' }).format(product.priceCents / 100) : product.price}</span></div>{bag && !interactive && appearance.quickAdd !== false && <button type="button" className="ssc-quick-add" disabled={product.priceCents == null} onClick={() => bag.update(product.id, 1)}><ShoppingBag size={16} aria-hidden="true" /><span>Quick add</span></button>}{quickViewProduct?.id === product.id && <ProductQuickView product={quickViewProduct} base={base} onClose={() => setQuickViewProduct(null)} />}</article>)}</div>}</section>;
       }
       case 'collection-list': {
         const tags = Array.from(new Map(previewProducts.flatMap((product) => (product.tags ?? []).map((tag) => [tag.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100), tag] as const)).filter(([handle]) => handle)).entries()).slice(0, Math.min(12, Math.max(1, Number(s.count) || 6)));
-        const shownCollections = previewCollections.slice(0, Math.min(12, Math.max(1, Number(s.count) || 6)));
-        return <section className="ssc-collections" data-preview-mock={interactive && collections.length === 0 ? 'true' : undefined} style={style}><div className="ssc-section-heading"><h2 {...part('heading')}>{String(s.heading || 'Shop categories')}</h2></div>{shownCollections.length ? <div className="ssc-collection-list ssc-collection-cards" role="region" aria-label={String(s.heading || "Collections")} tabIndex={0}>{shownCollections.map((collection, index) => <Link key={collection.handle} href={`${base}/collections/${encodeURIComponent(collection.handle)}`} className="ssc-preview-collection">{collection.image && <img src={safeImage(collection.image)} alt="" loading="lazy"/>}<span>{String(index + 1).padStart(2, '0')}</span><strong>{collection.title}</strong><span aria-hidden="true">↗</span></Link>)}</div> : tags.length ? <div className="ssc-collection-list">{tags.map(([handle, title], index) => <Link key={handle} href={`${base}/collections/${encodeURIComponent(handle)}`}><span>{String(index + 1).padStart(2, '0')}</span><strong>{title}</strong><span aria-hidden="true">↗</span></Link>)}</div> : <p className="ssc-empty">Product categories will appear here from tags on your active products.</p>}</section>;
+        const chosen = String(s.collectionHandles ?? '').split('\n').filter(Boolean);
+        const ordered = chosen.length ? chosen.flatMap(handle => previewCollections.find(collection => collection.handle === handle) ?? []) : previewCollections;
+        const shownCollections = ordered.slice(0, Math.min(12, Math.max(1, Number(s.count) || 6)));
+        return <section className="ssc-collections" data-preview-mock={preview && collections.length === 0 ? 'true' : undefined} style={style}><div className="ssc-section-heading"><h2 {...part('heading')}>{String(s.heading || 'Shop categories')}</h2></div>{shownCollections.length ? <div className="ssc-collection-list ssc-collection-cards" role="region" aria-label={String(s.heading || "Collections")} tabIndex={0}>{shownCollections.map((collection, index) => <Link key={collection.handle} href={`${base}/collections/${encodeURIComponent(collection.handle)}`} className="ssc-preview-collection">{collection.image && <img src={safeImage(collection.image)} alt="" loading="lazy"/>}<span>{String(index + 1).padStart(2, '0')}</span><strong>{collection.title}</strong><span aria-hidden="true">↗</span></Link>)}</div> : tags.length ? <div className="ssc-collection-list">{tags.map(([handle, title], index) => <Link key={handle} href={`${base}/collections/${encodeURIComponent(handle)}`}><span>{String(index + 1).padStart(2, '0')}</span><strong>{title}</strong><span aria-hidden="true">↗</span></Link>)}</div> : <p className="ssc-empty">Product categories will appear here from tags on your active products.</p>}</section>;
       }
       case 'fashion-categories': {
         const categories = String(s.items || '').split('\n').map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts[0] && parts[1]);
-        return categories.length ? <section id="collections" className="ssc-fashion-categories" data-preview-mock={interactive && collections.length === 0 ? 'true' : undefined} style={style}><h2>{String(s.heading || 'Shop by category')}</h2><div>{categories.map(([title, rawImage, rawHandle], index) => <Link key={`${title}-${index}`} href={menuHref(`/collections/${encodeURIComponent(rawHandle || String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-'))}`)}><img src={safeImage(rawImage) || ''} alt="" loading="lazy"/><span><strong>{title}</strong><small>Shop now <span aria-hidden="true">→</span></small></span></Link>)}</div></section> : interactive ? <section className="ssc-fashion-categories ssc-empty">Add a category per line: title | image URL | optional product tag.</section> : null;
+        return categories.length ? <section id="collections" className="ssc-fashion-categories" data-preview-mock={preview && collections.length === 0 ? 'true' : undefined} style={style}><h2>{String(s.heading || 'Shop by category')}</h2><div>{categories.map(([title, rawImage, rawHandle], index) => <Link key={`${title}-${index}`} href={menuHref(`/collections/${encodeURIComponent(rawHandle || String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-'))}`)}><img src={safeImage(rawImage) || ''} alt="" loading="lazy"/><span><strong>{title}</strong><small>Shop now <span aria-hidden="true">→</span></small></span></Link>)}</div></section> : preview ? <section className="ssc-fashion-categories ssc-empty">Add a category per line: title | image URL | optional product tag.</section> : null;
       }
-      case 'rich-text': return <section className="ssc-rich-text" style={style}><div className={`ssc-copy ssc-copy-${s.align === 'left' ? 'left' : 'center'}`}>{s.eyebrow && <p {...part('eyebrow')} className="ssc-eyebrow">{String(s.eyebrow)}</p>}<h2 {...part('heading')}>{String(s.heading || '')}</h2><p {...part('text')}>{String(s.text || '')}</p></div></section>;
-      case 'image-text': return <section className={`ssc-image-text${safeImage(s.imageUrl) ? '' : ' ssc-image-text-no-image'}`} style={style}>{(safeImage(s.imageUrl) || interactive) && <div className="ssc-image-text-media">{safeImage(s.imageUrl) ? <img {...part('imageUrl')} src={safeImage(s.imageUrl)} alt={String(s.imageAlt || '')} /> : <span>Add an image URL in section settings</span>}</div>}<div className="ssc-image-text-copy"><h2 {...part('heading')}>{String(s.heading || '')}</h2><p {...part('text')}>{String(s.text || '')}</p>{s.buttonText && <a {...part('buttonText')} className="ssc-button" href={safeHref(s.buttonUrl, `${base}#products`)}>{String(s.buttonText)} <span aria-hidden="true">→</span></a>}</div></section>;
-      case 'video': return safeImage(s.videoUrl) ? <section className="ssc-video" style={style}><div><h2 {...part('heading')}>{String(s.heading || '')}</h2>{s.text && <p {...part('text')}>{String(s.text)}</p>}</div><video controls playsInline preload="metadata" poster={safeImage(s.posterUrl) || undefined} src={safeImage(s.videoUrl)} /></section> : interactive ? <section className="ssc-video ssc-empty">Add a public MP4 or WebM URL in section settings.</section> : null;
+      case 'rich-text': return <section className="ssc-rich-text" style={style}><div className={`ssc-copy ssc-copy-${s.align === 'left' ? 'left' : 'center'}`}>{s.eyebrow && <p {...part('eyebrow')} className="ssc-eyebrow">{String(s.eyebrow)}</p>}<h2 {...part('heading')}>{String(s.heading || '')}</h2><div {...part('text')} className="ssc-formatted-copy" dangerouslySetInnerHTML={{ __html: richTextHtml(String(s.text || '')) }}/></div></section>;
+      case 'image-text': return <section className={`ssc-image-text${safeImage(s.imageUrl) ? '' : ' ssc-image-text-no-image'}`} style={style}>{(safeImage(s.imageUrl) || preview) && <div className="ssc-image-text-media">{safeImage(s.imageUrl) ? <img {...part('imageUrl')} src={safeImage(s.imageUrl)} alt={String(s.imageAlt || '')} style={{ objectPosition: focalPoint }} /> : <span>Add an image URL in section settings</span>}</div>}<div className="ssc-image-text-copy"><h2 {...part('heading')}>{String(s.heading || '')}</h2><p {...part('text')}>{String(s.text || '')}</p>{s.buttonText && <a {...part('buttonText')} className="ssc-button" href={safeHref(s.buttonUrl, `${base}#products`)}>{String(s.buttonText)} <span aria-hidden="true">→</span></a>}</div></section>;
+      case 'video': {
+        const hosted = safeImage(s.videoUrl);
+        const external = storefrontVideoEmbed(String(s.externalVideoUrl ?? ''));
+        if (!hosted && !external) return preview ? <section className="ssc-video ssc-empty">Add a hosted video or a YouTube or Vimeo URL.</section> : null;
+        return <section className="ssc-video" style={style}><div><h2 {...part('heading')}>{String(s.heading || '')}</h2>{s.text && <p {...part('text')}>{String(s.text)}</p>}</div>
+          {hosted ? <video controls playsInline preload="metadata" autoPlay={s.videoAutoPlay === true} muted={s.videoMuted === true || s.videoAutoPlay === true} loop={s.videoLoop === true} poster={safeImage(s.posterUrl) || undefined} src={hosted}/>
+            : <iframe className="aspect-video w-full border-0" title={String(s.heading || 'Store video')} src={external!} referrerPolicy="strict-origin-when-cross-origin" allowFullScreen loading="lazy"/>}
+        </section>;
+      }
       case 'image-gallery': {
         const images = String(s.images || '').split('\n').map((item) => safeImage(item.trim())).filter(Boolean);
-        return images.length ? <section className="ssc-gallery" style={style}>{s.heading && <h2 {...part('heading')}>{String(s.heading)}</h2>}<div>{images.map((image, i) => <img key={`${i}-${image}`} src={image} alt="" loading="lazy" />)}</div></section> : interactive ? <section className="ssc-gallery ssc-empty">Add public image URLs in section settings.</section> : null;
+        return images.length ? <section className="ssc-gallery" style={style}>{s.heading && <h2 {...part('heading')}>{String(s.heading)}</h2>}<div>{images.map((image, i) => <img key={`${i}-${image}`} src={image} alt="" loading="lazy" />)}</div></section> : preview ? <section className="ssc-gallery ssc-empty">Add public image URLs in section settings.</section> : null;
       }
       case 'benefits': {
         const blocks = (section.blocks ?? []).filter((block) => block.enabled && block.type === 'benefit');
         const items = blocks.length ? blocks.map((block) => String(block.settings.text ?? '').trim()).filter(Boolean) : String(s.items || '').split('\n').map((item) => item.trim()).filter(Boolean);
-        if (!items.length || items.every((item) => item.toLowerCase().startsWith('add '))) return interactive ? <section className="ssc-benefits" style={style}><h2>{String(s.heading)}</h2><p className="ssc-empty">Add your store benefits in the section settings.</p></section> : null;
+        if (!items.length || items.every((item) => item.toLowerCase().startsWith('add '))) return preview ? <section className="ssc-benefits" style={style}><h2>{String(s.heading)}</h2><p className="ssc-empty">Add your store benefits in the section settings.</p></section> : null;
         return <section className="ssc-benefits" style={style}><h2>{String(s.heading)}</h2><div>{items.map((item, i) => <p key={blocks[i]?.id ?? `${i}-${item}`}><span aria-hidden="true">?</span>{item}</p>)}</div></section>;
       }
       case 'faq': {
         const blocks = (section.blocks ?? []).filter((block) => block.enabled && block.type === 'question');
         const items = blocks.length ? blocks.map((block) => ({ id: block.id, question: String(block.settings.question ?? '').trim(), answer: String(block.settings.answer ?? '').trim() })).filter((item) => item.question && item.answer) : String(s.items || '').split('\n').map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts[0] && parts[1]).map(([question, answer], i) => ({ id: `${i}-${question}`, question, answer }));
-        return items.length ? <section className="ssc-faq" style={style}><h2>{String(s.heading)}</h2><div>{items.map(({ id, question, answer }) => <details key={id}><summary>{question}</summary><p>{answer}</p></details>)}</div></section> : interactive ? <section className="ssc-faq ssc-empty">Add questions and answers in the section settings.</section> : null;
+        return items.length ? <section className="ssc-faq" style={style}><h2>{String(s.heading)}</h2><div>{items.map(({ id, question, answer }) => <details key={id}><summary>{question}</summary><p>{answer}</p></details>)}</div></section> : preview ? <section className="ssc-faq ssc-empty">Add questions and answers in the section settings.</section> : null;
       }
       case 'testimonials': {
         const blocks = (section.blocks ?? []).filter((block) => block.enabled && block.type === 'quote');
         const items = blocks.length ? blocks.map((block) => ({ id: block.id, quote: String(block.settings.quote ?? '').trim(), name: String(block.settings.name ?? '').trim() })).filter((item) => item.quote && item.name) : String(s.items || '').split('\n').map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts[0] && parts[1]).map(([quote, name], i) => ({ id: `${i}-${name}`, quote, name }));
-        return items.length ? <section className="ssc-testimonials" style={style}><h2>{String(s.heading)}</h2><div>{items.map(({ id, quote, name }) => <blockquote key={id}><p>?{quote}?</p><cite>{name}</cite></blockquote>)}</div></section> : interactive ? <section className="ssc-testimonials ssc-empty">Add customer quotes you have permission to publish.</section> : null;
+        return items.length ? <section className="ssc-testimonials" style={style}><h2>{String(s.heading)}</h2><div>{items.map(({ id, quote, name }) => <blockquote key={id}><p>?{quote}?</p><cite>{name}</cite></blockquote>)}</div></section> : preview ? <section className="ssc-testimonials ssc-empty">Add customer quotes you have permission to publish.</section> : null;
       }
-      case 'product-ratings': return interactive ? <section className="ssc-reviews ssc-editor-reviews" style={style}><p className="ssc-eyebrow">PAID PRODUCT WIDGET</p><h2>{String(s.heading || 'Product ratings')}</h2><p>Star rating and customer reviews appear on your product pages.</p></section> : null;
+      case 'product-ratings': return preview ? <section className="ssc-reviews ssc-editor-reviews" style={style}><p className="ssc-eyebrow">PAID PRODUCT WIDGET</p><h2>{String(s.heading || 'Product ratings')}</h2><p>Star rating and customer reviews appear on your product pages.</p></section> : null;
       case 'promotional-banner': return <section className="ssc-promo" style={style}>{s.eyebrow && <p {...part('eyebrow')} className="ssc-eyebrow">{String(s.eyebrow)}</p>}<h2 {...part('heading')}>{String(s.heading)}</h2>{s.text && <p {...part('text')}>{String(s.text)}</p>}<a {...part('buttonText')} className="ssc-button" href={safeHref(s.buttonUrl, `${base}#products`)}>{String(s.buttonText || 'Learn more')} <span aria-hidden="true">→</span></a></section>;
       case 'logo-showcase': {
         const entries = String(s.items || '').split('\n').map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts[0]).map(([label, image]) => ({ label: label!, image: safeImage(image) }));
         const scrolling = s.motion === 'scroll';
-        if (!entries.length) return interactive ? <section className="ssc-logo-showcase ssc-empty">Add one name per line, or name | logo image URL.</section> : null;
+        if (!entries.length) return preview ? <section className="ssc-logo-showcase ssc-empty">Add one name per line, or name | logo image URL.</section> : null;
         const items = scrolling ? [...entries, ...entries] : entries;
         return <section className="ssc-logo-showcase" data-motion={scrolling ? 'scroll' : 'still'} style={{ ...style, ['--ssc-marquee-duration' as string]: `${Math.min(90, Math.max(8, Number(s.speed) || 24))}s` }}><h2>{String(s.heading || 'As seen on')}</h2><div className="ssc-logo-marquee"><div className="ssc-logo-track">{items.map((item, index) => <span key={`${item.label}-${index}`} aria-hidden={scrolling && index >= entries.length}>{item.image ? <img src={item.image} alt={scrolling && index >= entries.length ? '' : item.label} loading="lazy" /> : item.label}</span>)}</div></div></section>;
       }
       case 'socials': {
         const items = parseSocialProfiles(s.items);
-        return items.length ? <section className="ssc-socials" style={style}><h2>{String(s.heading || 'Follow along')}</h2><nav aria-label="Social media profiles">{items.map(({ platform, url }) => <a key={platform} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Visit our ${platform} profile`} title={platform}><SocialIcon platform={platform as SocialPlatform} className="ssc-social-icon" label={`${platform} logo`} /><span>{platform}</span></a>)}</nav></section> : interactive ? <section className="ssc-socials ssc-empty">Add social profiles as platform | URL, one per line.</section> : null;
+        return items.length ? <section className="ssc-socials" style={style}><h2>{String(s.heading || 'Follow along')}</h2><nav aria-label="Social media profiles">{items.map(({ platform, url }) => <a key={platform} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Visit our ${platform} profile`} title={platform}><SocialIcon platform={platform as SocialPlatform} className="ssc-social-icon" label={`${platform} logo`} /><span>{platform}</span></a>)}</nav></section> : preview ? <section className="ssc-socials ssc-empty">Add social profiles as platform | URL, one per line.</section> : null;
       }
       case 'footer': {
         const socials = parseSocialProfiles(s.socialProfiles);
@@ -317,7 +362,7 @@ export function StorefrontCanvas({
 
   const themeId = theme.startsWith('home-') ? 'hyperion' : theme;
   const themeClass = theme === 'atelier-beauty' ? 'ssc-theme-beauty ssc-theme-atelier-beauty' : `ssc-theme-${themeId}`;
-  return <>{rules && <style>{rules}</style>}<Root data-canvas={scope} data-theme-layout={themeLayout} data-custom-appearance="true" data-button-style={appearance.buttonStyle} style={appearanceStyle} className={`ssc-storefront ${themeClass} ${theme}${interactive ? ' ssc-interactive' : ''}`}>{sections.map((section, index) => <div data-slot={index} key={section.id} data-section-id={section.id}
+  return <>{safeImage(appearance.faviconUrl) && <link rel="icon" href={safeImage(appearance.faviconUrl)}/>} {rules && <style>{rules}</style>}<Root data-canvas={scope} data-hover-zoom={appearance.hoverZoom || undefined} data-theme-layout={themeLayout} data-custom-appearance="true" data-button-style={appearance.buttonStyle} style={appearanceStyle} className={`ssc-storefront ${themeClass} ${theme}${interactive ? ' ssc-interactive' : ''}`}>{sections.map((section, index) => section.enabled && <div data-slot={index + slotOffset} key={section.id} data-section-id={section.id}
     data-hide-tablet={section.settings.showOnTablet === false || undefined}
     data-hide-desktop={section.settings.showOnDesktop === false || undefined}
     data-mobile-grid={section.settings.swipeOnMobile === false || undefined} data-section-label={storefrontSectionName(section.type)} onClickCapture={(event) => {

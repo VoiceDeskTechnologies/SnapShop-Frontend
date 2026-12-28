@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useMemo, useState, useTransition } from 'react';
+import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Bold, Box, Film, ImagePlus, Italic, List, Sparkles, Plus, Trash2, Upload, Search, X } from 'lucide-react';
 import Link from 'next/link';
@@ -56,13 +56,14 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
   const activeProductId: string | null = product?.id ?? draftProductId;
 
   useEffect(() => { if (state.productId && !product?.id) router.replace(`/products/${state.productId}`); else if (state.productId && product?.id) router.refresh(); }, [state.productId, product?.id, router]);
-  useEffect(() => {
-    if (!product?.variants) return;
+  const [lastVariants, setLastVariants] = useState(product?.variants);
+  if (product?.variants && lastVariants !== product.variants) {
+    setLastVariants(product.variants);
     setVariants((current) => current.map((variant) => {
       const saved = product.variants.find((item) => stableVariantKey(item.options ?? {}) === stableVariantKey(variant.options));
       return saved ? { ...variant, id: saved.id, imageId: saved.image_id, imageAlt: saved.image_alt ?? variant.imageAlt } : variant;
     }));
-  }, [product?.variants]);
+  }
   useEffect(() => { setImages(gallerySlots(product?.images ?? [])); }, [product?.images]); // eslint-disable-line react-hooks/set-state-in-effect -- Product image records are refreshed by the server after upload actions.
   useEffect(() => { if (descriptionState.description) { setDescription(descriptionState.description); setAiOpen(false); } }, [descriptionState.description]); // eslint-disable-line react-hooks/set-state-in-effect -- Apply the asynchronous server-generated description to the editable field.
   useEffect(() => { getProductDescriptionCredits().then((v) => v && setCreditInfo(v)).catch(() => {}); }, []);
@@ -103,7 +104,7 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
     setVariantError('');
   };
   const toolbar = (marker: string) => { const textarea = document.getElementById('product-description') as HTMLTextAreaElement | null; if (!textarea) return; const start = textarea.selectionStart, end = textarea.selectionEnd; const selected = description.slice(start, end) || 'text'; const next = `${description.slice(0, start)}${marker}${selected}${marker}${description.slice(end)}`; setDescription(next); requestAnimationFrame(() => { textarea.focus(); textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length); }); };
-  const submitVariantImage = (variantId: string, file: File, alt: string) => {
+  const submitVariantImage = (variantId: string, file: File, alt: string, pendingKey?: string) => {
     const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
     const contentType = file.type || ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' } as Record<string,string>)[extension] || '';
     startUpload(async () => {
@@ -114,6 +115,14 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
         if (!response.ok) throw new Error('Google Cloud Storage rejected the upload. Check the bucket CORS settings and retry.');
         const completed = await completeProductImageUpload(prepared.productId, prepared.assetId);
         if (!completed.ok) throw new Error(completed.error);
+        if (pendingKey !== undefined) {
+          setPendingVariantImages((current) => {
+            if (current[pendingKey]?.file !== file) return current;
+            const next = { ...current };
+            delete next[pendingKey];
+            return next;
+          });
+        }
         setMediaMessage('Variant image uploaded to Google Cloud Storage.'); router.refresh();
       } catch (error) { setMediaMessage(error instanceof Error ? error.message : 'The variant image could not be uploaded.'); await removeProductAsset(prepared.productId, prepared.assetId); }
     });
@@ -125,15 +134,18 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
     setPendingVariantImages((current) => ({ ...current, [key]: { file, preview: URL.createObjectURL(file), alt } }));
     setMediaMessage(`Image for ${variant.title} is ready. Save the product to upload it to that variant.`);
   };
+  const startedUploads = useRef(new WeakSet<File>());
   useEffect(() => {
     if (!product?.id || !Object.keys(pendingVariantImages).length) return;
     const ready = Object.entries(pendingVariantImages).flatMap(([key, image]) => {
       const variant = variants.find((item) => stableVariantKey(item.options) === key && item.id);
       return variant?.id ? [{ key, image, variant }] : [];
     });
-    if (!ready.length) return;
-    setPendingVariantImages((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !ready.some((item) => item.key === key))));
-    ready.forEach(({ image, variant }) => submitVariantImage(variant.id!, image.file, image.alt));
+    for (const { key, image, variant } of ready) {
+      if (startedUploads.current.has(image.file)) continue;
+      startedUploads.current.add(image.file);
+      submitVariantImage(variant.id!, image.file, image.alt, key);
+    }
   }, [product?.id, product?.variants, variants, pendingVariantImages]);
   const changeGalleryOrder = (from: number, to: number) => {
     if (from === to || !activeProductId || !images[from]) { setDraggedImageIndex(null); return; }
