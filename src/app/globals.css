@@ -25,6 +25,20 @@ body {
   box-shadow: 0 0 0 5px var(--color-brand-500);
 }
 
+input:is([type="search"], [name="q"], [role="searchbox"]):focus-visible,
+.snap-search-bar:has(> input:focus-visible) {
+  outline: 2px solid var(--color-brand-700);
+  outline-offset: -2px;
+}
+
+input:is([type="search"], [name="q"], [role="searchbox"]):focus-visible {
+  box-shadow: none;
+}
+
+.snap-search-bar > input:focus-visible {
+  outline: none;
+}
+
 .mobile-swipe-hint { display: none; }
 
 @keyframes welcome-in {

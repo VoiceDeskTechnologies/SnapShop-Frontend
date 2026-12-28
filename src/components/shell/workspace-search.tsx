@@ -77,7 +77,7 @@ function MerchantWorkspaceSearch({ pages }: { pages: Destination[] }) {
       router.push(result.href);
     }
   }}>
-    <div className="flex h-10 items-center gap-2 rounded-xl border border-black/5 bg-stone-100 px-2.5 text-stone-600 focus-within:border-brand-500 focus-within:bg-white sm:px-3">
+    <div className="snap-search-bar flex h-10 items-center gap-2 rounded-xl border border-black/5 bg-stone-100 px-2.5 text-stone-600 focus-within:border-brand-500 focus-within:bg-white sm:px-3">
       <Search className="size-4 shrink-0" aria-hidden="true"/>
       <input ref={input} type="search" role="combobox" aria-label="Search workspace" aria-autocomplete="list"
         aria-expanded={open} aria-controls={open ? listId : undefined} aria-activedescendant={activeId}
@@ -140,13 +140,13 @@ function AdminWorkspaceSearch({ pages }: { pages: Destination[] }) {
     <dialog ref={dialog} onClose={() => setQuery('')} onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}
       aria-label="Workspace search" className="fixed inset-x-0 top-[8dvh] mx-auto max-h-[82dvh] w-[min(34rem,92vw)] rounded-2xl bg-white text-gray-900 shadow-2xl backdrop:bg-black/40">
       <div>
-        <form className="flex items-center gap-3 border-b border-gray-200 px-4" onSubmit={e => {
+        <form className="snap-search-bar flex items-center gap-3 rounded-t-xl border-b border-gray-200 px-4" onSubmit={e => {
           e.preventDefault();
           if (links[0]) { dialog.current?.close(); router.push(links[0].href); }
         }}>
           <Search size={18}/><input ref={input} type="search" value={query} maxLength={100} onChange={e => setQuery(e.target.value)}
             aria-label="Search pages and records" placeholder="Find an admin page or merchant"
-            className="min-w-0 flex-1 py-4 text-base focus-visible:shadow-none focus-visible:outline-none"/>
+            className="min-w-0 flex-1 py-4 text-base"/>
           <button type="button" className="grid size-11 place-items-center" aria-label="Close search" onClick={() => dialog.current?.close()}><X size={18}/></button>
         </form>
         <nav aria-label="Search results" className="max-h-[55dvh] overflow-y-auto overscroll-contain p-2">

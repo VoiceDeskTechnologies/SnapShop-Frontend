@@ -97,7 +97,7 @@ export function OriginDemo() {
         </div>
       </div>
       {searchOpen && <form onSubmit={search} role="search" className="mx-auto flex max-w-7xl gap-2 px-5 pb-4 md:px-10">
-        <input aria-label="Search sample products" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search sample products" className="min-w-0 flex-1 border border-stone-300 bg-white px-3 py-2 text-sm" />
+        <input role="searchbox" aria-label="Search sample products" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search sample products" className="min-w-0 flex-1 border border-stone-300 bg-white px-3 py-2 text-sm" />
         <button type="submit" className="bg-[#303a2e] px-4 py-2 text-sm text-white">Search</button>
       </form>}
     </header>
