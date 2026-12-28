@@ -56,12 +56,20 @@
   .ssc-storefront[data-hover-zoom=true] .ssc-product-image { overflow: hidden; }
   .ssc-storefront[data-hover-zoom=true] .ssc-product-image img { transition: transform .25s ease; }
   .ssc-storefront[data-hover-zoom=true] .ssc-product-image:hover img { transform: scale(1.07); }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
 .ssc-formatted-copy { line-height: var(--ssc-merchant-line-height, 1.55); }
 .ssc-formatted-copy ul { list-style: disc; }
 .ssc-formatted-copy ol { list-style: decimal; }
 .ssc-formatted-copy :is(ul, ol) { padding-inline-start: 1.5em; }
+<<<<<<< HEAD
 .ssc-formatted-copy a { text-decoration: underline; }
+=======
+.ssc-formatted-copy a { text-decoration: underline; }
+>>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
 .ssc-header .ssc-search-suggestions {
   position: absolute;
   inset: 100% 0 auto;
@@ -75,8 +83,12 @@
 }
 .ssc-search-suggestions a { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem; }
 .ssc-search-suggestions a:hover { text-decoration: underline; }
+<<<<<<< HEAD
 .ssc-search-suggestions a span small { display: block; }
 [data-checkout-field-style="filled"] :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), textarea, select) {
   background-color: #efeeec;
   border-color: transparent;
 }
+=======
+.ssc-search-suggestions a span small { display: block; }
+>>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987

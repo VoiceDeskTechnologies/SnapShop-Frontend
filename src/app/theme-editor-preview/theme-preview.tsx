@@ -1,17 +1,29 @@
+<<<<<<< HEAD
 'use client';
 
 import { useEffect, useRef, useState, type ComponentProps, type DragEvent } from 'react';
 import { WishlistLauncher } from '@/components/storefront/storefront-wishlist';
+=======
+﻿'use client';
+
+import { useEffect, useRef, useState, type ComponentProps, type DragEvent } from 'react';
+>>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
 import { StorefrontCanvas } from '@/components/storefront/storefront-canvas';
 import { CartPageView, ShoppingBagProvider } from '@/components/theme-demo/shopping-bag';
 import { ProductDetailClient } from '@/components/storefront/product-detail-client';
 import { buildStorefrontBagProducts } from '@/lib/storefront-bag';
 import { sectionZone } from '@/lib/storefront-sections';
+<<<<<<< HEAD
 import { applyThemeSectionPatch, designDragType, previewChannel as channel, type PreviewProductDetail } from '@/lib/theme-preview';
 
 export type ThemePreviewState = Omit<ComponentProps<typeof StorefrontCanvas>, 'onSelect'> & {
   wishlistEmbed?: boolean;
   pagePreview?: { title: string; body?: string; entries?: string[] };
+=======
+import { designDragType, previewChannel as channel, type PreviewProductDetail } from '@/lib/theme-preview';
+
+export type ThemePreviewState = Omit<ComponentProps<typeof StorefrontCanvas>, 'onSelect'> & {
+>>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
   commerce?: { type: string; position: string; product?: PreviewProductDetail | null; contextName?: string };
   storeSlug: string;
   currency: string;
@@ -32,10 +44,14 @@ export function ThemePreview() {
       if (event.source !== window.parent || event.origin !== window.location.origin || event.data?.channel !== channel) return;
       if (event.data.type === 'request-ready') send('ready');
       if (event.data.type === 'replace') setState(event.data.state);
+<<<<<<< HEAD
       if (event.data.type === 'patch') setState(current => current && ({
         ...current, ...event.data.state,
         sections: event.data.state.sections ?? applyThemeSectionPatch(current.sections, event.data.sectionPatch),
       }));
+=======
+      if (event.data.type === 'patch') setState(current => current && ({ ...current, ...event.data.state }));
+>>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
     }
     function forwardShortcut(event: KeyboardEvent) {
       if (event.key === 'Escape') { send('shortcut', { action: 'escape' }); return; }
@@ -73,13 +89,21 @@ export function ThemePreview() {
   }
 
   if (!state) return <p role="status" className="p-4 text-sm text-gray-600">Loading storefront preview…</p>;
+<<<<<<< HEAD
   const { storeSlug, currency, cartSettings, viewport, commerce, pagePreview, wishlistEmbed, ...canvas } = state;
+=======
+  const { storeSlug, currency, cartSettings, viewport, commerce, ...canvas } = state;
+>>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
   const firstTemplate = canvas.sections.filter(section => sectionZone(section) === 'header').length;
   const firstFooter = canvas.sections.filter(section => sectionZone(section) !== 'footer').length;
   const splitAt = commerce?.position === 'after' ? firstTemplate : firstFooter;
   const detail = commerce?.product;
   const bagProducts = buildStorefrontBagProducts(storeSlug, canvas.products.map(product => ({
+<<<<<<< HEAD
     handle: product.id, title: product.title, vendor: product.vendor, price_cents: product.priceCents == null ? null : String(product.priceCents),
+=======
+    handle: product.id, title: product.title, price_cents: product.priceCents == null ? null : String(product.priceCents),
+>>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
     variants: detail?.handle === product.id ? detail.product.variants : undefined,
   })));
   const onSelect: NonNullable<ComponentProps<typeof StorefrontCanvas>['onSelect']> = (id, element) => send('select', { id, element });
@@ -110,6 +134,7 @@ export function ThemePreview() {
       {commerce ? <>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(0, splitAt)} onSelect={onSelect}/>
         {commerce.type === 'cart' ? <CartPageView/> : commerce.type === 'product' && detail
+<<<<<<< HEAD
           ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'} translations={canvas.translations} locale={canvas.locale}/></div>
           : <div className="border-y border-gray-200 bg-white p-6"><h1 className="text-2xl font-semibold">{commerce.contextName ?? (commerce.type === 'collection' ? 'Collection' : 'Product')}</h1>
             {commerce.type === 'product' && commerce.contextName && <p className="mt-2 text-sm text-gray-600">{commerce.product === null ? 'Product details are unavailable.' : 'Loading product details...'}</p>}
@@ -124,6 +149,14 @@ export function ThemePreview() {
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(firstFooter)} slotOffset={firstFooter} onSelect={onSelect}/>
       </> : <StorefrontCanvas {...canvas} onSelect={onSelect}/>}
       {wishlistEmbed && <WishlistLauncher base={canvas.base} preview/>}
+=======
+          ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'}/></div>
+          : <div className="border-y border-gray-200 bg-white p-6"><h1 className="text-2xl font-semibold">{commerce.contextName ?? (commerce.type === 'collection' ? 'Collection' : 'Product')}</h1>
+            {commerce.type === 'product' && commerce.contextName && <p className="mt-2 text-sm text-gray-600">{commerce.product === null ? 'Product details are unavailable.' : 'Loading product details?'}</p>}
+          </div>}
+        <StorefrontCanvas {...canvas} sections={canvas.sections.slice(splitAt)} slotOffset={splitAt} onSelect={onSelect}/>
+      </> : <StorefrontCanvas {...canvas} onSelect={onSelect}/>}
+>>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
     </ShoppingBagProvider>
   </div>;
 }

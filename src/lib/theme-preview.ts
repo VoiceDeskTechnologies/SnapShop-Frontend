@@ -1,5 +1,8 @@
+<<<<<<< HEAD
 import type { StorefrontSection } from './storefront-sections';
 
+=======
+>>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
 export const designDragType = 'application/x-snapshop-design';
 export const previewChannel = 'snapshop-theme-preview';
 
@@ -7,6 +10,7 @@ export type PreviewProductDetail = {
   handle: string;
   product: import('react').ComponentProps<typeof import('@/components/storefront/product-detail-client').ProductDetailClient>['product'];
 };
+<<<<<<< HEAD
 
 export type ThemeSectionPatch = [index: number, section: StorefrontSection][];
 
@@ -22,3 +26,5 @@ export function applyThemeSectionPatch(sections: StorefrontSection[], patch?: Th
   for (const [index, section] of patch) if (result[index]?.id === section.id) result[index] = section;
   return result;
 }
+=======
+>>>>>>> c8ecff733e84ed48e590cb27ae84c1b47ea1d987
