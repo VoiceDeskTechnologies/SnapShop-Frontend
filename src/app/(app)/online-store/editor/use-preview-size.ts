@@ -18,16 +18,23 @@ export function usePreviewSize(ref: RefObject<HTMLDivElement | null>, toolsOpen:
     const preview = ref.current;
     const parent = preview?.parentElement;
     if (!preview || !parent) return;
-    // Keep the requested CSS layout width even when the surrounding editor is narrower.
+    preview.style.removeProperty('width');
+    preview.style.removeProperty('max-width');
+    // Scale the frame around a real viewport so its contents keep the same responsive layout.
     const resize = () => {
       const css = getComputedStyle(parent);
-      const available = Math.floor(parent.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight));
-      if (!available) return;
-      const width = device === 'desktop' ? Math.max(1080, available)
-        : device === 'tablet' ? 820 : 390;
+      const availableWidth = parent.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+      if (availableWidth <= 0) return;
+      if (device === 'mobile') {
+        const availableHeight = parent.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+        if (availableHeight <= 0) return;
+        preview.style.zoom = String(Math.min(1, availableWidth / preview.offsetWidth, availableHeight / preview.offsetHeight));
+        return;
+      }
+      const width = device === 'desktop' ? Math.max(1080, availableWidth) : 820;
       preview.style.width = width + 'px';
       preview.style.maxWidth = 'none';
-      preview.style.zoom = String(Math.min(1, available / width));
+      preview.style.zoom = String(Math.min(1, availableWidth / width));
     };
     resize();
     const observer = new ResizeObserver(resize);

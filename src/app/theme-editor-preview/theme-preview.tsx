@@ -83,7 +83,7 @@ export function ThemePreview() {
     variants: detail?.handle === product.id ? detail.product.variants : undefined,
   })));
   const onSelect: NonNullable<ComponentProps<typeof StorefrontCanvas>['onSelect']> = (id, element, blockId) => send('select', { id, element, blockId });
-  return <div className="min-h-dvh" onClickCapture={event => {
+  return <div className="ssc-theme-preview min-h-dvh" onClickCapture={event => {
     if (!(event.target instanceof Element) || (canvas.interactive && event.target.closest('[data-slot]'))) return;
     const link = event.target.closest('a');
     if (!link || !link.href) return;

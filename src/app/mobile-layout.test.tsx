@@ -245,3 +245,61 @@ it.runIf(process.env.CHROME_BIN)('keeps swipe gestures inside the rails on narro
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }
 }, 60000);
+
+it.runIf(process.env.CHROME_BIN)('scrolls the mobile storefront inside the phone and keeps the cart over it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'snapshop-mobile-preview-'));
+  try {
+    const layoutCss = readFileSync('src/app/responsive.css', 'utf8');
+    const cartCss = readFileSync('src/components/theme-demo/shopping-bag.css', 'utf8');
+    const storefront = `<!doctype html><style>${layoutCss}${cartCss} body{margin:0}</style>
+      <div class="ssc-theme-preview"><div style="height:2400px">Storefront content</div></div>`;
+    const file = join(dir, 'preview.html');
+    writeFileSync(file, `<!doctype html><body><style>${layoutCss}
+      .ssc-editor-preview-stage{display:flex;justify-content:center;width:320px;height:520px}
+      .ssc-editor-device-preview{flex-shrink:0}
+      .ssc-editor-preview-frame{display:block;width:100%;border:0}
+    </style><script>
+      const stage = document.createElement('div');
+      stage.className = 'ssc-editor-preview-stage';
+      stage.dataset.device = 'mobile';
+      stage.innerHTML = '<div class="ssc-editor-device-preview" data-device="mobile"><iframe class="ssc-editor-preview-frame"></iframe></div>';
+      document.body.append(stage);
+      const phone = stage.firstElementChild;
+      const iframe = phone.firstElementChild;
+      phone.style.zoom = Math.min(1, stage.clientWidth / phone.offsetWidth, stage.clientHeight / phone.offsetHeight);
+      const storefront = iframe.contentDocument;
+      storefront.open();
+      storefront.write(${JSON.stringify(storefront).replaceAll('<', '\\u003c')});
+      storefront.close();
+      const viewport = iframe.contentWindow;
+      storefront.documentElement.setAttribute('data-editor-hide-scrollbar', '');
+      const checks = [
+        [iframe.clientWidth === 390 && iframe.clientHeight === 844, 'phone viewport ' + iframe.clientWidth + ' x ' + iframe.clientHeight],
+        [phone.getBoundingClientRect().height <= stage.clientHeight + 1, 'phone fits on a short editor screen'],
+        [viewport.getComputedStyle(storefront.documentElement).scrollbarWidth === 'none', 'scrollbar is hidden'],
+      ];
+      viewport.scrollTo(0, 650);
+      checks.push([Math.abs(viewport.scrollY - 650) < 1 && stage.scrollTop === 0, 'storefront scroll ' + viewport.scrollY + ' and outer scroll ' + stage.scrollTop]);
+      const preview = storefront.querySelector('.ssc-theme-preview');
+      preview.insertAdjacentHTML('beforeend', '<div class="snap-cart-surface is-drawer is-editor-mobile-preview" data-animation="slide"><button class="snap-cart-overlay"></button><section class="snap-cart-panel"><div style="height:1500px;flex:none">Cart items</div></section></div>');
+      const surface = storefront.querySelector('.snap-cart-surface');
+      const panel = surface.querySelector('.snap-cart-panel');
+      panel.style.animation = 'none';
+      const rect = panel.getBoundingClientRect();
+      checks.push(
+        [Math.abs(viewport.scrollY - 650) < 1 && rect.top === 0, 'drawer scroll ' + viewport.scrollY + ' and top ' + rect.top],
+        [rect.width < viewport.innerWidth && rect.left > 0, 'right drawer leaves some of the storefront visible'],
+        [panel.scrollHeight > panel.clientHeight, 'cart items can scroll inside the panel'],
+      );
+      surface.classList.add('is-left');
+      checks.push([panel.getBoundingClientRect().left === 0, 'left drawer opens from the selected side']);
+      document.body.textContent = checks.filter(([pass]) => !pass).map(([, label]) => label).join(', ') || 'phone preview passed';
+    </script>`);
+    const html = execFileSync(process.env.CHROME_BIN!, ['--headless', '--disable-gpu', '--no-first-run',
+      '--disable-background-networking', '--user-data-dir=' + dir, '--dump-dom', pathToFileURL(file).href],
+    { encoding: 'utf8', timeout: 45000, windowsHide: true });
+    expect(html).toContain('<body>phone preview passed</body>');
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
+}, 60000);
