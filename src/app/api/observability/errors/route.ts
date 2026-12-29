@@ -7,7 +7,9 @@ const hits = new Map<string, { count:number; expires:number }>();
 
 export async function POST(request: NextRequest) {
   const origin = request.headers.get('origin');
-  if (!origin || origin !== new URL(request.url).origin) return NextResponse.json({error:'origin_rejected'},{status:403});
+  const authority = request.headers.get('host') ?? request.nextUrl.host;
+  const protocol = request.headers.get('x-forwarded-proto') ?? request.nextUrl.protocol.slice(0, -1);
+  if (!origin || (protocol !== 'https' && protocol !== 'http') || origin !== protocol + '://' + authority) return NextResponse.json({error:'origin_rejected'},{status:403});
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   const now = Date.now(); const current = hits.get(ip);
   if (current && current.expires > now && current.count >= 20) return NextResponse.json({error:'rate_limited'},{status:429});
@@ -22,9 +24,11 @@ export async function POST(request: NextRequest) {
   if (typeof raw.message !== 'string' || typeof raw.route !== 'string' || raw.message.length > 1000 || raw.route.length > 300 || typeof raw.stack === 'string' && raw.stack.length > 12000) return NextResponse.json({error:'invalid_event'},{status:400});
   const pathname = raw.route.split('?')[0]!.slice(0,300);
   const storefront = pathname.match(/^\/shop\/([a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9]))(?:\/|$)/);
-  await sendFrontendError({
+  const accepted = await sendFrontendError({
     eventId:randomUUID(), message:raw.message, ...(typeof raw.stack==='string'?{stack:raw.stack}:{}), route:pathname,
     method:'CLIENT', ...(storefront?{storeSlug:storefront[1]}:{}), errorCode:typeof raw.errorCode==='string'?raw.errorCode.slice(0,120):'BROWSER_RUNTIME_ERROR',
   });
-  return NextResponse.json({accepted:true},{status:202});
+  return accepted
+    ? NextResponse.json({ accepted: true }, { status: 202 })
+    : NextResponse.json({ error: 'observability_ingest_unavailable' }, { status: 503 });
 }

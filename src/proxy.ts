@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/register', '/auth', '/api/auth/email-status', '/api/auth/account-status', '/pricing', '/shop', '/theme-demos', '/theme-assets', '/icon.svg'];
+const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/auth', '/api/auth/email-status', '/api/auth/account-status', '/pricing', '/shop', '/theme-demos', '/theme-assets', '/icon.svg'];
 const PUBLIC_CONTENT = ['/help', '/legal', '/unsubscribe'];
 
 function matchesPath(path: string, prefixes: string[]) {
@@ -25,7 +25,7 @@ function routeStorefront(request: NextRequest, slug: string) {
 // Refreshes the Supabase session cookie and gates the merchant dashboard behind authentication.
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (path === '/icon.svg' || path.startsWith('/theme-assets/')) return NextResponse.next();
+  if (path === '/robots.txt' || path === '/sitemap.xml' || path === '/icon.svg' || path.startsWith('/theme-assets/')) return NextResponse.next();
 
   const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
   const storefrontHost = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.snapshop\.com$/i.exec(request.nextUrl.hostname);
@@ -52,7 +52,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // The preview shell has no store data. The same-origin editor sends it after the frame loads.
-  if (path === '/theme-editor-preview' || path === '/' || publicStoreApi || path === '/api/public/plans' || path === '/pricing' || matchesPath(path, PUBLIC_CONTENT) ||
+  if (path === '/api/observability/errors' || path === '/theme-editor-preview' || path === '/' || publicStoreApi || path === '/api/public/plans' || path === '/pricing' || matchesPath(path, PUBLIC_CONTENT) ||
       path.startsWith('/theme-demos/') ||
       path === '/api/auth/account-status' || path === '/api/auth/email-status') return NextResponse.next();
 
