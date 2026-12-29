@@ -1,14 +1,13 @@
 export function getStorefrontUrl(slug: string, path = '') {
   const normalizedSlug = encodeURIComponent(slug);
   const normalizedPath = path ? `/${path.replace(/^\/+/, '')}` : '';
-  const webOrigin = process.env.NEXT_PUBLIC_WEB_URL;
-  if (webOrigin) {
-    try {
-      const url = new URL(webOrigin);
-      if (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1') {
-        return `${url.origin}/shop/${normalizedSlug}${normalizedPath}`;
-      }
-    } catch { /* Use the platform storefront domain when no valid local origin is set. */ }
+  const storefrontPath = `/shop/${normalizedSlug}${normalizedPath}`;
+  const configured = process.env.NEXT_PUBLIC_WEB_URL;
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL ?? process.env.RENDER_EXTERNAL_HOSTNAME;
+  for (const candidate of [configured, host && `https://${host}`]) {
+    if (!candidate || !URL.canParse(candidate)) continue;
+    const url = new URL(candidate);
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.origin + storefrontPath;
   }
-  return `https://${normalizedSlug}.snapshop.com${normalizedPath}`;
+  return storefrontPath;
 }

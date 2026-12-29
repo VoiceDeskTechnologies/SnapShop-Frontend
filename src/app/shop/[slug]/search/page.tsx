@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { StorefrontCatalogGrid, resolveProductCardLayout } from '@/components/storefront/catalog-grid';
+import { StorefrontCatalogGrid } from '@/components/storefront/catalog-grid';
+import { resolveProductCardLayout } from '@/lib/storefront-catalog';
 import { ShoppingBagProvider, ShoppingBagToggle } from '@/components/theme-demo/shopping-bag';
 import { defaultStorefrontCartSettings, type StorefrontCartSettings } from '@/lib/storefront-cart';
 import { buildStorefrontBagProducts } from '@/lib/storefront-bag';

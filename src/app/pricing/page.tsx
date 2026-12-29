@@ -34,7 +34,7 @@ export default function PricingPage() {
         </Link>
         <nav aria-label="Main navigation" className={styles.headerNav}>
           <Link href="/">Home</Link>
-          <Link href="/#features">What&apos;s inside</Link>
+          <Link href="/#how-it-works">What&apos;s inside</Link>
           <Link href="/pricing" className={styles.navActive} aria-current="page">Pricing</Link>
           <Link href="/login" className={styles.headerAction}>Get started <ArrowUpRight size={14} aria-hidden="true" /></Link>
         </nav>

@@ -15,11 +15,14 @@ interface Page {
 
 export default async function ContentPage() {
   const { store } = await getContext();
-  const res = await api<{ items: Page[] }>(`/stores/${store.id}/pages`);
+  const [res, workspace] = await Promise.all([
+    api<{ items: Page[] }>(`/stores/${store.id}/pages`),
+    api<{ storefrontPublished: boolean }>(`/stores/${store.id}/workspace-summary`),
+  ]);
   if (!res.ok) return <ErrorState message={describeApiError(res.status, res.error)} />;
   return <>
     <PageHeader title="Content" description="Create and publish plain-text pages for your storefront." />
-    <p className="mb-5 text-sm text-gray-500">Pages appear on your storefront once both the page and storefront are published. Blogs, files and navigation editing are not available yet.</p>
+    <p className="mb-5 text-sm text-gray-500">Pages appear on your storefront once both the page and storefront are published. Open a draft in the theme editor to preview its layout.</p>
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="space-y-4 lg:col-span-2">
         {res.data.items.length === 0 && <Card>No pages yet. Create your first page to get started.</Card>}
@@ -30,7 +33,9 @@ export default async function ContentPage() {
           </div>
           <p className="mb-4 text-sm text-gray-500">
             URL: /shop/{store.slug}/pages/{page.handle}{' '}
-            {page.published_at && <Link className="text-brand-600 underline" href={`/shop/${encodeURIComponent(store.slug)}/pages/${encodeURIComponent(page.handle)}`}>View page</Link>}
+            {page.published_at && workspace.ok && workspace.data.storefrontPublished
+              ? <Link className="text-brand-600 underline" href={`/shop/${encodeURIComponent(store.slug)}/pages/${encodeURIComponent(page.handle)}`}>View page</Link>
+              : <Link className="text-brand-600 underline" href={`/online-store/editor?preview=${encodeURIComponent('/pages/' + page.handle)}`}>Preview page</Link>}
           </p>
           <ActionForm action={saveContentPage} submitLabel="Save draft">
             <input type="hidden" name="pageId" value={page.id} />

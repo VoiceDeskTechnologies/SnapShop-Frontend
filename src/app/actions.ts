@@ -984,6 +984,7 @@ export async function getThemePreviewProduct(productId: string) {
     product: Pick<Detail['product'], 'title' | 'description' | 'vendor' | 'product_type' | 'tags'> & { handle: string; status: string };
     variants: (Omit<Detail['product']['variants'][number], 'available'> & { quantity: string | number })[];
     images: NonNullable<Detail['product']['images']>;
+    assets?: { asset_type: string; preview_url: string | null }[];
   }>(`/stores/${store.id}/products/${productId}`);
   if (!result.ok || result.data.product.status !== 'active') return null;
   const { product, variants, images } = result.data;
@@ -992,6 +993,8 @@ export async function getThemePreviewProduct(productId: string) {
     handle,
     product: {
       title, description, vendor, product_type, tags, images,
+      video_url: result.data.assets?.find(asset => asset.asset_type === 'video')?.preview_url,
+      model_url: result.data.assets?.find(asset => asset.asset_type === 'model')?.preview_url,
       price_cents: variants[0]?.price_cents ?? null,
       image_id: images[0]?.id ?? null, image_alt: images[0]?.alt ?? null,
       variants: variants.map(({ id, title, sku, price_cents, compare_at_price_cents, options, quantity, image_id, image_alt }) => ({
@@ -999,6 +1002,14 @@ export async function getThemePreviewProduct(productId: string) {
       })),
     },
   } satisfies Detail;
+}
+
+export async function getThemePreviewCollection(collectionId: string) {
+  if (!z.string().uuid().safeParse(collectionId).success) return null;
+  const { store } = await getContext();
+  const result = await api<{ products: { handle: string; status: string }[] }>(`/stores/${store.id}/collections/${collectionId}`);
+  if (!result.ok) return null;
+  return result.data.products.filter(product => product.status === 'active').map(product => product.handle);
 }
 
 export async function listStorefrontMedia(mediaType: 'image' | 'video', query: string) {

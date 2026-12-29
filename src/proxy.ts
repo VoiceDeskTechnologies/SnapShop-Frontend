@@ -1,7 +1,12 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/register', '/auth', '/api/auth/email-status', '/api/auth/account-status', '/pricing', '/shop/', '/theme-demos/', '/theme-assets/', '/icon.svg'];
+const PUBLIC_PATHS = ['/login', '/register', '/auth', '/api/auth/email-status', '/api/auth/account-status', '/pricing', '/shop', '/theme-demos', '/theme-assets', '/icon.svg'];
+const PUBLIC_CONTENT = ['/help', '/legal', '/unsubscribe'];
+
+function matchesPath(path: string, prefixes: string[]) {
+  return prefixes.some(prefix => path === prefix || path.startsWith(prefix + '/'));
+}
 
 function routeStorefront(request: NextRequest, slug: string) {
   const { pathname } = request.nextUrl;
@@ -47,7 +52,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // The preview shell has no store data. The same-origin editor sends it after the frame loads.
-  if (path === '/theme-editor-preview' || path === '/' || publicStoreApi || path === '/api/public/plans' || path === '/pricing' ||
+  if (path === '/theme-editor-preview' || path === '/' || publicStoreApi || path === '/api/public/plans' || path === '/pricing' || matchesPath(path, PUBLIC_CONTENT) ||
       path.startsWith('/theme-demos/') ||
       path === '/api/auth/account-status' || path === '/api/auth/email-status') return NextResponse.next();
 
@@ -76,7 +81,7 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isPublic = PUBLIC_PATHS.some((p) => request.nextUrl.pathname.startsWith(p));
+  const isPublic = matchesPath(path, PUBLIC_PATHS);
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     const next = request.nextUrl.pathname + request.nextUrl.search;

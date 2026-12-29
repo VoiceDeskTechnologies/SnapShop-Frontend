@@ -46,9 +46,9 @@ export default async function OnlineStorePage() {
 
   return <div className="mx-auto max-w-6xl">
     <PageHeader title="Online Store" description="Manage your storefront themes and the look of your website."
-      actions={<a href={storefrontUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">
+      actions={storefront.data.published_at ? <a href={storefrontUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">
         <Eye className="size-4" aria-hidden="true" /> View store <ExternalLink className="size-3.5" aria-hidden="true" />
-      </a>} />
+      </a> : <Link href="/online-store/editor" className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50"><Eye className="size-4" aria-hidden="true"/>Preview draft</Link>} />
 
     <nav aria-label="Online store sections" className="mb-6 flex flex-wrap gap-2 border-b border-gray-200 pb-3">
       <Link href="/online-store" aria-current="page" className="rounded-lg bg-brand-50 px-3 py-2 text-sm font-medium text-brand-700">Themes</Link>

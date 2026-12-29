@@ -15,9 +15,10 @@ export interface StorefrontVariant {
 }
 export interface StorefrontProductImage { id: string; alt: string; position: number }
 
-export function ProductDetailClient({ slug, handle, currency, product, theme, ratings, translations, locale }: {
+export function ProductDetailClient({ slug, handle, currency, product, theme, ratings, translations, locale, imageBase }: {
   slug: string; handle: string; currency: string; theme: string;
   translations?: ThemeStudio['translations']; locale?: string;
+  imageBase?: string;
   ratings?: { rating: string; reviewCount: number; heading: string; items: string };
   product: { title: string; description: string; vendor: string | null; product_type: 'physical' | 'digital'; price_cents: string | null; image_id: string | null; image_alt: string | null; images?: StorefrontProductImage[]; video_url?: string | null; model_url?: string | null; tags: string[]; variants: StorefrontVariant[] };
 }) {
@@ -48,7 +49,8 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
   const activeGalleryId = product.images?.some((item) => item.id === galleryImageId) ? galleryImageId : product.image_id;
   const activeImageId = galleryImageManuallySelected ? activeGalleryId : selected?.image_id || activeGalleryId;
   const activeGalleryImage = product.images?.find((item) => item.id === activeImageId);
-  const imageUrl = activeImageId ? `${base}/products/${encodeURIComponent(handle)}/image/${encodeURIComponent(activeImageId)}` : null;
+  const productImages = imageBase ?? `${base}/products/${encodeURIComponent(handle)}/image`;
+  const imageUrl = activeImageId ? `${productImages}/${encodeURIComponent(activeImageId)}` : null;
 
   function isOptionAvailable(name: string, value: string) {
     return variants.some((variant) => variant.available > 0 && optionValue(variant, name) === value);
@@ -78,7 +80,7 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
   return <div className={`ssc-pdp ssc-pdp-${theme}`}>
     <div className="ssc-pdp-gallery" onTouchStart={(event) => { (event.currentTarget as HTMLDivElement).dataset.touchStartX = String(event.touches[0]?.clientX ?? 0); }} onTouchEnd={(event) => { const start = Number((event.currentTarget as HTMLDivElement).dataset.touchStartX ?? 0); const delta = (event.changedTouches[0]?.clientX ?? start) - start; if (Math.abs(delta) < 55) return; const media = product.images?.length ? product.images : product.image_id ? [{ id: product.image_id, alt: product.image_alt ?? '', position: 0 }] : []; if (!media.length) return; const current = Math.max(0, media.findIndex((item) => item.id === activeImageId)); const next = (current + (delta < 0 ? 1 : -1) + media.length) % media.length; setGalleryImageId(media[next]!.id); setGalleryImageManuallySelected(true); setZoomed(false); }}>
       <button type="button" className="ssc-pdp-main-image" onClick={() => imageUrl && setZoomed(true)} aria-label={imageUrl ? 'Open product image' : 'No product image available'}>{image}<span className="ssc-pdp-zoom"><Maximize2 size={17} /> View</span></button>
-      {(product.images?.length ? product.images : product.image_id ? [{ id: product.image_id, alt: product.image_alt ?? '', position: 0 }] : []).map((item) => <button key={item.id} type="button" className="ssc-pdp-thumbnail" onClick={() => { setGalleryImageId(item.id); setGalleryImageManuallySelected(true); setZoomed(false); }} aria-label={`View ${item.alt || `product image ${item.position + 1}`}`} aria-pressed={activeImageId === item.id}><Image src={`${base}/products/${encodeURIComponent(handle)}/image/${encodeURIComponent(item.id)}`} alt={item.alt || product.title} width={180} height={180} unoptimized className="size-full object-contain" /></button>)}
+      {(product.images?.length ? product.images : product.image_id ? [{ id: product.image_id, alt: product.image_alt ?? '', position: 0 }] : []).map((item) => <button key={item.id} type="button" className="ssc-pdp-thumbnail" onClick={() => { setGalleryImageId(item.id); setGalleryImageManuallySelected(true); setZoomed(false); }} aria-label={`View ${item.alt || `product image ${item.position + 1}`}`} aria-pressed={activeImageId === item.id}><Image src={`${productImages}/${encodeURIComponent(item.id)}`} alt={item.alt || product.title} width={180} height={180} unoptimized className="size-full object-contain" /></button>)}
       {product.video_url && <video className="ssc-pdp-video" controls playsInline preload="metadata" src={product.video_url} aria-label={`${product.title} product video`}/>}
       {product.model_url && <div className="ssc-pdp-model"><ProductModelViewer src={product.model_url} alt={`Interactive 3D model of ${product.title}`}/></div>}
     </div>

@@ -52,7 +52,7 @@ export default async function CheckoutSettingsPage() {
   const lastSaved = result.data.updatedAt;
 
   return <div className="mx-auto max-w-7xl space-y-5 pb-10">
-    <PageHeader title="Checkout" description="Customize how customers move through checkout and provide their information." actions={<Link href={`/shop/${encodeURIComponent(store.slug)}`} target="_blank" className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Preview store <ExternalLink size={14}/></Link>} />
+    <PageHeader title="Checkout" description="Customize how customers move through checkout and provide their information." actions={<Link href="/online-store/editor?preview=%2Fcheckout" className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Preview checkout <ExternalLink size={14}/></Link>} />
 
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3.5 shadow-sm sm:px-5">
       <div className="flex min-w-0 items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff0e9] text-[#c25d3e]"><ShoppingBag size={19}/></span><div className="min-w-0"><p className="truncate text-sm font-semibold text-gray-900">{store.name} · Checkout profile</p><p className="mt-0.5 text-xs text-gray-500">Storefront checkout</p></div></div>

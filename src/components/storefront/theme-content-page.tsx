@@ -35,7 +35,6 @@ export async function ThemeContentPage({ slug, blogHandle, articleHandle }: {
     if (!result.ok) throw new Error('Unable to load article');
     article = await result.json();
   }
-  if (!blog && !theme.passwordSections?.length) notFound();
   const sections = blog ? theme.blogTemplates?.[(article ? 'article:' : 'blog:') + blog.handle] ?? [] : theme.passwordSections ?? [];
   const header = theme.sections?.filter(section => sectionZone(section) === 'header') ?? [];
   const footer = theme.sections?.filter(section => sectionZone(section) === 'footer') ?? [];

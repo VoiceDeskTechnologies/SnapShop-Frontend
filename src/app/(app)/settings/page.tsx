@@ -11,7 +11,10 @@ import { ArrowRight, ArrowUpRight, Clock3, ExternalLink, Globe2, Languages, Mail
 
 export default async function SettingsPage() {
   const { store, user } = await getContext();
-  const result = await api<{ store: { id:string; name:string; slug:string; currency:string; country:string|null; timezone:string; locale:string; status:string }; permissions: string[] }>(`/stores/${store.id}`);
+  const [result, workspace] = await Promise.all([
+    api<{ store: { id:string; name:string; slug:string; currency:string; country:string|null; timezone:string; locale:string; status:string }; permissions: string[] }>(`/stores/${store.id}`),
+    api<{ storefrontPublished: boolean }>(`/stores/${store.id}/workspace-summary`),
+  ]);
   if (!result.ok) return <ErrorState message={describeApiError(result.status, result.error)} />;
   const canRead = result.data.permissions.includes('settings:read');
   const canWrite = result.data.permissions.includes('settings:write');
@@ -29,8 +32,10 @@ export default async function SettingsPage() {
     <section className="mb-5 overflow-hidden rounded-2xl border border-[#e9e4df] bg-white shadow-sm">
       <div className="flex flex-wrap items-center gap-4 px-5 py-5 sm:px-6">
         <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#fff0e9] text-[#b85b3d]"><Store size={25}/></span>
-        <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate text-xl font-semibold tracking-tight text-gray-950">{result.data.store.name}</h2><span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusLabel==='Active'?'bg-green-50 text-green-800':'bg-gray-100 text-gray-700'}`}>{statusLabel}</span></div><p className="mt-1 truncate text-sm text-gray-500">{result.data.store.slug}.snapshop.com</p></div>
-        <Link href={storeUrl} target="_blank" className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3.5 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">View store <ExternalLink size={15}/></Link>
+        <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate text-xl font-semibold tracking-tight text-gray-950">{result.data.store.name}</h2><span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusLabel==='Active'?'bg-green-50 text-green-800':'bg-gray-100 text-gray-700'}`}>{statusLabel}</span></div><p className="mt-1 truncate text-sm text-gray-500">{storeUrl.replace(/^https?:\/\//, '')}</p></div>
+        {workspace.ok && workspace.data.storefrontPublished
+          ? <Link href={storeUrl} target="_blank" className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3.5 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">View store <ExternalLink size={15}/></Link>
+          : <Link href="/online-store/editor" className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3.5 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">Preview draft <ArrowRight size={15}/></Link>}
       </div>
       <div className="grid border-t border-gray-100 bg-[#fcfbfa] @min-[42rem]/settings:grid-cols-3">
         <div className="flex flex-wrap items-center gap-2.5 px-5 py-3.5 text-sm @min-[42rem]/settings:border-r sm:border-gray-100"><Globe2 size={16} className="text-gray-400"/><span className="text-gray-500">Country</span><strong className="ml-auto inline-flex items-center gap-2 font-medium text-gray-900"><CountryFlag code={result.data.store.country}/>{countryOptions.find((country)=>country.code===result.data.store.country)?.name ?? result.data.store.country ?? 'Not set'}</strong></div>

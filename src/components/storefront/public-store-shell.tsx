@@ -1,13 +1,19 @@
 import type { ReactNode } from 'react';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ShoppingBagProvider, ShoppingBagToggle } from '@/components/theme-demo/shopping-bag';
+import { ShoppingBagProvider } from '@/components/theme-demo/shopping-bag';
+import { SharedStoreHeader } from './shared-store-header';
+import { SharedStoreFooter } from './shared-store-footer';
+import type { CanvasMenuItem } from './storefront-canvas';
 import { defaultStorefrontCartSettings, type StorefrontCartSettings } from '@/lib/storefront-cart';
-import { storefrontThemeClass, type StorefrontDesign } from '@/lib/hyperion';
+import { storefrontThemeClass, type StorefrontAppearance, type StorefrontDesign } from '@/lib/hyperion';
+import type { StorefrontSection } from '@/lib/storefront-sections';
 import { buildStorefrontBagProducts } from '@/lib/storefront-bag';
 
 export interface PublicStoreData {
-  name: string; currency: string; theme: { cartSettings?: StorefrontCartSettings; design?: StorefrontDesign };
+  name: string; currency: string;
+  theme: { cartSettings?: StorefrontCartSettings; design?: StorefrontDesign; appearance?: StorefrontAppearance; sections?: StorefrontSection[]; sharedThemeGroups?: boolean; description?: string };
+  navigation?: CanvasMenuItem[]; pages?: { handle: string; title: string }[]; policies?: { handle: string; title: string }[];
+  contact?: { email: string | null; phone: string | null; address: string | null } | null;
   products: { handle: string; title: string; price_cents: string | null; variants?: { id: string; title: string; price_cents: string; available: number }[] }[];
 }
 
@@ -22,5 +28,14 @@ export async function loadPublicStore(slug: string): Promise<PublicStoreData> {
 export function PublicStoreShell({ slug, store, children }: { slug: string; store: PublicStoreData; children: ReactNode }) {
   const base = `/shop/${encodeURIComponent(slug)}`;
   const products = buildStorefrontBagProducts(slug, store.products);
-  return <ShoppingBagProvider storeSlug={slug} products={products} currency={store.currency.trim()} settings={{ ...defaultStorefrontCartSettings, ...store.theme.cartSettings }} themeClass={storefrontThemeClass(store.theme.design?.theme)}><header className="flex items-center justify-between border-b border-gray-200 px-6 py-5"><Link href={base} className="font-semibold">{store.name}</Link><ShoppingBagToggle /></header>{children}</ShoppingBagProvider>;
+  const theme = store.theme.design?.theme;
+  const shared = {
+    storeName: store.name, base, theme, themeLayout: theme === 'fashion-snapshop' ? store.theme.design?.layout : undefined,
+    appearance: store.theme.appearance, sections: store.theme.sections, pages: store.pages, menuItems: store.navigation,
+  };
+  return <ShoppingBagProvider storeSlug={slug} products={products} currency={store.currency.trim()} settings={{ ...defaultStorefrontCartSettings, ...store.theme.cartSettings }} themeClass={storefrontThemeClass(theme)}>
+    <SharedStoreHeader {...shared} sharedGroups={store.theme.sharedThemeGroups}/>
+    {children}
+    <SharedStoreFooter {...shared} contact={store.contact} policies={store.policies}/>
+  </ShoppingBagProvider>;
 }
