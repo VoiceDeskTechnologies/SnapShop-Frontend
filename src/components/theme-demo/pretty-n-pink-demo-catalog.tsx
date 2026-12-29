@@ -28,7 +28,7 @@ export function PrettyNpinkDemoCatalog({ mode, handle, layout = 'bold-streetwear
   const selectedProduct = mode === 'product' ? prettyNpinkDemoProducts.find((product) => product.handle === handle) : undefined;
   const selectedCollection = mode === 'collection' ? prettyNpinkDemoCollections.find((collection) => collection.handle === handle) : undefined;
   if ((mode === 'product' && !selectedProduct) || (mode === 'collection' && !selectedCollection)) notFound();
-  const collectionProducts = mode === 'collection' ? catalogProducts.filter((product) => prettyNpinkDemoProducts.find((item) => item.handle === product.handle)?.category === handle) : mode === 'search'
+  const collectionProducts = selectedCollection ? catalogProducts.filter(product => selectedCollection.products.includes(product.handle)) : mode === 'search'
     ? catalogProducts.filter(product => `${product.title} ${product.description}`.toLowerCase().includes(query.trim().toLowerCase()))
     : catalogProducts;
   const sections = createFashionThemeSections('Your look. Your rules.', 'Main character energy, from day plans to after dark.', layout);

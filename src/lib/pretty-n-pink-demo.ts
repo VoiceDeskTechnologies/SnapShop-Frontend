@@ -25,10 +25,17 @@ export const prettyNpinkDemoProducts: PrettyNpinkDemoProduct[] = [
   { handle: 'mens-night-out-shirt', title: 'Night Out Button Up', priceCents: 5600, category: 'menswear', categoryTitle: 'Menswear', image: image('photo-1618354691373-d851c5c3a990'), imageAlt: 'Modern mens fashion look' },
 ];
 
-export const prettyNpinkDemoCollections = Array.from(new Map(prettyNpinkDemoProducts.map((product) => [product.category, {
-  handle: product.category,
-  title: product.categoryTitle,
-  image: product.image,
-  imageAlt: product.imageAlt,
-  count: prettyNpinkDemoProducts.filter((candidate) => candidate.category === product.category).length,
-}])).values());
+function demoCollection(handle: string, title: string, products: PrettyNpinkDemoProduct[]) {
+  return {
+    handle, title, image: products[0]!.image, imageAlt: products[0]!.imageAlt,
+    count: products.length, products: products.map(product => product.handle),
+  };
+}
+
+const categories = new Map(prettyNpinkDemoProducts.map(product => [product.category, product.categoryTitle]));
+export const prettyNpinkDemoCollections = [
+  demoCollection('women', 'Women', prettyNpinkDemoProducts.filter(product => product.category !== 'menswear')),
+  demoCollection('men', 'Men', prettyNpinkDemoProducts.filter(product => product.category === 'menswear')),
+  ...Array.from(categories, ([handle, title]) =>
+    demoCollection(handle, title, prettyNpinkDemoProducts.filter(product => product.category === handle))),
+];

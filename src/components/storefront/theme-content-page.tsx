@@ -1,3 +1,5 @@
+import { PagePresentationFrame } from './page-presentation';
+import type { PageTheme } from '@/lib/storefront-page-layout';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ThemeStudio } from '@snapshop/theme-contract';
@@ -19,7 +21,7 @@ export async function ThemeContentPage({ slug, blogHandle, articleHandle }: {
   const store: {
     name: string; currency: string; navigation?: CanvasMenuItem[]; pages: { handle: string; title: string }[];
     policies: { handle: string; title: string }[]; products: StoreProductForBag[];
-    theme: { themeStudio?: ThemeStudio; appearance?: StorefrontAppearance; cartSettings?: StorefrontCartSettings;
+    theme: PageTheme & { themeStudio?: ThemeStudio; appearance?: StorefrontAppearance; cartSettings?: StorefrontCartSettings;
       sections?: StorefrontSection[]; blogTemplates?: Record<string, StorefrontSection[]>; passwordSections?: StorefrontSection[] };
   } = await response.json();
   const { theme } = store;
@@ -35,7 +37,8 @@ export async function ThemeContentPage({ slug, blogHandle, articleHandle }: {
     if (!result.ok) throw new Error('Unable to load article');
     article = await result.json();
   }
-  const sections = blog ? theme.blogTemplates?.[(article ? 'article:' : 'blog:') + blog.handle] ?? [] : theme.passwordSections ?? [];
+  const key = blog ? (article ? 'article:' : 'blog:') + blog.handle : 'password';
+  const sections = blog ? theme.blogTemplates?.[key] ?? [] : theme.passwordSections ?? [];
   const header = theme.sections?.filter(section => sectionZone(section) === 'header') ?? [];
   const footer = theme.sections?.filter(section => sectionZone(section) === 'footer') ?? [];
   const canvas = {
@@ -46,13 +49,13 @@ export async function ThemeContentPage({ slug, blogHandle, articleHandle }: {
   };
   return <ShoppingBagProvider storeSlug={slug} products={buildStorefrontBagProducts(slug, store.products)} currency={store.currency.trim()} settings={{ ...defaultStorefrontCartSettings, ...theme.cartSettings }}>
     <StorefrontCanvas embedded {...canvas} sections={[...header, ...sections]}/>
-    <main className="mx-auto max-w-3xl space-y-4 px-6 py-12">
+    <PagePresentationFrame value={theme.pagePresentation?.[key]} appearance={theme.appearance}><main className="mx-auto max-w-3xl space-y-4 px-6 py-12">
       {article && <Link className="text-sm underline" href={base + '/blogs/' + blog!.handle}>Back to {blog!.name}</Link>}
       <h1 className="text-3xl font-semibold">{article?.title ?? blog?.name ?? 'Opening soon'}</h1>
       {article ? <p className="whitespace-pre-wrap">{article.body}</p> : blog && <ul className="space-y-2">{posts.map(post => <li key={post.handle}>
         <Link className="block rounded border border-gray-200 p-3 hover:underline" href={base + '/blogs/' + blog.handle + '/' + post.handle}>{post.title}</Link>
       </li>)}</ul>}
-    </main>
+    </main></PagePresentationFrame>
     <StorefrontCanvas embedded {...canvas} sections={footer}/>
   </ShoppingBagProvider>;
 }

@@ -60,3 +60,69 @@ input:is([type="search"], [name="q"], [role="searchbox"]):focus-visible {
   .mobile-swipe-hint { display: block; margin: 0 0 10px; font-size: 12px; opacity: .7; }
 }
 
+
+.ssc-page-presentation[data-page-scheme] {
+  background-color: var(--page-background);
+  color: var(--page-text);
+}
+
+.ssc-page-presentation[data-page-scheme] > :is(main, .ssc-pdp-wrap) {
+  background-color: var(--page-background);
+  color: var(--page-text);
+}
+
+.ssc-page-presentation[data-page-spacing] > :is(main, .ssc-pdp-wrap),
+.ssc-page-presentation[data-page-spacing] > main > .ssc-pdp-wrap {
+  padding-block: var(--page-spacing);
+}
+
+.ssc-page-presentation[data-page-width] > :is(main, .ssc-pdp-wrap) > :is([class*="max-w-"], article, .ssc-pdp-wrap),
+.ssc-page-presentation[data-page-width] > :is(main[class*="max-w-"], .snap-cart-page) {
+  max-width: var(--page-width);
+}
+
+.ssc-page-intro {
+  max-width: var(--page-width, 70rem);
+  margin-inline: auto;
+  padding: 1.25rem 1.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ssc-page-presentation[data-alignment="center"] :is(h1, .ssc-page-intro) {
+  text-align: center;
+}
+
+.ssc-page-presentation[data-page-scheme] :is([class*="text-gray-5"], [class*="text-gray-6"], [class*="text-gray-7"], [class*="text-stone-6"], [class*="text-stone-7"], .ssc-pdp-description p, .snap-cart-empty):not(.ssc-catalog-layout *, [data-checkout-field-style] *) {
+  color: color-mix(in srgb, var(--page-text) 85%, transparent);
+}
+
+.ssc-page-presentation[data-page-scheme] :is(button, a):is([class*="bg-gray-900"], [class*="bg-stone-900"], .ssc-pdp-add, .snap-cart-checkout:not(.is-outline)) {
+  color: var(--page-button-text);
+  background-color: var(--page-accent);
+}
+
+.ssc-page-presentation[data-product-gallery="stacked"] .ssc-pdp {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ssc-page-presentation[data-product-gallery="stacked"] .ssc-pdp-info {
+  position: static;
+  max-width: none;
+}
+
+@media (min-width: 761px) {
+  .ssc-page-presentation[data-product-gallery="right"] .ssc-pdp {
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  }
+
+  .ssc-page-presentation[data-product-gallery="right"] .ssc-pdp-gallery {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .ssc-page-presentation[data-product-gallery="right"] .ssc-pdp-info {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}

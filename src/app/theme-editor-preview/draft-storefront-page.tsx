@@ -9,6 +9,7 @@ import { resolveProductCardLayout, storefrontTagHandle } from '@/lib/storefront-
 import type { CSSProperties } from 'react';
 import { CheckoutHeader, ShippingStep, ShippingSummary, type CheckoutCatalogProduct, type CheckoutPreferences } from '@/components/storefront/checkout-flow';
 import { ProductDetailClient } from '@/components/storefront/product-detail-client';
+import { checkoutPageColors } from '@/components/storefront/page-presentation';
 import { StorefrontMissingPage } from '@/components/storefront/storefront-missing-page';
 import { useShoppingBag } from '@/components/theme-demo/shopping-bag';
 import { defaultCatalogFilterSettings } from '@/lib/catalog-filter-settings';
@@ -59,6 +60,7 @@ export function DraftStorefrontPage({ state, navigate }: {
         background: color('checkout_background_color', appearance?.backgroundColor ?? '#f5f5f4'),
         panel: color('checkout_panel_color', '#ffffff'), accent: color('checkout_accent_color', appearance?.accentColor ?? '#292929'),
         text: color('checkout_text_color', appearance?.textColor ?? '#181616'),
+        ...checkoutPageColors(state.presentation, appearance),
       },
     };
     const checkoutProducts: CheckoutCatalogProduct[] = products.map(product => ({
@@ -118,7 +120,7 @@ export function DraftStorefrontPage({ state, navigate }: {
           <p className="mb-4 text-sm text-current/70">{result.total} {result.total === 1 ? 'product' : 'products'}</p>
           <div className="ssc-catalog-layout" data-filter-layout={filters.layout}>
             <CatalogFilters items={catalog} action={action} values={page.query} settings={filters}/>
-            <StorefrontCatalogGrid slug={storeSlug} currency={currency} products={result.items} layout={resolveProductCardLayout(state.sections)}/>
+            <StorefrontCatalogGrid slug={storeSlug} currency={currency} products={result.items} layout={state.presentation?.cards ?? resolveProductCardLayout(state.sections)}/>
           </div>
           {result.pages > 1 && <nav aria-label="Product pages" className="mt-8 flex flex-wrap gap-2">{Array.from({ length: result.pages }, (_, index) => index + 1).map(number =>
             <Link key={number} aria-current={number === result.page ? 'page' : undefined} href={action + '?' + new URLSearchParams({ ...page.query, page: String(number) })} className="rounded-lg border border-current/25 px-3 py-2 text-sm">{number}</Link>)}</nav>}

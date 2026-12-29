@@ -1,5 +1,6 @@
+import { PagePresentationFrame } from '@/components/storefront/page-presentation';
 import type { ThemeStudio } from '@snapshop/theme-contract';
-import { CommerceSlot, type CommerceLayouts } from '@/components/storefront/commerce-slot';
+import { CommerceSlot, nativePagePresentation, type CommerceLayouts } from '@/components/storefront/commerce-slot';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
@@ -44,14 +45,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const cartProducts = buildStorefrontBagProducts(slug, store.products);
   const ratingsSection = store.theme.sections?.find((section) => section.type === 'product-ratings' && section.enabled);
   const navLinks = resolveStoreNavigation(store.navigation, base, [{ href: `${base}/products`, label: 'Shop' }, { href: `${base}/collections`, label: 'Collections' }, ...(store.pages ?? []).map((page) => ({ href: `${base}/pages/${encodeURIComponent(page.handle)}`, label: page.title }))]);
+  const presentation = nativePagePresentation(store.theme, `/products/${handle}`);
   return <ShoppingBagProvider storeSlug={slug} products={cartProducts} currency={store.currency.trim()} settings={{ ...defaultStorefrontCartSettings, ...store.theme.cartSettings }} themeClass={storefrontThemeClass(theme)}>
-    <main className={`ssc-product-detail ssc-product-detail-${theme} min-h-screen bg-white`}>
       <SharedStoreHeader sharedGroups={store.theme.sharedThemeGroups} sections={store.theme.sections} storeName={store.name} pages={store.pages} menuItems={store.navigation} base={base} theme={theme} themeLayout={store.theme.design?.theme === 'fashion-snapshop' ? store.theme.design.layout : undefined} appearance={{ ...defaultStorefrontAppearance, ...store.theme.appearance }} />
     <CommerceSlot store={store} slug={slug} handle={handle} page="product" sourceValues={{ 'product.title': product.title, 'product.image': product.image_id ? base + '/products/' + encodeURIComponent(handle) + '/image/' + encodeURIComponent(product.image_id) : '', 'product.price': product.price_cents === null ? '' : Number(product.price_cents) }} position="before"/>
+    <PagePresentationFrame value={presentation} appearance={store.theme.appearance}>
+      <main className={`ssc-product-detail ssc-product-detail-${theme} min-h-screen bg-white`}>
       <div className="ssc-pdp-wrap"><ProductDetailClient translations={store.theme.themeStudio?.translations} slug={slug} handle={handle} currency={store.currency.trim()} theme={theme}
         product={{ title: product.title, description: product.description, vendor: product.vendor, product_type: product.product_type, price_cents: product.price_cents, image_id: product.image_id, image_alt: product.image_alt, images: product.images ?? [], video_url: product.video_asset_id ? `/api/storefront/${encodeURIComponent(slug)}/products/${encodeURIComponent(handle)}/assets/${encodeURIComponent(product.video_asset_id)}` : typeof product.seo?.videoUrl === 'string' ? product.seo.videoUrl : null, model_url: product.model_asset_id ? `/api/storefront/${encodeURIComponent(slug)}/products/${encodeURIComponent(handle)}/assets/${encodeURIComponent(product.model_asset_id)}` : typeof product.seo?.modelUrl === 'string' ? product.seo.modelUrl : null, tags: product.tags ?? [], variants: product.variants ?? [] }} ratings={ratingsSection ? { rating: String(ratingsSection.settings.rating ?? '4.9'), reviewCount: Number(ratingsSection.settings.reviewCount ?? 0), heading: String(ratingsSection.settings.heading ?? 'Product reviews'), items: String(ratingsSection.settings.items ?? '') } : undefined} /></div>
+      </main>
+    </PagePresentationFrame>
     <CommerceSlot store={store} slug={slug} handle={handle} page="product" sourceValues={{ 'product.title': product.title, 'product.image': product.image_id ? base + '/products/' + encodeURIComponent(handle) + '/image/' + encodeURIComponent(product.image_id) : '', 'product.price': product.price_cents === null ? '' : Number(product.price_cents) }} position="after"/>
-    </main>
     <SharedStoreFooter sections={store.theme.sections} storeName={store.name} pages={store.pages} policies={store.policies} base={base} theme={theme} themeLayout={store.theme.design?.theme === 'fashion-snapshop' ? store.theme.design.layout : undefined} appearance={{ ...defaultStorefrontAppearance, ...store.theme.appearance }} />
   </ShoppingBagProvider>;
 }

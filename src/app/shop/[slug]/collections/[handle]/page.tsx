@@ -1,5 +1,6 @@
+import { PagePresentationFrame } from '@/components/storefront/page-presentation';
 import type { ThemeStudio } from '@snapshop/theme-contract';
-import { CommerceSlot, type CommerceLayouts } from '@/components/storefront/commerce-slot';
+import { CommerceSlot, nativePagePresentation, type CommerceLayouts } from '@/components/storefront/commerce-slot';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { StorefrontCatalogGrid } from '@/components/storefront/catalog-grid';
@@ -42,14 +43,17 @@ export default async function CollectionPage({ params, searchParams }: { params:
   const filterSettings = resolveCatalogFilterSettings(store.theme.catalogFilters);
   const cartProducts = buildStorefrontBagProducts(slug, store.products);
   const navLinks = resolveStoreNavigation(store.navigation, base, [{ href: `${base}/products`, label: 'Shop' }, { href: `${base}/collections`, label: 'Collections' }, ...(store.pages ?? []).map((page) => ({ href: `${base}/pages/${encodeURIComponent(page.handle)}`, label: page.title }))]);
+  const presentation = nativePagePresentation(store.theme, `/collections/${handle}`);
   return <ShoppingBagProvider storeSlug={slug} products={cartProducts} currency={store.currency.trim()} settings={{ ...defaultStorefrontCartSettings, ...store.theme.cartSettings }} themeClass={storefrontThemeClass(store.theme.design?.theme)}>
-    <main className="min-h-screen bg-white px-5 py-10 md:px-8 md:py-14"><div className="mx-auto max-w-7xl">
-      <SharedStoreHeader sharedGroups={store.theme.sharedThemeGroups} sections={store.theme.sections} storeName={store.name} pages={store.pages} menuItems={store.navigation} base={base} theme={store.theme.design?.theme ?? 'fashion-snapshop'} themeLayout={store.theme.design?.theme === 'fashion-snapshop' ? store.theme.design.layout : undefined} appearance={{ ...defaultStorefrontAppearance, ...store.theme.appearance }} /><Link href={`${base}/collections`} className="mb-6 inline-block text-sm underline">← All collections</Link>
+      <SharedStoreHeader sharedGroups={store.theme.sharedThemeGroups} sections={store.theme.sections} storeName={store.name} pages={store.pages} menuItems={store.navigation} base={base} theme={store.theme.design?.theme ?? 'fashion-snapshop'} themeLayout={store.theme.design?.theme === 'fashion-snapshop' ? store.theme.design.layout : undefined} appearance={{ ...defaultStorefrontAppearance, ...store.theme.appearance }} />
     <CommerceSlot store={store} slug={slug} handle={handle} page="collection" sourceValues={{ 'collection.title': collection?.title ?? '' }} position="before"/>
+    <PagePresentationFrame value={presentation} appearance={store.theme.appearance}><main className="min-h-screen bg-white px-5 py-10 md:px-8 md:py-14"><div className="mx-auto max-w-7xl">
+      <Link href={base + '/collections'} className="mb-6 inline-block text-sm underline">All collections</Link>
       {collection?.image_url && <div className="mb-8 aspect-[2.4/1] overflow-hidden rounded-2xl bg-gray-100"><img src={collection.image_url} alt={collection.title} className="size-full object-cover"/></div>}<p className="text-xs font-semibold uppercase tracking-[.16em] text-gray-500">Collection</p><h1 className="mt-2 text-4xl font-semibold">{collection?.title ?? tag}</h1>{collection?.description && <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">{collection.description}</p>}<p className="mt-2 text-sm text-gray-500">{result.total} {result.total === 1 ? 'product' : 'products'}</p>
-      <div className="ssc-catalog-layout mt-7" data-filter-layout={filterSettings.layout}><CatalogFilters items={collectionProducts} action={`${base}/collections/${encodeURIComponent(handle)}`} values={query} settings={filterSettings} /><StorefrontCatalogGrid slug={slug} currency={store.currency} products={result.items} layout={resolveProductCardLayout(store.theme.sections)} /></div>
+      <div className="ssc-catalog-layout mt-7" data-filter-layout={filterSettings.layout}><CatalogFilters items={collectionProducts} action={`${base}/collections/${encodeURIComponent(handle)}`} values={query} settings={filterSettings} /><StorefrontCatalogGrid slug={slug} currency={store.currency} products={result.items} layout={presentation?.cards ?? resolveProductCardLayout(store.theme.sections)} /></div>
       {result.pages > 1 && <nav className="mt-8 flex justify-center gap-2" aria-label="Collection pages">{Array.from({ length: result.pages }, (_, index) => index + 1).map((page) => { const params = new URLSearchParams(Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1]))); params.set('page', String(page)); return <Link key={page} aria-current={page === result.page ? 'page' : undefined} href={`${base}/collections/${encodeURIComponent(handle)}?${params}`} className={`rounded-md border px-3 py-2 text-sm ${page === result.page ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200'}`}>{page}</Link>; })}</nav>}
+    </div></main></PagePresentationFrame>
     <CommerceSlot store={store} slug={slug} handle={handle} page="collection" sourceValues={{ 'collection.title': collection?.title ?? '' }} position="after"/>
-    </div></main><SharedStoreFooter sections={store.theme.sections} storeName={store.name} pages={store.pages} policies={store.policies} base={base} theme={store.theme.design?.theme ?? 'fashion-snapshop'} themeLayout={store.theme.design?.theme === 'fashion-snapshop' ? store.theme.design.layout : undefined} appearance={{ ...defaultStorefrontAppearance, ...store.theme.appearance }} />
+    <SharedStoreFooter sections={store.theme.sections} storeName={store.name} pages={store.pages} policies={store.policies} base={base} theme={store.theme.design?.theme ?? 'fashion-snapshop'} themeLayout={store.theme.design?.theme === 'fashion-snapshop' ? store.theme.design.layout : undefined} appearance={{ ...defaultStorefrontAppearance, ...store.theme.appearance }} />
   </ShoppingBagProvider>;
 }

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type ComponentProps, type DragEvent } from 'react';
 import { WishlistLauncher } from '@/components/storefront/storefront-wishlist';
+import { PagePresentationFrame } from '@/components/storefront/page-presentation';
+import type { PagePresentation } from '@/lib/storefront-page-layout';
 import { StorefrontCanvas } from '@/components/storefront/storefront-canvas';
 import { CartPageView, ShoppingBagProvider } from '@/components/theme-demo/shopping-bag';
 import { ProductDetailClient } from '@/components/storefront/product-detail-client';
@@ -19,7 +21,8 @@ export type ThemePreviewState = Omit<ComponentProps<typeof StorefrontCanvas>, 'o
   currency: string;
   cartSettings: ComponentProps<typeof ShoppingBagProvider>['settings'];
   viewport: ComponentProps<typeof ShoppingBagProvider>['previewViewport'];
-  cartPageSplit?: number;
+  nativePageSplit?: number;
+  presentation?: PagePresentation;
   draftPage?: DraftPage;
   draftProduct?: PreviewProductDetail | null;
   merchantProductId?: string;
@@ -87,7 +90,7 @@ export function ThemePreview() {
   }
 
   if (!state) return <p role="status" className="p-4 text-sm text-gray-600">Loading storefront preview…</p>;
-  const { storeSlug, currency, cartSettings, viewport, commerce, pagePreview, wishlistEmbed, cartPageSplit,
+  const { storeSlug, currency, cartSettings, viewport, commerce, pagePreview, wishlistEmbed, nativePageSplit, presentation,
     draftPage, draftProduct, merchantProductId, catalogFilters, collectionProducts, checkoutValues, countryCode, policyBody, ...canvas } = state;
   const firstTemplate = canvas.sections.filter(section => sectionZone(section) === 'header').length;
   const firstFooter = canvas.sections.filter(section => sectionZone(section) !== 'footer').length;
@@ -137,33 +140,30 @@ export function ThemePreview() {
     send('insert', { id, position });
   }}>
     <ShoppingBagProvider previewViewport={viewport} storeSlug={storeSlug} products={bagProducts} currency={currency} settings={cartSettings}>
-      {cartPageSplit !== undefined ? <>
-        <div className={canvas.sections.slice(0, firstTemplate).some(section => section.enabled && section.type === 'header' && section.settings.sticky) ? 'ssc-shared-sticky-header' : undefined}>
-          <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(0, firstTemplate)} onSelect={onSelect}/>
-        </div>
-        <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(firstTemplate, cartPageSplit)} slotOffset={firstTemplate} onSelect={onSelect}/>
-        <CartPageView/>
-        <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(cartPageSplit)} slotOffset={cartPageSplit} onSelect={onSelect}/>
-      </> : draftPage ? <>
+      {draftPage && nativePageSplit !== undefined ? <>
         {!checkoutPreview && <div className={canvas.sections.slice(0, firstTemplate).some(section => section.enabled && section.type === 'header' && section.settings.sticky) ? 'ssc-shared-sticky-header' : undefined}>
           <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(0, firstTemplate)} onSelect={onSelect}/>
         </div>}
-        <DraftStorefrontPage state={{ ...state, draftPage }} navigate={navigate}/>
+        <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(firstTemplate, nativePageSplit)} slotOffset={firstTemplate} onSelect={onSelect}/>
+        <PagePresentationFrame value={presentation} appearance={canvas.appearance}>
+          {draftPage.path === '/cart' ? <CartPageView/> : <DraftStorefrontPage state={{ ...state, draftPage }} navigate={navigate}/>}
+        </PagePresentationFrame>
+        <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(nativePageSplit, firstFooter)} slotOffset={nativePageSplit} onSelect={onSelect}/>
         {!checkoutPreview && <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(firstFooter)} slotOffset={firstFooter} onSelect={onSelect}/>}
       </> : commerce ? <>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(0, splitAt)} onSelect={onSelect}/>
-        {commerce.type === 'cart' ? <CartPageView/> : commerce.type === 'product' && detail
+        <PagePresentationFrame value={presentation} appearance={canvas.appearance}>{commerce.type === 'cart' ? <CartPageView/> : commerce.type === 'product' && detail
           ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'} translations={canvas.translations} locale={canvas.locale} imageBase={merchantProductId ? `/products/${encodeURIComponent(merchantProductId)}/images` : undefined}/></div>
           : <div className="border-y border-gray-200 bg-white p-6"><h1 className="text-2xl font-semibold">{commerce.contextName ?? (commerce.type === 'collection' ? 'Collection' : 'Product')}</h1>
             {commerce.type === 'product' && commerce.contextName && <p className="mt-2 text-sm text-gray-600">{commerce.product === null ? 'Product details are unavailable.' : 'Loading product details...'}</p>}
-          </div>}
+          </div>}</PagePresentationFrame>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(splitAt)} slotOffset={splitAt} onSelect={onSelect}/>
       </> : pagePreview ? <>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(0, firstFooter)} onSelect={onSelect}/>
-        <article className="mx-auto max-w-3xl space-y-4 px-6 py-12"><h1 className="text-3xl font-semibold">{pagePreview.title}</h1>
+        <PagePresentationFrame value={presentation} appearance={canvas.appearance}><main className="mx-auto max-w-3xl space-y-4 px-6 py-12"><h1 className="text-3xl font-semibold">{pagePreview.title}</h1>
           {pagePreview.body && <p className="whitespace-pre-wrap">{pagePreview.body}</p>}
           {pagePreview.entries && <ul className="space-y-2">{pagePreview.entries.map(entry => <li key={entry.href}><a href={entry.href} className="block rounded border border-gray-200 p-3 hover:underline">{entry.title}</a></li>)}</ul>}
-        </article>
+        </main></PagePresentationFrame>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(firstFooter)} slotOffset={firstFooter} onSelect={onSelect}/>
       </> : <StorefrontCanvas {...canvas} onSelect={onSelect}/>}
       {wishlistEmbed && <WishlistLauncher base={canvas.base} preview/>}

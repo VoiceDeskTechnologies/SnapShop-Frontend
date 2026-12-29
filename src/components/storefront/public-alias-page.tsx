@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { loadPublicStore, PublicStoreShell } from './public-store-shell';
+import { redirect } from 'next/navigation';
+import { loadPublicStore, PublicNativePage } from './public-store-shell';
 import { storefrontInfoPages } from '@/lib/storefront-info';
 
 export async function PublicAliasPage({ slug, handle, kind }: { slug: string; handle: string; kind: 'page' | 'policy' }) {
@@ -12,10 +13,12 @@ export async function PublicAliasPage({ slug, handle, kind }: { slug: string; ha
   ]);
   if (!response.ok && response.status !== 404) throw new Error('Unable to load this store page');
   const page: { title: string; body: string } | null = response.ok ? await response.json() : null;
+  if (page && kind === 'page') redirect(base + '/pages/' + encodeURIComponent(handle));
+  const alias = Object.entries(storefrontInfoPages).find(([, item]) => item.handle === handle)?.[0] ?? '/about';
   const title = page?.title ?? Object.values(storefrontInfoPages).find(item => item.handle === handle)?.title ?? store.name;
   const body = page?.body || (handle === 'about' ? store.theme.description : '');
   const showContact = Boolean(store.contact?.email || store.contact?.phone || store.contact?.address);
-  return <PublicStoreShell slug={slug} store={store}><main className="min-h-[62dvh] bg-white">
+  return <PublicNativePage slug={slug} store={store} path={alias} title={title}><main className="min-h-[62dvh] bg-white">
     <article className="mx-auto max-w-4xl px-6 py-12 sm:py-16">
       <Link href={base} className="text-sm text-stone-600 underline underline-offset-4">{store.name}</Link>
       <h1 className="mt-3 break-words text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
@@ -34,5 +37,5 @@ export async function PublicAliasPage({ slug, handle, kind }: { slug: string; ha
         {handle !== 'contact-information' && showContact && <Link href={base + '/contact'}>Contact the store</Link>}
       </nav>
     </article>
-  </main></PublicStoreShell>;
+  </main></PublicNativePage>;
 }

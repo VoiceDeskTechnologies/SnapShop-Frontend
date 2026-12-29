@@ -1,6 +1,8 @@
 'use client';
 
 import { useMenuDismiss } from '@/components/ui/dropdown';
+import { isPageLayoutKey, pageLayoutForPath, presentationKey, type PagePosition, type PagePresentation, type PagePresentations } from '@/lib/storefront-page-layout';
+import { PageAppearanceFields } from './page-appearance-fields';
 import { commerceSlots, resolveCommerceSlot, type ThemeStudio, type ThemeConfiguration } from '@snapshop/theme-contract';
 import { ElementLibrary, DesignSwitcher } from './element-library';
 import { usePreviewSize } from './use-preview-size';
@@ -41,6 +43,9 @@ type EditorSnapshot = {
   studio: ThemeStudio;
   appEmbeds: ThemeConfiguration['appEmbeds'];
   layouts: Record<string, StorefrontSection[]>;
+  previewPath: string | null;
+  previewQuery: Record<string, string>;
+  pagePresentation: PagePresentations;
   page: string | null;
   title: string;
   designValue: string;
@@ -107,8 +112,8 @@ function MenuLinkFields({ settings, destinations, onChange }: {
   </div>;
 }
 
-export function VisualEditor({ initialLibrary = [], initialStudio = defaultThemeStudio, initialAppEmbeds = [], activeStorefrontApps = [], storeName, storeSlug, storeUrl, currency, countryCode, checkoutValues, initialPreviewPath, customCodeActive, canRemoveBranding = false, canUsePaidWidgets = false, catalogFilterSettings, initialAppearance = defaultStorefrontAppearance, design, cartSettings, initialSections, homeLayoutSaved, pageSectionLayouts, uploadedHeroImageId, uploadedLogoImageId, uploadedLogoImageAlt, initialMenuItems = [], collections = [], initialEditorVersion = 0, initialPublishedVersion, headline, description, products, pages, contentPages, policies, contact, imageUpload, logoUpload }: {
-  initialLibrary?: StorefrontSection[]; initialStudio?: ThemeStudio; initialAppEmbeds?: unknown[]; activeStorefrontApps?: string[]; storeName: string; storeSlug: string; storeUrl: string; currency: string; customCodeActive: boolean; canRemoveBranding?: boolean; canUsePaidWidgets?: boolean; design: StorefrontDesign | undefined; initialSections: StorefrontSection[] | undefined; homeLayoutSaved: boolean; pageSectionLayouts: Record<string, StorefrontSection[]>; uploadedHeroImageId?: string; uploadedLogoImageId?: string; uploadedLogoImageAlt?: string;
+export function VisualEditor({ initialLibrary = [], initialStudio = defaultThemeStudio, initialPagePresentation = {}, initialAppEmbeds = [], activeStorefrontApps = [], storeName, storeSlug, storeUrl, currency, countryCode, checkoutValues, initialPreviewPath, customCodeActive, canRemoveBranding = false, canUsePaidWidgets = false, catalogFilterSettings, initialAppearance = defaultStorefrontAppearance, design, cartSettings, initialSections, homeLayoutSaved, pageSectionLayouts, uploadedHeroImageId, uploadedLogoImageId, uploadedLogoImageAlt, initialMenuItems = [], collections = [], initialEditorVersion = 0, initialPublishedVersion, headline, description, products, pages, contentPages, policies, contact, imageUpload, logoUpload }: {
+  initialLibrary?: StorefrontSection[]; initialStudio?: ThemeStudio; initialPagePresentation?: PagePresentations; initialAppEmbeds?: unknown[]; activeStorefrontApps?: string[]; storeName: string; storeSlug: string; storeUrl: string; currency: string; customCodeActive: boolean; canRemoveBranding?: boolean; canUsePaidWidgets?: boolean; design: StorefrontDesign | undefined; initialSections: StorefrontSection[] | undefined; homeLayoutSaved: boolean; pageSectionLayouts: Record<string, StorefrontSection[]>; uploadedHeroImageId?: string; uploadedLogoImageId?: string; uploadedLogoImageAlt?: string;
   initialMenuItems?: HeaderMenuItem[]; collections?: CanvasCollection[];
   countryCode?: string; checkoutValues?: Record<string, string | boolean>; initialPreviewPath?: string;
   initialEditorVersion?: number; initialPublishedVersion?: number | null;
@@ -141,7 +146,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   const [fullPreview, setFullPreview] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [previewPath, setPreviewPath] = useState<string | null>(null);
-  const draftCartPreview = previewPath === '/cart';
+  const [pagePresentation, setPagePresentation] = useState(initialPagePresentation);
   const [previewQuery, setPreviewQuery] = useState<Record<string, string>>({});
   const [sections, setSections] = useState<StorefrontSection[]>(() => (initialSections ?? createDefaultStorefrontSections(headline, description)).map(makeMoodTilesEditable));
   const [sectionsByPage, setSectionsByPage] = useState<Record<string, StorefrontSection[]>>(() => ({ ...pageSectionLayouts, __home: initialSections ?? createDefaultStorefrontSections(headline, description) }));
@@ -263,8 +268,13 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   }, [uploadedLogoImageId, uploadedLogoImageAlt]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  function changePagePresentation(key: string, value: PagePresentation) {
+    recordHistory();
+    setPagePresentation(current => ({ ...current, [key]: value }));
+    setSaved(false); markAutoSaveRequested(); setNotice('Unsaved changes');
+  }
   function snapshot(): EditorSnapshot {
-    return { sections, changeId: activeChange.current, studio, appEmbeds, layouts: sectionsByPage, page: currentPageHandle, title: currentPageTitle, designValue, appearance, cart: cartDraft, filters: catalogFilters, library };
+    return { sections, changeId: activeChange.current, studio, appEmbeds, layouts: sectionsByPage, previewPath, previewQuery, pagePresentation, page: currentPageHandle, title: currentPageTitle, designValue, appearance, cart: cartDraft, filters: catalogFilters, library };
   }
   function recordHistory() {
     const entry = snapshot();
@@ -282,7 +292,9 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     setSectionsByPage(next.layouts);
     setCurrentPageHandle(next.page);
     setCurrentPageTitle(next.title);
-    setPreviewPath(null);
+    setPreviewPath(next.previewPath);
+    setPreviewQuery(next.previewQuery);
+    setPagePresentation(next.pagePresentation);
     setDesignValue(next.designValue);
     setAppearance(next.appearance);
     setCartDraft(next.cart);
@@ -333,7 +345,9 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   }
   const selectedManifest = themeRegistry[0];
   const activeSectionTypes = new Set([...(selectedManifest?.sections ?? storefrontSectionCatalog.map((item) => item.type)), 'socials']);
+  const checkoutPage = previewPath === '/shipping' || previewPath === '/checkout';
   const compatibleDesigns = sectionDesigns.filter(item => activeSectionTypes.has(item.type)
+    && (!checkoutPage || (item.type !== 'header' && item.type !== 'footer'))
     && (commerceSlot ? commerceSlot.allowed.includes(item.type) : item.templates.includes(currentPageHandle ? 'page' : 'home')));
   const availableDesigns = [...compatibleDesigns, ...savedDesigns(library, compatibleDesigns)];
   function addDesign(design: SectionDesign, position: number, shared = false) {
@@ -397,11 +411,11 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     const layouts = { ...sectionsByPage, [currentPageHandle ?? '__home']: sections };
     for (const [handle, layout] of Object.entries(layouts)) {
       const slot = resolveCommerceSlot(handle);
-      const key = slot?.key ?? (/^(blog|article):/.test(handle) || handle === 'password' ? handle : handle === '__home' ? 'home' : 'page:' + handle);
+      const key = slot?.key ?? (isPageLayoutKey(handle) || /^(blog|article):/.test(handle) || handle === 'password' ? handle : handle === '__home' ? 'home' : 'page:' + handle);
       const name = slot?.name ?? (handle === '__home' ? 'Home page' : contentPages.find(page => page.handle === handle)?.title ?? handle);
       templates[key] = { name, sections: layout.filter(section => sectionZone(section) === 'template') };
     }
-    const config = { contractVersion: currentConfig.contractVersion, themeId: currentConfigResult.data.theme.slug, themeVersion: currentConfigResult.data.theme.version, settings: { ...currentConfig.settings, headline, description, design: { theme: activeThemeId, layout: designValue.split(':')[1] }, appearance, cartSettings: cartDraft, catalogFilters, themeStudio: studio, editorSettingsVersion: 1 }, templates, sectionGroups: { ...currentConfig.sectionGroups, header: { sections: sections.filter(section => sectionZone(section) === 'header') }, footer: { sections: sections.filter(section => sectionZone(section) === 'footer') }, merchantLibrary: { sections: library } }, appEmbeds, sourceVersion: currentVersion, metadata: currentConfig.metadata };
+    const config = { contractVersion: currentConfig.contractVersion, themeId: currentConfigResult.data.theme.slug, themeVersion: currentConfigResult.data.theme.version, settings: { ...currentConfig.settings, headline, description, design: { theme: activeThemeId, layout: designValue.split(':')[1] }, appearance, cartSettings: cartDraft, catalogFilters, themeStudio: studio, pagePresentation, editorSettingsVersion: 1 }, templates, sectionGroups: { ...currentConfig.sectionGroups, header: { sections: sections.filter(section => sectionZone(section) === 'header') }, footer: { sections: sections.filter(section => sectionZone(section) === 'footer') }, merchantLibrary: { sections: library } }, appEmbeds, sourceVersion: currentVersion, metadata: currentConfig.metadata };
     const result = await saveThemeEditorConfig(config, currentVersion);
     if (!result.ok) { if (editGeneration.current === saveGeneration) setAutoSaveRequested(false); setNotice(result.error); return false; }
     revision.current = result.version;
@@ -422,7 +436,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     if (!autoSaveRequested || isPending) return;
     const timeout = window.setTimeout(() => autoSave(), 1800);
     return () => window.clearTimeout(timeout);
-  }, [autoSaveRequested, isPending, previewPath, sections, cartDraft, catalogFilters, appearance, designValue, currentPageHandle, library, studio, appEmbeds]);
+  }, [autoSaveRequested, isPending, previewPath, sections, cartDraft, catalogFilters, appearance, pagePresentation, designValue, currentPageHandle, library, studio, appEmbeds]);
   function saveDraft() { startTransition(async () => { await save(); }); }
   const saveFromShortcut = useEffectEvent(() => { if (!saved && !isPending) saveDraft(); });
   const undoFromShortcut = useEffectEvent(undo);
@@ -485,7 +499,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     if (page?.handle === currentPageHandle || (!page && currentPageHandle === null)) { setCurrentPageTitle(page?.title ?? 'Homepage'); setPreviewPath(null); setPanel('sections'); setToolsOpen(false); setNotice(''); return; }
     setSectionsByPage((current) => ({ ...current, [currentPageHandle ?? '__home']: sections }));
     const slot = page ? resolveCommerceSlot(page.handle) : undefined;
-    const special = page && (/^(blog|article):/.test(page.handle) || page.handle === 'password');
+    const special = page && (/^(blog|article):/.test(page.handle) || page.handle === 'password' || isPageLayoutKey(page.handle));
     const fallbackKey = slot?.templateId ? slot.type + ':' + slot.position : '';
     const target = page && (slot || special) ? sectionsByPage[page.handle] ?? (sectionsByPage[fallbackKey] ?? []).map(section => copySection(section, section.type + '-' + crypto.randomUUID())) : page ? sectionsByPage[page.handle] ?? createContentPageSections(page.title, contentPages.find((item) => item.handle === page.handle)?.body ?? '')
       : sectionsByPage.__home ?? initialSections ?? createDefaultStorefrontSections(headline, description);
@@ -498,9 +512,20 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     const slot = resolveCommerceSlot(path);
     if (slot || /^(blog|article):/.test(path) || path === 'password') { selectPage({ handle: path, title }); setPagePickerOpen(false); return; }
     if (path === '') { selectPage(null); setPagePickerOpen(false); return; }
-    const contentPage = contentPages.find((page) => path === `/pages/${page.handle}`);
+    const info = getStorefrontInfoPage(path);
+    const contentPage = contentPages.find(page => path === `/pages/${page.handle}` || (info?.kind === 'page' && info.handle === page.handle && page.published));
     if (contentPage) { selectPage(contentPage); setPagePickerOpen(false); return; }
-    setToolsOpen(false); setPreviewPath(path); setPreviewQuery(Object.fromEntries(new URLSearchParams(query.slice(0, 2048)))); setCurrentPageTitle(title); setPagePickerOpen(false); setPanel('sections'); setNotice('Previewing draft storefront');
+    const keepPosition = path === previewPath && currentPageHandle === pageLayoutForPath(path, studio, 'after');
+    selectPage({ handle: pageLayoutForPath(path, studio, keepPosition ? 'after' : 'before'), title });
+    setPreviewPath(path);
+    setPreviewQuery(Object.fromEntries(new URLSearchParams(query.slice(0, 2048))));
+    setPagePickerOpen(false);
+  }
+  function selectPagePosition(position: PagePosition) {
+    if (!previewPath) return;
+    selectPage({ handle: pageLayoutForPath(previewPath, studio, position), title: currentPageTitle });
+    setPreviewPath(previewPath);
+    setToolsOpen(true);
   }
   const contextProduct = commerceSlot?.type === 'product' ? products.find(product => product.id === contextId) ?? products[0] : undefined;
   const draftProductItem = previewPath?.startsWith('/products/') ? products.find(product => previewPath === `/products/${product.id}`) : undefined;
@@ -531,21 +556,33 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   const contentBlog = studio.blogs.find(item => currentPageHandle === 'blog:' + item.handle || currentPageHandle === 'article:' + item.handle);
   const blogArticles = contentPages.filter(page => contentBlog?.posts.includes(page.handle));
   const articlePreview = currentPageHandle?.startsWith('article:') ? blogArticles.find(page => page.handle === contextId) ?? blogArticles[0] : undefined;
+  const sourceProduct = draftProductItem ?? contextProduct;
+  const sourceCollection = draftCollection ?? contextCollection;
   const sourceValues = {
-    ...storefrontMetafieldValues(studio, { product: contextProduct?.id, collection: contextCollection?.handle, page: articlePreview?.handle ?? currentPageHandle ?? undefined }),
-    ...(contextProduct ? { 'product.title': contextProduct.title, 'product.image': contextProduct.image ?? '', 'product.price': contextProduct.priceCents ?? '' } : {}),
-    ...(contextCollection ? { 'collection.title': contextCollection.title } : {}),
+    ...storefrontMetafieldValues(studio, { product: sourceProduct?.id, collection: sourceCollection?.handle, page: articlePreview?.handle ?? currentPageHandle ?? undefined }),
+    ...(sourceProduct ? { 'product.title': sourceProduct.title, 'product.image': sourceProduct.image ?? '', 'product.price': sourceProduct.priceCents ?? '' } : {}),
+    ...(sourceCollection ? { 'collection.title': sourceCollection.title } : {}),
     ...(currentPageHandle && !commerceSlot ? { 'page.title': currentPageTitle } : {}),
   };
-  const cartTemplateSections = (position: 'before' | 'after') => {
-    const key = `cart:${position}`;
-    return (currentPageHandle === key ? sections : sectionsByPage[key] ?? []).filter(section => sectionZone(section) === 'template');
-  };
-  const cartBefore = draftCartPreview ? cartTemplateSections('before') : [];
+  function pageTemplateSections(position: PagePosition) {
+    if (!previewPath) return [];
+    const key = pageLayoutForPath(previewPath, studio, position);
+    const slot = resolveCommerceSlot(key);
+    const fallback = slot?.templateId ? sectionsByPage[slot.type + ':' + position] : undefined;
+    return (currentPageHandle === key ? sections : sectionsByPage[key] ?? fallback ?? [])
+      .filter(section => sectionZone(section) === 'template');
+  }
+  const beforePage = pageTemplateSections('before');
+  const afterPage = pageTemplateSections('after');
+  const activePresentationKey = currentPageHandle && (previewPath || commerceSlot || /^(blog|article):/.test(currentPageHandle) || currentPageHandle === 'password')
+    ? presentationKey(currentPageHandle) : undefined;
+  const activePresentation = activePresentationKey ? pagePresentation[activePresentationKey] ?? pagePresentation[activePresentationKey.split(':custom:')[0]!] : undefined;
+  const editingAfterPage = previewPath && currentPageHandle === pageLayoutForPath(previewPath, studio, 'after');
   const infoPage = previewPath ? getStorefrontInfoPage(previewPath) : undefined;
   const previewState: ThemePreviewState = {
-    sections: draftCartPreview ? withSharedSections([...cartBefore, ...cartTemplateSections('after')], sections) : sections,
-    cartPageSplit: draftCartPreview ? sections.filter(section => sectionZone(section) === 'header').length + cartBefore.length : undefined,
+    sections: previewPath ? withSharedSections([...beforePage, ...afterPage], sections) : sections,
+    nativePageSplit: previewPath ? sections.filter(section => sectionZone(section) === 'header').length + beforePage.length : undefined,
+    presentation: activePresentation,
     draftPage: previewPath ? { path: previewPath, title: currentPageTitle, query: previewQuery } : undefined,
     draftProduct: draftProductItem ? (previewProductId ? (previewProduct?.id === previewProductId ? previewProduct.detail : undefined) : null) : null,
     merchantProductId: previewProductId,
@@ -561,11 +598,11 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       : contentBlog ? { title: articlePreview?.title ?? contentBlog.name, body: articlePreview?.body, entries: articlePreview ? undefined : blogArticles.map(article => ({
         title: article.title, href: `/shop/${encodeURIComponent(storeSlug)}/blogs/${contentBlog.handle}/${article.handle}`,
       })) } : undefined,
-    commerce: commerceSlot ? {
+    commerce: commerceSlot && !previewPath ? {
       type: commerceSlot.type, position: commerceSlot.position,
       product: previewProduct && previewProduct.id === previewProductId ? previewProduct.detail : undefined,
       contextName: contextProduct?.title ?? contextCollection?.title,
-    } : undefined, interactive: inspectorEnabled && !fullPreview && !previewPath, selectedId, selectedElement: element, selectedBlockId,
+    } : undefined, interactive: inspectorEnabled && !fullPreview, selectedId, selectedElement: element, selectedBlockId,
   };
   const pageDestinations = [
     { title: 'Homepage', path: '' }, { title: 'All products', path: '/products' }, { title: 'All collections', path: '/collections' },
@@ -586,7 +623,8 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     { title: 'Collections', path: '/collections', icon: 'Collections' }, ...collections.map((item) => ({ title: item.title, path: `/collections/${item.handle}`, icon: 'Collection' })),
     ...contentPages.map((item) => ({ title: item.title, path: `/pages/${item.handle}`, icon: item.published ? 'Page' : 'Draft page' })),
     { title: 'Shopping bag', path: '/cart', icon: 'Cart' }, { title: 'Checkout', path: '/checkout', icon: 'Checkout' },
-    { title: '404 page', path: '/preview-page-not-found', icon: 'Preview' }, { title: 'Shipping', path: '/shipping', icon: 'Checkout' }, { title: 'Search', path: '/search', icon: 'Page' },
+    { title: '404 page', path: '/preview-page-not-found', icon: 'Edit template' }, { title: 'Shipping', path: '/shipping', icon: 'Checkout' }, { title: 'Search', path: '/search', icon: 'Page' },
+    ...['/about', '/faq', '/contact', '/privacy', '/returns', '/terms'].map(path => ({ title: getStorefrontInfoPage(path)!.title, path, icon: 'Store information' })),
     ...policies.map((item) => ({ title: item.title, path: `/policies/${item.handle}`, icon: 'Policy' })),
   ];
   const openInitialPreview = useEffectEvent((path: string) => {
@@ -602,7 +640,14 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     }
     if (event.data.type === 'select' && inspectorEnabled && !fullPreview) {
       const section = sections.find(item => item.id === event.data.id);
-      if (!section) return;
+      if (!section) {
+        const position = beforePage.some(item => item.id === event.data.id) ? 'before' : afterPage.some(item => item.id === event.data.id) ? 'after' : null;
+        if (!position) return;
+        selectPagePosition(position);
+        setSelectedId(event.data.id);
+        setSidebarCollapsed(false);
+        return;
+      }
       setSelectedId(section.id);
       inspectElement(editableElements(section.type).find(key => key === event.data.element));
       if (section.blocks?.some(block => block.id === event.data.blockId)) setSelectedBlockId(event.data.blockId);
@@ -643,7 +688,12 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     }
     if (event.data.type === 'insert') {
       const design = availableDesigns.find(item => item.id === event.data.id);
-      if (design && Number.isInteger(event.data.position)) addDesign(design, event.data.position);
+      if (design && Number.isInteger(event.data.position)) {
+        const position = previewPath
+          ? Math.min(event.data.position, sections.length + beforePage.length + afterPage.length) - (editingAfterPage ? beforePage.length : 0)
+          : event.data.position;
+        addDesign(design, position);
+      }
     }
   });
   useEffect(() => {
@@ -832,7 +882,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       setPanel('add');
     }}>Start with a blank canvas</button>}
     <p className="text-xs leading-5 text-[#7b7b7b]">Select a section to edit it. Drag sections or use the arrows to change their order.</p>
-    {(['header', 'template', 'footer'] as const).map(zone => <section key={zone} className="space-y-2">
+    {(['header', 'template', 'footer'] as const).filter(zone => !checkoutPage || zone === 'template').map(zone => <section key={zone} className="space-y-2">
       <h3 className="text-xs font-semibold text-[#595653]">{zone === 'header' ? 'Header' : zone === 'footer' ? 'Footer' : 'Template'}</h3>
       <ol className="space-y-1.5">{sections.map((section, index) => {
       if (sectionZone(section) !== zone) return null;
@@ -867,7 +917,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     })}</ol></section>)}
   </div>;
 
-  const showProperties = panel === 'sections' && !previewPath && Boolean(selected);
+  const showProperties = panel === 'sections' && Boolean(selected);
   const uploads = <>
     {imageUpload && selected?.type === 'hero' && <div className="mt-5">{imageUpload}</div>}
     {logoUpload && selected?.type === 'header' && <div className="mt-5">{logoUpload}</div>}
@@ -884,7 +934,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       <span role="status" className="hidden max-w-44 truncate text-xs text-white/75 xl:block">{isPending ? 'Saving…' : notice || (saved ? 'Saved draft' : 'Unsaved changes')}</span>
       <span className="hidden rounded border border-white/25 px-2 py-1 text-xs lg:inline">{saved && publishedVersion === editorVersion ? 'Live' : 'Draft'}</span>
       <div className="ssc-preview-tools flex items-center gap-1">
-      <button type="button" aria-label="Select elements in preview" aria-pressed={inspectorEnabled && !fullPreview} disabled={Boolean(previewPath) || fullPreview} onClick={() => setInspectorEnabled(value => !value)} className="grid size-8 place-items-center rounded hover:bg-white/10 aria-pressed:bg-white/20 disabled:opacity-40"><MousePointer2 size={16}/></button>
+      <button type="button" aria-label="Select elements in preview" aria-pressed={inspectorEnabled && !fullPreview} disabled={fullPreview} onClick={() => setInspectorEnabled(value => !value)} className="grid size-8 place-items-center rounded hover:bg-white/10 aria-pressed:bg-white/20 disabled:opacity-40"><MousePointer2 size={16}/></button>
       <button type="button" aria-label={fullPreview ? 'Exit fullscreen preview' : 'Fullscreen preview'} aria-pressed={fullPreview} onClick={() => setFullPreview(value => !value)} className="grid size-8 place-items-center rounded hover:bg-white/10">{fullPreview ? <Minimize size={16}/> : <Maximize size={16}/>}</button>
       <details className="relative">
         <summary aria-label="Editor actions" className="grid size-8 cursor-pointer list-none place-items-center rounded hover:bg-white/10"><MoreHorizontal size={19}/></summary>
@@ -928,26 +978,28 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       <aside id="editor-panel" aria-label="Editor settings" className="ssc-editor-sidebar z-10 w-[min(350px,34vw)] shrink-0 overflow-y-auto border-r border-[#e5e1de] bg-[#fbfaf9] px-4 py-5">
         <button type="button" className="ssc-close-panel float-right grid size-11 place-items-center rounded-lg bg-white" aria-label="Close panel" onClick={() => { setToolsOpen(false); setSidebarCollapsed(true); }}><X size={18}/></button>
         <div className="mb-5"><h1 className="text-[19px] font-semibold tracking-tight">{panel === 'sections' ? selected ? 'Edit section' : 'Edit store' : panel === 'add' ? 'Elements' : panel === 'theme' ? 'Theme' : panel === 'pages' ? 'Pages' : panel === 'apps' ? 'Apps' : panel === 'filters' ? 'Catalog filters' : panel === 'studio' ? 'Theme content' : panel === 'cart' ? 'Cart' : panel === 'history' ? 'Version history' : 'Settings'}</h1><p className="mt-1 text-xs leading-5 text-[#717477]">{panel === 'filters' ? 'Choose the filter layout and options shown on product and collection pages.' : panel === 'sections' ? 'Select, arrange, and customize your storefront sections.' : 'Manage your online store.'}</p></div>
-        {panel === 'sections' && previewPath && <section className="space-y-3 rounded-xl border border-[#e5e1de] bg-white p-4">
-          <div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-[#a6563c]">Storefront preview</p><h2 className="mt-1 text-base font-semibold">{currentPageTitle}</h2><p className="mt-2 text-xs leading-5 text-[#717477]">{'This preview uses your saved and unsaved draft theme settings.'}</p></div>
-          <button type="button" onClick={() => { setPreviewPath(null); setSelectedId(sections.find((item) => item.type === 'header')?.id ?? null); setPanel('sections'); }} className="w-full rounded-lg bg-[#ff9a7a] px-3 py-2.5 text-xs font-semibold">Customize shared header and menu</button>
-          <button type="button" onClick={() => setPanel('cart')} className="w-full rounded-lg border border-[#e5e1de] px-3 py-2.5 text-xs font-medium">Edit cart behavior</button>
-          {previewPath.startsWith('/products') && <Link href="/products" className="block rounded-lg border border-[#e5e1de] px-3 py-2.5 text-center text-xs font-medium">Manage products</Link>}
-          {previewPath.startsWith('/collections') && <Link href="/collections" className="block rounded-lg border border-[#e5e1de] px-3 py-2.5 text-center text-xs font-medium">Manage collections</Link>}
-          <button type="button" onClick={() => setPagePickerOpen(true)} className="w-full rounded-lg border border-[#e5e1de] px-3 py-2.5 text-xs font-medium">Switch page</button>
-          <p className="border-t border-[#f0eeec] pt-3 text-[10px] leading-4 text-[#888]">Catalog content is managed in Products and Collections. Shared theme settings and navigation edits apply across your storefront.</p>
-        </section>}
-        {panel === 'sections' && !previewPath && <>
+        {panel === 'sections' && activePresentationKey && <div className="mb-4 space-y-3">
+          {previewPath && <div className="grid grid-cols-2 gap-1 rounded-lg border border-[#e5e1de] bg-white p-1" aria-label="Section placement">
+            {(['before', 'after'] as const).map(position => <button key={position} type="button"
+              aria-pressed={currentPageHandle === pageLayoutForPath(previewPath, studio, position)}
+              className="rounded-md px-2 py-2 text-xs font-medium aria-pressed:bg-[#fff1ec] aria-pressed:text-[#8e442f]"
+              onClick={() => selectPagePosition(position)}>{position === 'before' ? 'Above page content' : 'Below page content'}</button>)}
+          </div>}
+          {checkoutPage && <Link href="/settings/checkout" className="block rounded-lg border border-[#e5e1de] bg-white px-3 py-2 text-xs font-medium underline-offset-4 hover:underline">Manage checkout fields and payment flow</Link>}
+          <PageAppearanceFields key={activePresentationKey} value={activePresentation} schemes={appearance.colorSchemes} product={commerceSlot?.type === 'product'}
+            catalog={Boolean(previewPath && /^\/(products$|collections\/|search$)/.test(previewPath)) || commerceSlot?.type === 'collection'}
+            onChange={value => changePagePresentation(activePresentationKey, value)}/>
+        </div>}
+        {panel === 'sections' && <>
           <div className={showProperties ? 'hidden xl:block' : undefined}>{sectionTree}</div>
           {showProperties && <div className="xl:hidden">{propertyPanel}{uploads}</div>}
         </>}
-        {panel === 'add' && (previewPath ? <p className="text-sm">Choose the homepage or a content page to add elements.</p>
-          : <ElementLibrary onRemove={id => changeLibrary(library.filter(item => item.id !== id))} available={availableDesigns} sections={sections} onInsert={addDesign} onBack={() => setPanel('sections')}
+        {panel === 'add' && <ElementLibrary onRemove={id => changeLibrary(library.filter(item => item.id !== id))} available={availableDesigns} sections={sections} onInsert={addDesign} onBack={() => setPanel('sections')}
             preview={design => <StorefrontCanvas embedded sections={[design.saved ?? { id: 'preview', type: design.type, enabled: true, settings: design.settings }]}
               storeName={storeName} products={products} collections={collections} pages={pages}
               policies={policyLinks.filter(item => item.visible)} menuItems={headerMenuItems}
               contact={contact} base={'/shop/' + encodeURIComponent(storeSlug)} theme={designValue.split(':')[0]}
-              themeLayout={designValue.split(':')[1]} appearance={appearance} interactive />}/>)}
+              themeLayout={designValue.split(':')[1]} appearance={appearance} interactive />}/>}
         {panel === 'theme' && <div className="space-y-3"><div className="rounded-xl border border-[#e5e1de] bg-white p-4"><p className="text-xs text-[#777]">Storefront theme</p><label className="mt-2 block text-xs font-medium">Pretty N’ Pink layout<select value={designValue} onChange={(event) => changeDesign(event.target.value)} className={fieldClass}>{fashionLayouts.map((layout) => <option key={layout.value} value={`fashion-snapshop:${layout.value}`}>{layout.label}</option>)}</select></label><p className="mt-2 text-xs leading-5 text-[#777]">Pretty N’ Pink runs on the shared SnapShop storefront engine. Its sections, catalog, product pages, cart and checkout use the same platform services.</p><div className="mt-4 space-y-3">
           {appearanceGroups.map(group => <details key={group.name} className="rounded-lg border border-[#e5e1de] bg-white p-3" open={group.name === 'Typography' || undefined}>
             <summary className="cursor-pointer text-sm font-semibold">{group.name}</summary>
@@ -957,7 +1009,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
           </details>)}
         </div>{selectedManifest && <p className="mt-2 text-[11px] font-semibold text-[#7c4d3d]">{selectedManifest.features.join(' · ')}</p>}<button type="button" onClick={saveDraft} disabled={isPending || (!designDirty && saved)} className="mt-3 w-full rounded-lg bg-[#ff9a7a] px-3 py-2 text-sm font-semibold disabled:opacity-45">Save theme settings</button></div>{customCodeActive && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Published Liquid or CSS overrides the visual section renderer on the live storefront. Review the theme code before publishing these layout changes.</p>}<Link href="/online-store/code" className="block rounded-lg border border-[#ddd9d6] bg-white px-3 py-2 text-center text-sm font-medium">Edit theme code</Link></div>}
         {panel === 'theme' && <section className="ssc-appearance-card rounded-xl p-4"><div><h2 className="text-sm font-semibold">Header design</h2><p className="mt-1 text-[11px] leading-4 text-[#777]">Choose how your shared storefront header is arranged on every shopping page.</p></div><button type="button" onClick={openAnnouncementSettings} className="mt-3 w-full rounded-lg border border-[#e5e1de] bg-white px-3 py-2.5 text-left text-xs font-semibold hover:bg-[#fff7f4]">{sections.some((section) => section.type === 'announcement') ? 'Edit announcement bar' : 'Add announcement bar'}<span className="mt-1 block text-[10px] font-normal text-[#777]">Announcement text, colors, alignment, and scrolling</span></button><label className="mt-3 block text-xs font-medium">Desktop layout<select value={appearance.headerLayout} onChange={(event) => changeAppearance('headerLayout', event.target.value as StorefrontAppearance['headerLayout'])} className={fieldClass}><option value="logo-left">Logo left</option><option value="logo-center">Logo centered</option><option value="stacked">Logo above navigation</option></select></label><label className="mt-3 block text-xs font-medium">Header height <span className="float-right text-[#777]">{appearance.headerHeight}px</span><input type="range" min="56" max="104" step="4" value={appearance.headerHeight} onChange={(event) => changeAppearance('headerHeight', Number(event.target.value))} className="ssc-editor-range mt-2 w-full"/></label><div className="mt-3 grid grid-cols-2 gap-2">{([{ key: 'headerBorder', label: 'Bottom border' }, { key: 'showSearch', label: 'Search icon' }, { key: 'showBag', label: 'Shopping bag' }, { key: 'showAccount', label: 'Account icon' }] as const).map(({ key, label }) => <label key={key} className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#e5e1de] bg-white px-3 py-2.5 text-xs font-medium">{label}<input type="checkbox" checked={appearance[key]} onChange={(event) => changeAppearance(key, event.target.checked)} className="size-4 rounded accent-[#ef8a6c]"/></label>)}</div><div className="mt-4 rounded-lg border border-[#e9e3df] bg-white px-3 py-2 text-[10px] leading-4 text-[#777]">Mobile logo alignment and side menu position are edited in the Header section. The selected desktop layout and icon options apply across storefront pages.</div></section>}
-        {panel === 'pages' && <div className="space-y-4"><div><h2 className="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-[#888]">Storefront templates</h2><input role="searchbox" value={pagePickerQuery} onChange={(event) => setPagePickerQuery(event.target.value)} placeholder="Search pages and products" aria-label="Search pages and products" className={fieldClass}/><div className="mt-2 space-y-1">{pagePickerItems.filter((item) => item.title.toLowerCase().includes(pagePickerQuery.toLowerCase())).map((item) => <button key={`${item.path}:${item.title}`} type="button" onClick={() => previewStorePage(item.path, item.title)} className={`block w-full rounded-lg border px-3 py-2.5 text-left text-xs font-medium ${currentPageTitle === item.title ? 'border-[#ed987e] bg-[#fff1ec]' : 'border-[#e5e1de] bg-white hover:bg-gray-50'}`}>{item.title}<span className="mt-1 block text-[10px] font-normal text-[#888]">{item.path ? 'Open page preview' : 'Editable homepage layout'}</span></button>)}</div></div><div className="border-t border-[#e5e1de] pt-3"><h2 className="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-[#888]">Custom content pages</h2><div className="space-y-1">{contentPages.map((page) => <button key={page.handle} type="button" onClick={() => selectPage(page)} className={`block w-full rounded-lg border px-3 py-2.5 text-left text-xs font-medium ${currentPageHandle === page.handle ? 'border-[#ed987e] bg-[#fff1ec]' : 'border-[#e5e1de] bg-white hover:bg-gray-50'}`}>{page.title}<span className="mt-1 block text-[10px] font-normal text-[#888]">{page.published ? 'Published' : 'Draft'} · visual editor</span></button>)}</div></div>
+        {panel === 'pages' && <div className="space-y-4"><div><h2 className="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-[#888]">Storefront templates</h2><input role="searchbox" value={pagePickerQuery} onChange={(event) => setPagePickerQuery(event.target.value)} placeholder="Search pages and products" aria-label="Search pages and products" className={fieldClass}/><div className="mt-2 space-y-1">{pagePickerItems.filter((item) => item.title.toLowerCase().includes(pagePickerQuery.toLowerCase())).map((item) => <button key={`${item.path}:${item.title}`} type="button" onClick={() => previewStorePage(item.path, item.title)} className={`block w-full rounded-lg border px-3 py-2.5 text-left text-xs font-medium ${currentPageTitle === item.title ? 'border-[#ed987e] bg-[#fff1ec]' : 'border-[#e5e1de] bg-white hover:bg-gray-50'}`}>{item.title}<span className="mt-1 block text-[10px] font-normal text-[#888]">{item.path ? 'Edit page template' : 'Editable homepage layout'}</span></button>)}</div></div><div className="border-t border-[#e5e1de] pt-3"><h2 className="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-[#888]">Custom content pages</h2><div className="space-y-1">{contentPages.map((page) => <button key={page.handle} type="button" onClick={() => selectPage(page)} className={`block w-full rounded-lg border px-3 py-2.5 text-left text-xs font-medium ${currentPageHandle === page.handle ? 'border-[#ed987e] bg-[#fff1ec]' : 'border-[#e5e1de] bg-white hover:bg-gray-50'}`}>{page.title}<span className="mt-1 block text-[10px] font-normal text-[#888]">{page.published ? 'Published' : 'Draft'} · visual editor</span></button>)}</div></div>
           {policyLinks.length > 0 && <section className="mt-4 border-t border-[#e5e1de] pt-3"><h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#717477]">Footer policies</h2><div className="space-y-1">{policyLinks.map((policy) => <div key={policy.id} className="flex items-center justify-between rounded-lg border border-[#e5e1de] bg-white px-3 py-2"><span className="min-w-0 truncate text-sm">{policy.title}</span><button type="button" onClick={() => togglePolicyLink(policy)} disabled={isPending} aria-label={`${policy.visible ? 'Hide' : 'Show'} ${policy.title} in footer`} title={policy.visible ? 'Hide from footer' : 'Show in footer'} className="ml-2 rounded p-1.5 text-[#555] hover:bg-[#f3f1ef] disabled:opacity-50">{policy.visible ? <Eye size={16} /> : <EyeOff size={16} />}</button></div>)}</div><p className="mt-2 text-[11px] text-[#888]">Use the eye to show or hide each published policy link in your storefront footer.</p></section>}
           <Link href="/content" className="mt-3 block rounded-lg border border-[#ddd9d6] bg-white px-3 py-2 text-center text-sm font-medium">Manage content pages</Link><Link href="/settings/policies" className="block rounded-lg border border-[#ddd9d6] bg-white px-3 py-2 text-center text-sm font-medium">Manage policies</Link></div>}
         {panel === 'cart' && <div className="space-y-4">
@@ -1007,7 +1059,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
         {panel === 'settings' && <div className="space-y-2">{[['', 'Store details'], ['brand', 'Brand'], ['domains', 'Domains'], ['policies', 'Policies'], ['locations', 'Locations']].map(([slug, label]) => <Link key={label} href={slug ? `/settings/${slug}` : '/settings'} className="block rounded-lg border border-[#e5e1de] bg-white px-3 py-2.5 text-sm font-medium">{label}</Link>)}</div>}
       </aside>
       {paidWidgetPrompt && <div className="fixed inset-0 z-[130] grid place-items-center bg-[#201713]/45 p-4 backdrop-blur-[3px]" role="presentation" onClick={() => setPaidWidgetPrompt(false)}><section role="dialog" aria-modal="true" aria-labelledby="ratings-plan-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-md rounded-2xl border border-white bg-white p-6 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-[#a94a2e]">Paid plan feature</p><h2 id="ratings-plan-title" className="mt-2 text-xl font-semibold">Add product ratings</h2></div><button type="button" aria-label="Close" onClick={() => setPaidWidgetPrompt(false)} className="rounded-full p-2 text-gray-500 hover:bg-gray-100"><X size={17}/></button></div><p className="mt-3 text-sm leading-6 text-gray-600">The product ratings widget is available on a paid plan. Once enabled, you can edit the rating, review count, and customer review text for product pages.</p><Link href="/billing-plan" className="mt-5 flex justify-center rounded-lg bg-[#FFA07A] px-4 py-3 text-sm font-semibold text-[#3b251d] hover:bg-[#f28d68]">View paid plans</Link><button type="button" onClick={() => setPaidWidgetPrompt(false)} className="mt-2 w-full rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">Got it</button></section></div>}
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#e9e7e5] p-3 md:p-4"><div className="mb-2 flex items-center justify-between px-1 text-xs text-[#66696d]"><span role="status" className="inline-flex min-w-0 items-center gap-1.5"><span className={`size-1.5 rounded-full ${saved ? 'bg-emerald-500' : 'bg-amber-500'}`} />{notice || (previewPath ? 'Draft page preview' : saved ? `Draft v${editorVersion} saved` : 'Previewing unsaved changes')}</span><span className="hidden sm:inline">{viewport[0]!.toUpperCase() + viewport.slice(1)} preview</span></div>{currentPageHandle?.startsWith('article:') && blogArticles.length > 0 && !previewPath && <label className="mb-2 flex items-center gap-2 rounded border border-gray-200 bg-white px-2 text-xs">Preview article<select className="p-2" value={articlePreview?.handle ?? ''} onChange={event => setContextId(event.target.value)}>{blogArticles.map(page => <option key={page.handle} value={page.handle}>{page.title}</option>)}</select></label>}{commerceSlot && !previewPath && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs">
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#e9e7e5] p-3 md:p-4"><div className="mb-2 flex items-center justify-between px-1 text-xs text-[#66696d]"><span role="status" className="inline-flex min-w-0 items-center gap-1.5"><span className={`size-1.5 rounded-full ${saved ? 'bg-emerald-500' : 'bg-amber-500'}`} />{notice || (saved ? `Draft v${editorVersion} saved` : 'Previewing unsaved changes')}</span><span className="hidden sm:inline">{viewport[0]!.toUpperCase() + viewport.slice(1)} preview</span></div>{currentPageHandle?.startsWith('article:') && blogArticles.length > 0 && !previewPath && <label className="mb-2 flex items-center gap-2 rounded border border-gray-200 bg-white px-2 text-xs">Preview article<select className="p-2" value={articlePreview?.handle ?? ''} onChange={event => setContextId(event.target.value)}>{blogArticles.map(page => <option key={page.handle} value={page.handle}>{page.title}</option>)}</select></label>}{commerceSlot && !previewPath && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs">
         {(commerceSlot.type === 'product' || commerceSlot.type === 'collection') && <label className="flex items-center gap-2">Preview with
           <select className="max-w-52 rounded border border-gray-200 bg-white p-1" value={contextProduct?.id ?? contextCollection?.handle ?? ''} onChange={event => setContextId(event.target.value)}>
             {(commerceSlot.type === 'product' ? resources.product : resources.collection)?.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
