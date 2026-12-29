@@ -44,7 +44,7 @@ const marketingPlans = [
 export interface PricingCatalogPlan { id: string; slug: string; name: string; monthly_price_cents: number; annual_price_cents: number; currency: string; features: string[]; store_limit: number | null; staff_limit: number | null; monthly_ai_credits: number | null }
 type PlanCard = { id?: string; slug: string; name: string; audience: string; monthly: number; annual: number; annualTotalCents?: number; currency?: string; description: string; features: string[]; popular?: boolean };
 
-export function PricingPlans({ compact = false, plans: catalogPlans, purchasePath, currentPlanId }: { compact?: boolean; plans?: PricingCatalogPlan[]; purchasePath?: string; currentPlanId?: string }) {
+export function PricingPlans({ compact = false, plans: catalogPlans, purchasePath, currentPlanId, signedIn = false }: { compact?: boolean; plans?: PricingCatalogPlan[]; purchasePath?: string; currentPlanId?: string; signedIn?: boolean }) {
   const [annual, setAnnual] = useState(true);
   const plans: PlanCard[] = catalogPlans ? catalogPlans.map((plan) => {
     const copy = marketingPlans.find((item) => item.slug === plan.slug);
@@ -59,7 +59,7 @@ export function PricingPlans({ compact = false, plans: catalogPlans, purchasePat
       {plans.map((plan, index) => {
         const price = annual ? plan.annual : plan.monthly;
         const isCurrent = Boolean(plan.id && currentPlanId === plan.id);
-        const href = purchasePath && plan.id ? `${purchasePath}?purpose=plan&id=${encodeURIComponent(plan.id)}&interval=${annual ? 'annual' : 'monthly'}` : '/register';
+        const href = purchasePath && plan.id ? `${purchasePath}?purpose=plan&id=${encodeURIComponent(plan.id)}&interval=${annual ? 'annual' : 'monthly'}` : signedIn ? '/billing-plan' : '/register';
         return <article key={plan.slug} className={`${styles.planCard} ${plan.popular ? styles.popularCard : ''}`} style={{ '--card-index': index } as CSSProperties}>
           {isCurrent ? <div className={styles.popularRibbon}>Current plan</div> : plan.popular && <div className={styles.popularRibbon}><Sparkles size={13} fill="currentColor" aria-hidden="true" /> Most popular</div>}
           <div className={styles.planTop}><p className={styles.planAudience}>{plan.audience}</p><h3>{plan.name}</h3><p className={styles.planDescription}>{plan.description}</p></div>
@@ -70,7 +70,7 @@ export function PricingPlans({ compact = false, plans: catalogPlans, purchasePat
             </>}
           </div>
           <Link href={href} className={`${styles.planButton} ${plan.popular ? styles.planButtonPopular : ''}`}>
-            {purchasePath ? isCurrent ? 'Continue with this plan' : 'Choose this plan' : 'Get started'} <ArrowRight size={16} aria-hidden="true" />
+            {purchasePath ? isCurrent ? 'Continue with this plan' : 'Choose this plan' : signedIn ? 'Manage plan' : 'Get started'} <ArrowRight size={16} aria-hidden="true" />
           </Link>
           <div className={styles.featureList}>
             <p>What you can look forward to</p>

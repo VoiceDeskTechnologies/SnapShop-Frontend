@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { PricingPlans, type PricingCatalogPlan } from '@/components/pricing/pricing-plans';
 
-// Let the marketing page be served as static HTML even when the API is waking up.
-export function LandingPricing() {
+// Load pricing independently so the marketing page can render while the API is waking up.
+export function LandingPricing({ signedIn }: { signedIn: boolean }) {
   const [plans, setPlans] = useState<PricingCatalogPlan[] | null>();
   const placeholder = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -31,7 +31,7 @@ export function LandingPricing() {
     };
   }, []);
 
-  if (plans) return <PricingPlans compact plans={plans} />;
+  if (plans) return <PricingPlans compact plans={plans} signedIn={signedIn} />;
   return <p ref={placeholder} role="status" className="text-center text-sm text-gray-600">
     {plans === undefined ? 'Loading plans…' : <>Plan prices are temporarily unavailable. <Link className="underline" href="/pricing">View pricing</Link></>}
   </p>;

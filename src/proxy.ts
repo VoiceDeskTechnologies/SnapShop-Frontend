@@ -52,12 +52,26 @@ export async function proxy(request: NextRequest) {
   }
 
   // The preview shell has no store data. The same-origin editor sends it after the frame loads.
-  if (path === '/api/observability/errors' || path === '/theme-editor-preview' || path === '/' || publicStoreApi || path === '/api/public/plans' || path === '/pricing' || matchesPath(path, PUBLIC_CONTENT) ||
+  if (path === '/api/observability/errors' || path === '/theme-editor-preview' || publicStoreApi || path === '/api/public/plans' || path === '/pricing' || matchesPath(path, PUBLIC_CONTENT) ||
       path.startsWith('/theme-demos/') ||
       path === '/api/auth/account-status' || path === '/api/auth/email-status') return NextResponse.next();
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // Derive landing-page state from this request, never from an incoming client header.
+  function landingResponse(signedIn: boolean, sessionResponse?: NextResponse) {
+    const headers = new Headers(request.headers);
+    headers.set('x-snapshop-landing-signed-in', signedIn ? '1' : '0');
+    const landing = NextResponse.next({ request: { headers } });
+    for (const cookie of sessionResponse?.cookies.getAll() ?? []) landing.cookies.set(cookie);
+    return landing;
+  }
+
+  if (path === '/' && (!supabaseUrl?.trim() || !supabaseKey?.trim() ||
+      !request.cookies.getAll().some(cookie => /^sb-.+-auth-token(?:\.\d+)?$/.test(cookie.name)))) {
+    return landingResponse(false);
+  }
+
   if (!supabaseUrl?.trim() || !supabaseKey?.trim()) {
     if (['/pricing', '/shop/', '/theme-demos/', '/theme-assets/', '/icon.svg'].some((path) => request.nextUrl.pathname.startsWith(path))) return NextResponse.next();
     return new NextResponse('Sign-in is temporarily unavailable. Please try again later.', {
@@ -80,6 +94,8 @@ export async function proxy(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  if (path === '/') return landingResponse(Boolean(user), response);
 
   const isPublic = matchesPath(path, PUBLIC_PATHS);
   if (!user && !isPublic) {

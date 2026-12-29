@@ -5,7 +5,7 @@ import { SnapShopLogo } from '@/components/brand/snapshop-logo';
 
 const linkClass = 'text-sm text-[#d8d1cb] transition hover:text-white';
 
-export function SiteFooter() {
+export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
   return <footer className="border-t border-[#ece5e0] bg-[#24211f] text-white">
     <div className="mx-auto max-w-7xl px-5 py-9 md:px-8 md:py-11">
       <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr] lg:gap-10">
@@ -14,8 +14,8 @@ export function SiteFooter() {
             <SnapShopLogo markClassName="grid size-8 place-items-center rounded-[10px] bg-brand-500 text-brand-foreground" wordmarkClassName="ml-2 text-lg font-extrabold tracking-tight text-white" dotClassName="text-brand-500" />
           </Link>
           <p className="mt-3 max-w-xs text-sm leading-6 text-[#c9c1ba]">Everything you need to build and grow your online store.</p>
-          <Link href="/register" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-500 px-3.5 text-sm font-semibold text-[#272320] transition hover:bg-brand-hover">
-            Get started <ArrowUpRight size={15} aria-hidden="true" />
+          <Link href={signedIn ? '/dashboard' : '/register'} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-500 px-3.5 text-sm font-semibold text-[#272320] transition hover:bg-brand-hover">
+            {signedIn ? 'Dashboard' : 'Get started'} <ArrowUpRight size={15} aria-hidden="true" />
           </Link>
         </div>
 
@@ -32,8 +32,8 @@ export function SiteFooter() {
           <h2 className="text-xs font-semibold uppercase tracking-[.14em] text-[#ffb396]">Support</h2>
           <ul className="mt-3 space-y-2.5">
             <li><Link href="/help" className={linkClass}>Help center</Link></li>
-            <li><Link href="/login?next=%2Fhelp-support%2Fforum" className={linkClass}>Community</Link></li>
-            <li><Link href="/login?next=%2Fhelp-support" className={linkClass}>Contact support</Link></li>
+            <li><Link href={signedIn ? '/help-support/forum' : '/login?next=%2Fhelp-support%2Fforum'} className={linkClass}>Community</Link></li>
+            <li><Link href={signedIn ? '/help-support' : '/login?next=%2Fhelp-support'} className={linkClass}>Contact support</Link></li>
           </ul>
         </nav>
 

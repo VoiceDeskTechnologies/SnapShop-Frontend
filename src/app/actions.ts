@@ -217,11 +217,20 @@ export async function createManualOrder(_: FormState, formData: FormData): Promi
   return { success: `Order #${result.data.order.order_number} created.`, orderNumber: result.data.order.order_number };
 }
 
-export async function signOut() {
+async function clearSession() {
   const supabase = await createSupabaseServer();
   await supabase.auth.signOut();
   (await cookies()).delete(STORE_COOKIE);
+}
+
+export async function signOut() {
+  await clearSession();
   redirect('/login');
+}
+
+export async function signOutToHome() {
+  await clearSession();
+  redirect('/');
 }
 
 export async function switchStore(formData: FormData) {
