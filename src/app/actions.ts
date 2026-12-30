@@ -233,6 +233,13 @@ export async function signOutToHome() {
   redirect('/');
 }
 
+export async function openStoreBillingPortal(): Promise<FormState> {
+  const { store } = await getContext();
+  const response = await api<{ url: string }>(`/stores/${store.id}/billing/stripe/portal`, { method: 'POST' });
+  if (!response.ok || !response.data.url.startsWith('https://billing.stripe.com/')) return { error: 'The Stripe billing portal is unavailable for this store.' };
+  redirect(response.data.url);
+}
+
 export async function switchStore(formData: FormData) {
   const { stores } = await getContext();
   const id = String(formData.get('storeId'));
@@ -240,7 +247,7 @@ export async function switchStore(formData: FormData) {
   if (stores.some((s) => s.id === id)) {
     (await cookies()).set(STORE_COOKIE, id, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 365 });
   }
-  redirect('/dashboard');
+  redirect(formData.get('returnTo') === 'settings' ? '/settings' : '/dashboard');
 }
 
 const storeSchema = z.object({
@@ -583,6 +590,8 @@ export async function savePolicy(_: FormState, formData: FormData): Promise<Form
     ? 'That policy or URL already exists.'
     : `Could not save policy (${res.error}). Check the title, URL and content.` };
   revalidatePath('/settings/policies');
+  const handle = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).safeParse(formData.get('handle'));
+  if (!id && handle.success && formData.has('openPolicy')) redirect('/settings/policies?policy=' + handle.data);
   return { success: 'Draft saved. Publish the saved draft to make it visible.' };
 }
 
@@ -601,6 +610,7 @@ export async function changePolicy(_: FormState, formData: FormData): Promise<Fo
     ? 'Add policy text and replace every template placeholder before publishing.'
     : `Could not ${operation} policy (${res.error}).` };
   revalidatePath('/settings/policies');
+  if (operation === 'delete' && formData.has('returnToPolicies')) redirect('/settings/policies');
   return { success: operation === 'delete' ? 'Policy deleted.' : operation === 'publish' ? 'Saved draft published.' : 'Policy unpublished.' };
 }
 
@@ -760,6 +770,11 @@ export async function setPolicyFooterVisibility(policyId: string, visible: boole
   return { ok: true };
 }
 
+export async function savePolicyVisibility(_: FormState, formData: FormData): Promise<FormState> {
+  const result = await setPolicyFooterVisibility(String(formData.get('policyId')), formData.get('visible') === 'on');
+  return result.ok ? { success: 'Footer visibility saved.' } : { error: result.error ?? 'Could not save footer visibility.' };
+}
+
 export async function createSnapbotConversation(): Promise<{ ok: true; id: string; title: string } | { ok: false; error: string }> {
   const { store } = await getContext();
   const result = await api<{ id: string; title: string }>(`/stores/${store.id}/snapbot/conversations`, { method: 'POST', body: {} });
@@ -845,7 +860,7 @@ export async function verifyDomain(_: FormState, formData: FormData): Promise<Fo
 const shippingZoneSchema = z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1).max(120), countryCodes: z.string().trim(), regions: z.string().trim(), active: z.boolean() });
 const optionalPrice = z.string().refine((v) => !v || toCents(v) !== null, 'Enter a valid amount');
 const optionalInteger = z.preprocess((v) => v === '' ? null : v, z.coerce.number().int().min(0).nullable());
-const rateSchema = z.object({ zoneId: z.string().uuid(), name: z.string().trim().min(1).max(120), rateType: z.enum(['flat', 'free', 'price', 'weight']), price: z.string().refine((v) => toCents(v) !== null, 'Enter a valid amount'), minOrder: optionalPrice, maxOrder: optionalPrice, minWeight: optionalInteger, maxWeight: optionalInteger, deliveryEstimate: z.string().max(200), active: z.boolean() });
+const rateSchema = z.object({ id: z.string().uuid().optional(), zoneId: z.string().uuid(), name: z.string().trim().min(1).max(120), rateType: z.enum(['flat', 'free', 'price', 'weight']), price: z.string().refine((v) => toCents(v) !== null, 'Enter a valid amount'), minOrder: optionalPrice, maxOrder: optionalPrice, minWeight: optionalInteger, maxWeight: optionalInteger, deliveryEstimate: z.string().max(200), active: z.boolean() });
 
 export async function saveShippingZone(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = shippingZoneSchema.safeParse({ id: formData.get('id') || undefined, name: formData.get('name'), countryCodes: formData.get('countryCodes'), regions: formData.get('regions'), active: formData.get('active') === 'on' });
@@ -857,21 +872,34 @@ export async function saveShippingZone(_: FormState, formData: FormData): Promis
   revalidatePath('/settings/shipping'); return { success: 'Shipping zone saved.' };
 }
 
-export async function deleteShippingRecord(formData: FormData) {
+async function removeShippingRecord(formData: FormData) {
   const kind = z.enum(['zones', 'rates', 'packages']).parse(formData.get('kind'));
   const id = z.string().uuid().parse(formData.get('id'));
   const { store } = await getContext();
-  await api(`/stores/${store.id}/shipping/${kind}/${id}`, { method: 'DELETE' });
+  return api(`/stores/${store.id}/shipping/${kind}/${id}`, { method: 'DELETE' });
+}
+
+export async function deleteShippingRecord(formData: FormData) {
+  await removeShippingRecord(formData);
   revalidatePath('/settings/shipping');
 }
 
+export async function deleteShippingDetail(_: FormState, formData: FormData): Promise<FormState> {
+  const result = await removeShippingRecord(formData);
+  if (!result.ok) return { error: 'Could not remove this shipping record.' };
+  revalidatePath('/settings/shipping');
+  const zone = z.string().uuid().safeParse(formData.get('returnToZone'));
+  redirect(zone.success ? '/settings/shipping?zone=' + zone.data : '/settings/shipping');
+}
+
 export async function saveShippingRate(_: FormState, formData: FormData): Promise<FormState> {
-  const parsed = rateSchema.safeParse({ zoneId: formData.get('zoneId'), name: formData.get('name'), rateType: formData.get('rateType'), price: formData.get('price'), minOrder: formData.get('minOrder') ?? '', maxOrder: formData.get('maxOrder') ?? '', minWeight: formData.get('minWeight') ?? '', maxWeight: formData.get('maxWeight') ?? '', deliveryEstimate: formData.get('deliveryEstimate'), active: formData.get('active') === 'on' });
+  const parsed = rateSchema.safeParse({ id: formData.get('rateId') || undefined, zoneId: formData.get('zoneId'), name: formData.get('name'), rateType: formData.get('rateType'), price: formData.get('price'), minOrder: formData.get('minOrder') ?? '', maxOrder: formData.get('maxOrder') ?? '', minWeight: formData.get('minWeight') ?? '', maxWeight: formData.get('maxWeight') ?? '', deliveryEstimate: formData.get('deliveryEstimate'), active: formData.get('active') === 'on' });
   if (!parsed.success) return { error: 'Check the rate details and amount.' };
   const { store } = await getContext(); const v = parsed.data;
-  const res = await api(`/stores/${store.id}/shipping/zones/${v.zoneId}/rates`, { method: 'POST', body: { name: v.name, rateType: v.rateType, priceCents: v.rateType === 'free' ? 0 : toCents(v.price), minOrderCents: v.minOrder ? toCents(v.minOrder) : null, maxOrderCents: v.maxOrder ? toCents(v.maxOrder) : null, minWeightGrams: v.minWeight, maxWeightGrams: v.maxWeight, deliveryEstimate: v.deliveryEstimate, active: v.active } });
+  const path = v.id ? `rates/${v.id}` : `zones/${v.zoneId}/rates`;
+  const res = await api(`/stores/${store.id}/shipping/${path}`, { method: v.id ? 'PUT' : 'POST', body: { name: v.name, rateType: v.rateType, priceCents: v.rateType === 'free' ? 0 : toCents(v.price), minOrderCents: v.minOrder ? toCents(v.minOrder) : null, maxOrderCents: v.maxOrder ? toCents(v.maxOrder) : null, minWeightGrams: v.minWeight, maxWeightGrams: v.maxWeight, deliveryEstimate: v.deliveryEstimate, active: v.active } });
   if (!res.ok) return { error: `Could not save rate (${res.error}).` };
-  revalidatePath('/settings/shipping'); return { success: 'Shipping rate added.' };
+  revalidatePath('/settings/shipping'); return { success: v.id ? 'Shipping rate saved.' : 'Shipping rate added.' };
 }
 
 export async function createShippingPackage(_: FormState, formData: FormData): Promise<FormState> {

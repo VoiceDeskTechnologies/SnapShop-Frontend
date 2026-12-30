@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowUpRight, CircleHelp, Clock3, Settings2 } from 'lucide-react';
 import { siFedex, siPaypal, siStripe, siUps, siUsps, type SimpleIcon } from 'simple-icons';
+import { MerchantBilling } from '@/components/billing/merchant-billing';
 import { saveStoreSettings } from '@/app/actions';
 import { ActionForm } from '@/components/action-form';
 import { Badge, Card, ErrorState, PageHeader, describeApiError } from '@/components/ui/ui';
@@ -91,7 +92,7 @@ function providerLogoKey(key: string) {
   return '';
 }
 
-export default async function StoreSettingsSectionPage({ params }: { params: Promise<{ section: string }> }) {
+export default async function StoreSettingsSectionPage({ params, searchParams }: { params: Promise<{ section: string }>; searchParams: Promise<{ invoice?: string }> }) {
   const { section: routeSection } = await params;
   const key = routeSection === 'payments-configuration' ? 'payments' : routeSection === 'shipping-configuration' ? 'shipping' : routeSection;
   const section = SETTINGS_SECTIONS[key];
@@ -105,6 +106,7 @@ export default async function StoreSettingsSectionPage({ params }: { params: Pro
   return <div className="space-y-5">
     <PageHeader title={section.title} description={section.description}
       actions={<Link href="/settings" className="text-sm font-medium text-brand-700 hover:underline">All settings</Link>} />
+    {key === 'billing' && <MerchantBilling storeId={store.id} query={(await searchParams).invoice}/>}
     <Card className="!border-gray-200 !p-0">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 px-5 py-4">
         <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><Settings2 className="size-5" aria-hidden="true" /></span><div><p className="text-sm font-semibold text-gray-900">{store.name}</p><p className="text-xs text-gray-500">{store.slug}</p></div></div>

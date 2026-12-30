@@ -1,15 +1,17 @@
+import { PolicyCopy } from '@/components/storefront/policy-copy';
 import Link from 'next/link';
-import { changePolicy, savePolicy } from '@/app/actions';
+import { changePolicy, savePolicy, savePolicyVisibility } from '@/app/actions';
+import { SettingSection, SettingRow, SettingsBack, SettingsNotice } from '@/components/settings/setting-section';
 import { ActionForm } from '@/components/action-form';
 import { PolicyTextEditor } from '@/components/settings/policy-text-editor';
-import { Card, ErrorState, Field, PageHeader, describeApiError } from '@/components/ui/ui';
+import { ErrorState, Field, PageHeader, describeApiError } from '@/components/ui/ui';
 import { api } from '@/lib/api';
 import { getStorefrontUrl } from '@/lib/storefront-url';
 import { getContext } from '@/lib/session';
-import { BadgeCheck, FileText, ShieldCheck, Truck } from 'lucide-react';
+import { FileText, ShieldCheck, Truck } from 'lucide-react';
 
 type StandardKind = 'refund' | 'privacy' | 'terms' | 'shipping' | 'contact';
-interface Policy { id:string; kind:StandardKind|'custom'; handle:string; title:string; body:string; published_at:string|null; updated_at:string }
+interface Policy { id:string; kind:StandardKind|'custom'; handle:string; title:string; body:string; published_at:string|null;show_in_footer:boolean; updated_at:string }
 interface PolicyTemplate { kind:StandardKind; title:string; handle:string; intro:string; template:(store:StoreInfo)=>string; icon:typeof FileText }
 interface StoreInfo { name:string; slug:string; currency:string; country:string|null; locale:string; contactEmail:string|null; phone:string|null; address:string|null }
 
@@ -22,26 +24,64 @@ const templates:PolicyTemplate[]=[
 ];
 function site(s:StoreInfo){return getStorefrontUrl(s.slug);}
 
-function PolicyEditor({policy,canWrite,storeSlug,storefrontPublished,template}:{policy:Policy;canWrite:boolean;storeSlug:string;storefrontPublished:boolean;template?:string}) {
- return <details className="group rounded-xl border border-gray-200 bg-white open:shadow-sm"><summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-5 py-4"><span className="grid size-10 place-items-center rounded-lg bg-[#fff2ec] text-[#be6449]"><FileText size={18}/></span><span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900">{policy.title}</span><span className="mt-0.5 block truncate text-xs text-gray-500">/policies/{policy.handle} · Updated {new Date(policy.updated_at).toLocaleDateString()}</span></span><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${policy.published_at?'bg-green-50 text-green-800':'bg-gray-100 text-gray-700'}`}>{policy.published_at?'Published':'Draft'}</span><span className="ml-1 text-gray-400 transition group-open:rotate-180">⌄</span></summary><div className="border-t border-gray-100 p-5">
-  <p className="mb-4 text-sm text-gray-500">Storefront URL: /shop/{storeSlug}/policies/{policy.handle} {policy.published_at&&(storefrontPublished?<Link className="ml-2 text-brand-700 underline" href={`/shop/${encodeURIComponent(storeSlug)}/policies/${encodeURIComponent(policy.handle)}`}>View published policy</Link>:<span> · Publish the storefront to make it public.</span>)}</p>
-  {canWrite?<><ActionForm action={savePolicy} submitLabel="Save" resetOnSuccess={false}><input type="hidden" name="policyId" value={policy.id}/><Field label="Policy title" name="title" defaultValue={policy.title} maxLength={120} required/><label className="mt-4 block text-sm font-medium">Policy content<PolicyTextEditor key={`${policy.id}-${policy.updated_at}`} initialText={policy.body} template={template} rows={18}/></label></ActionForm><p className="mt-3 text-xs leading-5 text-gray-500">Policy drafts are editable. Confirm the wording matches your operations and applicable consumer/privacy requirements before publishing.</p><div className="mt-4 flex flex-wrap gap-2">{(['publish',...(policy.published_at?['unpublish']:[]),'delete'] as const).map(operation=><ActionForm key={`${operation}-${policy.updated_at}`} action={changePolicy} confirmMessage={operation==='delete'?`Delete “${policy.title}” and its published version? This cannot be undone.`:undefined} submitLabel={operation==='publish'?'Publish':operation==='unpublish'?'Unpublish':'Delete'}><input type="hidden" name="policyId" value={policy.id}/><input type="hidden" name="operation" value={operation}/></ActionForm>)}</div></>:<p className="text-sm text-gray-500">You can view policies but do not have permission to change them.</p>}
- </div></details>
-}
-
-export default async function PoliciesPage(){
+export default async function PoliciesPage({ searchParams }: { searchParams: Promise<{ policy?: string; create?: string }> }) {
+ const { policy: handle, create } = await searchParams;
  const {store}=await getContext();
  const [res,info,contact]=await Promise.all([api<{items:Policy[];storefrontPublished:boolean}>(`/stores/${store.id}/policies`),api<{store:{name:string;slug:string;currency:string;country:string|null;locale:string;permissions?:string[]};permissions:string[]}>(`/stores/${store.id}`),api<{contact:{email:string|null;phone:string|null;address:string|null}}>(`/stores/${store.id}/settings/contact`)]);
  if(!res.ok)return <ErrorState message={describeApiError(res.status,res.error)}/>; if(!info.ok)return <ErrorState message={describeApiError(info.status,info.error)}/>;
  const canWrite=info.data.permissions.includes('settings:write'); const c=contact.ok?contact.data.contact:{email:null,phone:null,address:null};
  const storeInfo:StoreInfo={name:info.data.store.name,slug:info.data.store.slug,currency:info.data.store.currency,country:info.data.store.country,locale:info.data.store.locale,contactEmail:c.email,phone:c.phone,address:c.address};
- const custom=res.data.items.filter(p=>p.kind==='custom'); const statusCount=res.data.items.filter(p=>p.published_at).length;
- return <><PageHeader title="Policies" description="Create and publish the policies customers can read from your storefront."/>
-  <div className="mb-5 grid gap-4 lg:grid-cols-[1fr_auto]"><Card className="!p-0 overflow-hidden"><div className="flex items-start gap-4 bg-gradient-to-r from-[#fff3ed] to-white p-5"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-[#bd6045] shadow-sm"><ShieldCheck size={21}/></span><div><h2 className="font-semibold text-gray-900">Your store’s customer policies</h2><p className="mt-1 max-w-3xl text-sm leading-6 text-gray-600">Start from complete drafts prepared with {store.name}’s saved contact details, store URL, country and currency. Open a policy to edit, save and publish it. Published links can appear in your storefront footer.</p><p className="mt-2 text-xs text-gray-500">Review business rules and local requirements before publishing. These drafts are not legal advice.</p></div></div></Card><Card className="flex min-w-44 items-center gap-3"><span className="grid size-10 place-items-center rounded-lg bg-green-50 text-green-700"><BadgeCheck size={19}/></span><div><p className="text-xs text-gray-500">Published policies</p><p className="text-xl font-semibold text-gray-900">{statusCount}<span className="text-sm font-normal text-gray-400"> / 5</span></p></div></Card></div>
-  <div className="space-y-3">{templates.map(t=>{const policy=res.data.items.find(p=>p.kind===t.kind);const Icon=t.icon;return policy?<PolicyEditor key={t.kind} policy={policy} canWrite={canWrite} storeSlug={store.slug} storefrontPublished={res.data.storefrontPublished} template={t.template(storeInfo)}/>:<details key={t.kind} className="group rounded-xl border border-gray-200 bg-white"><summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 sm:px-5"><span className="grid size-10 place-items-center rounded-lg bg-[#fff2ec] text-[#be6449]"><Icon size={18}/></span><span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900">{t.title}</span><span className="mt-0.5 block text-sm text-gray-500">{t.intro}</span></span><span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-600">Not created</span><span className="rounded-lg bg-[#FFA07A] px-3 py-2 text-xs font-semibold text-[#4a2418]">Try template</span></summary><div className="border-t border-gray-100 p-5">{canWrite?<ActionForm action={savePolicy} submitLabel="Create policy draft"><input type="hidden" name="kind" value={t.kind}/><input type="hidden" name="handle" value={t.handle}/><Field label="Policy title" name="title" defaultValue={t.title} maxLength={120} required/><label className="mt-4 block text-sm font-medium">Policy content<PolicyTextEditor initialText={t.template(storeInfo)} rows={18}/></label></ActionForm>:<p className="text-sm text-gray-500">You do not have permission to create policies.</p>}</div></details>})}</div>
-  <div className="mt-9 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-lg font-semibold text-gray-900">Custom policies</h2><p className="mt-1 text-sm text-gray-500">Add store-specific policies such as warranty or accessibility information.</p></div><span className="shrink-0 text-sm text-gray-500">{custom.length} policies</span></div>
-  <div className="mt-3 space-y-3">{custom.map(policy=><PolicyEditor key={policy.id} policy={policy} canWrite={canWrite} storeSlug={store.slug} storefrontPublished={res.data.storefrontPublished}/>)}</div>
-  {canWrite&&<details className="mt-3 rounded-xl border border-dashed border-gray-300 bg-white"><summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-gray-800">＋ Add a custom policy</summary><div className="border-t border-gray-100 p-5"><ActionForm action={savePolicy} submitLabel="Create policy draft"><input type="hidden" name="kind" value="custom"/><Field label="Policy title" name="title" maxLength={120} required/><Field label="URL handle" name="handle" maxLength={120} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="store-policy" required/><label className="mt-3 block text-sm font-medium">Policy content<textarea name="body" maxLength={20000} rows={8} className="mt-1 block w-full rounded-lg border border-gray-300 p-3 font-normal"/></label></ActionForm></div></details>}
- </>;
-}
+ const custom = res.data.items.filter(policy => policy.kind === 'custom');
+ const selected = res.data.items.find(policy => policy.handle === handle);
+ const standard = templates.find(template => template.handle === handle);
+ const newCustom = create === 'custom' && !handle;
 
+ if (handle || newCustom) return <div className="space-y-4">
+   <SettingsBack href="/settings/policies">Policies</SettingsBack>
+   {selected || standard || newCustom ? <>
+     <PageHeader title={selected?.title ?? standard?.title ?? 'New custom policy'} description={selected?.published_at ? 'Published policy with an editable draft.' : 'Draft policy'}/>
+     <SettingSection title="Policy draft" description="Save a draft before publishing it to your storefront.">
+       <div className="p-5">{canWrite ? <ActionForm action={savePolicy} submitLabel="Save policy draft" resetOnSuccess={false}>
+         {selected ? <input type="hidden" name="policyId" value={selected.id}/> : <>
+           <input type="hidden" name="kind" value={standard?.kind ?? 'custom'}/>
+           <input type="hidden" name="openPolicy" value="true"/>
+           {standard ? <input type="hidden" name="handle" value={standard.handle}/> : <Field label="URL handle" name="handle" maxLength={120} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="store-policy" required/>}
+         </>}
+         <Field label="Policy title" name="title" defaultValue={selected?.title ?? standard?.title} maxLength={120} required/>
+         <PolicyTextEditor key={selected?.updated_at ?? handle} initialText={selected?.body ?? ''} template={standard?.template(storeInfo)}/>
+       </ActionForm> : <PolicyCopy body={selected?.body || 'You have view-only access to this policy.'} className="text-sm text-stone-700"/>}</div>
+     </SettingSection>
+     {selected && <SettingSection title="Publication and storefront visibility">
+       <div className="space-y-4 p-5">
+         {selected.published_at && res.data.storefrontPublished && <Link href={'/shop/' + encodeURIComponent(store.slug) + '/policies/' + encodeURIComponent(selected.handle)} className="text-sm font-semibold text-brand-700 underline">View published policy</Link>}
+         {canWrite && selected.published_at && <ActionForm action={savePolicyVisibility} submitLabel="Save footer visibility" resetOnSuccess={false}>
+           <input type="hidden" name="policyId" value={selected.id}/>
+           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visible" defaultChecked={selected.show_in_footer}/> Show in storefront footer</label>
+         </ActionForm>}
+         {canWrite && <div className="flex flex-wrap gap-2">{(['publish', ...(selected.published_at ? ['unpublish'] : []), 'delete'] as const).map(operation =>
+           <ActionForm key={operation} action={changePolicy} submitLabel={operation === 'publish' ? 'Publish saved draft' : operation === 'unpublish' ? 'Unpublish' : 'Delete'}
+             confirmMessage={operation === 'delete' ? 'Delete this policy and its published version?' : undefined}>
+             <input type="hidden" name="policyId" value={selected.id}/><input type="hidden" name="operation" value={operation}/>
+             <input type="hidden" name="returnToPolicies" value="true"/>
+           </ActionForm>)}</div>}
+       </div>
+     </SettingSection>}
+   </> : <ErrorState message="This policy is no longer available."/>}
+ </div>;
+
+ return <div className="space-y-4">
+   <PageHeader title="Policies" description="Write, review, and publish the policies customers see on your storefront."
+     actions={canWrite ? <Link href="/settings/policies?create=custom" className="rounded-xl bg-[#f7dbc9] px-3.5 py-2.5 text-sm font-semibold text-[#633621]">Add custom policy</Link> : undefined}/>
+   <SettingSection title="Store policies">
+     <div className="divide-y divide-stone-100">{templates.map(template => {
+       const policy = res.data.items.find(item => item.kind === template.kind);
+       return <SettingRow key={template.handle} icon={template.icon} title={policy?.title ?? template.title} description={template.intro}
+         href={'/settings/policies?policy=' + (policy?.handle ?? template.handle)}
+         status={<span className="shrink-0 rounded-full bg-stone-100 px-2 py-1 text-xs">{policy ? policy.published_at ? 'Published' : 'Draft' : 'Not created'}</span>}/>;
+     })}</div>
+   </SettingSection>
+   {custom.length > 0 && <SettingSection title="Custom policies"><div className="divide-y divide-stone-100">{custom.map(item => <SettingRow
+     key={item.id} icon={FileText} title={item.title} description={item.published_at ? 'Published' : 'Draft'} href={'/settings/policies?policy=' + item.handle}/>)}</div></SettingSection>}
+   <SettingsNotice>Review template wording and update it to match your store before publishing.</SettingsNotice>
+ </div>;
+}

@@ -1,5 +1,7 @@
 'use client';
 
+import { PolicyCopy } from '@/components/storefront/policy-copy';
+
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
@@ -109,7 +111,7 @@ export function DraftStorefrontPage({ state, navigate }: {
         <h1 className="break-words text-4xl font-semibold tracking-tight sm:text-5xl">{page.title}</h1>
         {collection?.description && <p className="mt-4 max-w-2xl whitespace-pre-wrap text-sm leading-6">{collection.description}</p>}
       </header>
-      {kind === 'policy' ? <article className="max-w-3xl whitespace-pre-wrap break-words text-sm leading-7">{state.policyBody || (page.path === '/contact' && state.contact ? [state.contact.email, state.contact.phone, state.contact.address].filter(Boolean).join('\n') : 'The store has not published details for this page yet.')}</article>
+      {kind === 'policy' ? <PolicyCopy className="max-w-3xl text-sm leading-7" body={state.policyBody || (page.path === '/contact' && state.contact ? [state.contact.email, state.contact.phone, state.contact.address].filter(Boolean).join('\n') : 'The store has not published details for this page yet.')}/>
         : kind === 'collections' ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{collections.map(item => <Link key={item.handle} href={base + '/collections/' + encodeURIComponent(item.handle)} className="overflow-hidden rounded-2xl border border-current/15 transition hover:shadow-md">
           {item.image && <div className="relative aspect-[5/3]"><Image src={item.image} alt="" fill unoptimized sizes="(min-width: 1024px) 33vw, 75vw" className="object-cover"/></div>}
           <div className="flex items-center justify-between gap-4 p-5"><h2 className="text-xl font-semibold">{item.title}</h2><ArrowRight size={18}/></div>

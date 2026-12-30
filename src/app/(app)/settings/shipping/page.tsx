@@ -2,14 +2,15 @@ import { ArrowUpRight, Package, Plus, Store, Truck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { siFedex, siUps, siUsps } from 'simple-icons';
-import { saveShippingRate, saveShippingZone, deleteShippingRecord, createShippingPackage } from '@/app/actions';
+import { saveShippingRate, saveShippingZone, deleteShippingDetail, deleteShippingRecord, createShippingPackage } from '@/app/actions';
 import { ActionForm } from '@/components/action-form';
+import { SettingRow, SettingSection, SettingsBack, SettingsNotice } from '@/components/settings/setting-section';
 import { Badge, Card, ErrorState, Field, PageHeader, describeApiError } from '@/components/ui/ui';
 import { api } from '@/lib/api';
 import { getContext } from '@/lib/session';
 import { LocationsManager } from '@/components/settings/locations-manager';
 
-type Rate = { id: string; name: string; rate_type: string; price_cents: number; delivery_estimate: string | null; active: boolean };
+type Rate = { id: string; name: string; rate_type: 'flat' | 'free' | 'price' | 'weight'; price_cents: number; min_order_cents: number|null; max_order_cents: number|null; min_weight_grams: number|null; max_weight_grams: number|null; delivery_estimate: string | null; active: boolean };
 type Zone = { id: string; name: string; country_codes: string[]; regions: string[]; active: boolean; rates: Rate[] };
 type ShippingData = { zones: Zone[]; packages: { id: string; name: string; package_type: string; length_mm: number; width_mm: number; height_mm: number; weight_grams: number; is_default: boolean }[]; locations: { id: string; name: string; is_default: boolean }[] };
 const tabs = [['zones', 'Shipping zones'], ['methods', 'Delivery methods'], ['local', 'Local delivery'], ['pickup', 'Pickup'], ['packaging', 'Packaging'], ['locations', 'Locations']] as const;
@@ -20,9 +21,8 @@ function ProviderMark({ name }: { name: string }) {
   const image = name === 'Knutsford Express' ? '/provider-logos/knutsford.webp' : name === 'TARA Couriers' ? '/provider-logos/tara.webp' : null;
   return <span className="grid h-10 w-12 shrink-0 place-items-center rounded-lg bg-gray-50 p-1">{icon ? <svg viewBox="0 0 24 24" className="size-6" fill={`#${icon.hex}`}><path d={icon.path}/></svg> : image ? <Image src={image} alt="" width={96} height={40} className="max-h-8 max-w-10 object-contain"/> : <Truck className="size-5 text-brand-700"/>}</span>;
 }
-const money = (cents: number) => new Intl.NumberFormat('en-JM', { style: 'currency', currency: 'JMD' }).format(cents / 100);
 
-export default async function ShippingPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function ShippingPage({ searchParams }: { searchParams: Promise<{ tab?: string; zone?: string; rate?: string }> }) {
   const { store } = await getContext(); const query = await searchParams;
   const tab = tabs.some(([key]) => key === query.tab) ? query.tab! : 'zones';
   const [res, prefs] = await Promise.all([
@@ -30,19 +30,44 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
     api<{ values: Record<string, string | boolean> }>(`/stores/${store.id}/settings/shipping`),
   ]);
   if (!res.ok) return <ErrorState message={describeApiError(res.status, res.error)} />;
-  const data = res.data; const values = prefs.ok ? prefs.data.values : {};
+  const data = res.data;
+  const currency = store.currency.trim();
+  const money = (cents: number) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(Number(cents) / 100);
+  const zone = data.zones.find(item => item.id === query.zone);
+  if (query.zone && !zone) return <><SettingsBack href="/settings/shipping">Shipping &amp; delivery</SettingsBack><ErrorState message="This shipping zone is no longer available."/></>;
+  if (zone) {
+    const rate = zone.rates.find(item => item.id === query.rate);
+    const zoneHref = '/settings/shipping?zone=' + zone.id;
+    if (query.rate && !rate) return <><SettingsBack href={zoneHref}>Back to zone</SettingsBack><ErrorState message="This shipping rate is no longer available."/></>;
+    return <div className="space-y-4">
+      <SettingsBack href={rate ? zoneHref : '/settings/shipping'}>{rate ? zone.name : 'Shipping & delivery'}</SettingsBack>
+      <PageHeader title={rate?.name ?? zone.name} description={rate ? 'Edit the rate customers see at checkout.' : 'Manage the destinations and rates for this zone.'}/>
+      {rate ? <SettingSection title="Edit rate"><div className="p-5"><RateForm zoneId={zone.id} rate={rate} currency={currency}/></div></SettingSection> : <>
+        <SettingSection title="Zone details"><div className="p-5"><ZoneForm zone={zone}/></div></SettingSection>
+        <SettingSection title="Shipping rates" actions={<a href="#add-rate" className="text-sm font-semibold text-brand-700">Add rate</a>}>
+          <div className="divide-y divide-stone-100">{zone.rates.map(item => <SettingRow key={item.id} icon={Truck} href={zoneHref + '&rate=' + item.id} title={item.name}
+            description={item.delivery_estimate ?? undefined} status={<span className="text-xs font-medium">{item.rate_type === 'free' ? 'Free' : money(item.price_cents)}{!item.active && ' ? Draft'}</span>}/>)}</div>
+          {!zone.rates.length && <p className="p-5 text-sm text-stone-600">Add a rate so customers in this zone can check out.</p>}
+        </SettingSection>
+        <div id="add-rate"><SettingSection title="Add a rate"><div className="p-5"><RateForm zoneId={zone.id} currency={currency}/></div></SettingSection></div>
+      </>}
+      <ActionForm action={deleteShippingDetail} submitLabel={rate ? 'Remove rate' : 'Remove zone'} confirmMessage={rate ? 'Remove this shipping rate?' : 'Remove this shipping zone and its rates?'}><input type="hidden" name="kind" value={rate ? 'rates' : 'zones'}/><input type="hidden" name="id" value={rate?.id ?? zone.id}/><input type="hidden" name="returnToZone" value={rate ? zone.id : ''}/></ActionForm>
+    </div>;
+  }
+  const values = prefs.ok ? prefs.data.values : {};
   return <div className="space-y-5">
-    <PageHeader title="Shipping & delivery" description="Set delivery areas, rates, pickup locations, and package details." actions={<span className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Checkout rate calculation is not connected</span>} />
+    <PageHeader title="Shipping & delivery" description="Set delivery areas, rates, pickup locations, and package details." />
     <nav className="flex flex-wrap items-center gap-1 border-b border-gray-200">{tabs.map(([key, label]) => <a key={key} href={`/settings/shipping?tab=${key}`} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium ${tab === key ? 'border-brand-500 text-brand-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>{label}</a>)}<Link href="/settings/shipping-configuration" className="ml-auto inline-flex items-center gap-1 px-3 py-3 text-sm font-semibold text-brand-700">Shipping preferences <ArrowUpRight className="size-4"/></Link></nav>
     {tab === 'zones' && <>
-      <div className="grid gap-4 sm:grid-cols-3"><Card className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><GlobeIcon /></span><div><p className="text-xs text-gray-500">Shipping zones</p><p className="text-xl font-semibold">{data.zones.length}</p></div></Card><Card className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><Truck className="size-5" /></span><div><p className="text-xs text-gray-500">Configured rates</p><p className="text-xl font-semibold">{data.zones.reduce((n, z) => n + z.rates.length, 0)}</p></div></Card><Card className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><Store className="size-5" /></span><div><p className="text-xs text-gray-500">Fulfillment locations</p><p className="text-xl font-semibold">{data.locations.length}</p></div></Card></div>
-      <Card><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Shipping zones</h2><p className="mt-1 text-sm text-gray-500">An active country can belong to one zone per store.</p></div><a href="#new-zone" className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-brand-500 px-3.5 py-2 text-sm font-semibold text-brand-foreground"><Plus className="size-4"/> Add zone</a></div>
-        {data.zones.length ? <div className="divide-y divide-gray-100">{data.zones.map(z => <div key={z.id} className="py-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><h3 className="font-semibold">{z.name}</h3><Badge value={z.active ? 'active' : 'draft'} /></div><p className="mt-1 text-sm text-gray-500">{z.country_codes.join(', ') || 'No countries'}{z.regions.length ? ` · ${z.regions.join(', ')}` : ''}</p></div><form action={deleteShippingRecord}><input type="hidden" name="kind" value="zones"/><input type="hidden" name="id" value={z.id}/><button className="text-sm font-medium text-red-600 hover:underline">Remove zone</button></form></div>
-            <div className="mt-3 rounded-xl border border-gray-100 bg-gray-50/70 px-4">{z.rates.length ? z.rates.map(rate => <div key={rate.id} className="flex items-center justify-between gap-3 border-b border-gray-100 py-3 last:border-0"><span className="text-sm font-medium">{rate.name}<span className="ml-2 text-xs font-normal text-gray-500">{rate.delivery_estimate || 'Delivery estimate not set'}</span></span><span className="flex items-center gap-3 text-sm"><span>{rate.rate_type === 'free' ? 'Free' : money(rate.price_cents)}</span><form action={deleteShippingRecord}><input type="hidden" name="kind" value="rates"/><input type="hidden" name="id" value={rate.id}/><button className="text-xs text-red-600">Remove</button></form></span></div>) : <p className="py-3 text-sm text-gray-500">No rates added to this zone.</p>}
-              <details className="border-t border-gray-200 py-3"><summary className="cursor-pointer text-sm font-semibold text-brand-700">Add a rate</summary><div className="pt-4"><ActionForm action={saveShippingRate} submitLabel="Save rate"><input type="hidden" name="zoneId" value={z.id}/><Field label="Rate name" name="name" placeholder="Standard delivery" required/><div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm">Rate type<select name="rateType" className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2.5"><option value="flat">Flat rate</option><option value="free">Free</option><option value="price">Order price condition</option><option value="weight">Package weight condition</option></select></label><Field label="Price (JMD)" name="price" type="number" min="0" step="0.01" defaultValue="0"/><Field label="Minimum order (JMD, optional)" name="minOrder" type="number" min="0" step="0.01"/><Field label="Maximum order (JMD, optional)" name="maxOrder" type="number" min="0" step="0.01"/><Field label="Minimum weight (g, optional)" name="minWeight" type="number" min="0"/><Field label="Maximum weight (g, optional)" name="maxWeight" type="number" min="0"/><Field label="Estimated delivery" name="deliveryEstimate" placeholder="2–4 business days"/></div><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked/> Active</label></ActionForm></div></details>
-            </div></div>)}</div> : <div className="rounded-xl border border-dashed border-gray-300 px-5 py-10 text-center"><Truck className="mx-auto size-8 text-gray-400"/><h3 className="mt-3 font-semibold">Add your first shipping zone</h3><p className="mt-1 text-sm text-gray-500">Choose the countries you deliver to, then add rates for customers.</p></div>}
-      </Card>
-      <Card id="new-zone"><h2 className="font-semibold">Create a shipping zone</h2><p className="mb-4 mt-1 text-sm text-gray-500">Use two-letter country codes separated by commas, such as JM, US. Leave countries blank to create a draft zone.</p><ActionForm action={saveShippingZone} submitLabel="Create zone"><div className="grid gap-4 md:grid-cols-2"><Field label="Zone name" name="name" placeholder="Jamaica" required/><Field label="Countries" name="countryCodes" placeholder="JM"/><Field label="Regions or parishes" name="regions" placeholder="Kingston, St. Andrew"/><label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="active" defaultChecked/> Active</label></div></ActionForm></Card>
+      <SettingSection title="Shipping zones" description="Rates from active zones are offered at checkout when the delivery address and order qualify."
+        actions={<a href="#new-zone" className="inline-flex items-center gap-2 rounded-xl bg-[#f7dbc9] px-3 py-2 text-sm font-semibold text-[#633621]"><Plus size={16}/>Add zone</a>}>
+        <div className="divide-y divide-stone-100">{data.zones.map(item => <SettingRow icon={Truck} key={item.id} href={'/settings/shipping?zone=' + item.id}
+          title={item.name} description={(item.country_codes.join(', ') || 'No destinations') + ' ? ' + item.rates.length + ' rates'}
+          status={<Badge value={item.active ? 'active' : 'draft'}/>}/>)}</div>
+        {!data.zones.length && <p className="p-5 text-sm text-stone-600">Add your first shipping zone to set rates for customer addresses.</p>}
+      </SettingSection>
+      <div id="new-zone"><SettingSection title="Create a shipping zone"><div className="p-5"><ZoneForm/></div></SettingSection></div>
+      <SettingsNotice>Carrier integrations, local delivery, and pickup have separate setup requirements. Use shipping zones to configure rates for checkout.</SettingsNotice>
     </>}
     {tab === 'pickup' && <Card><div className="flex items-start gap-3"><span className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-700"><Store className="size-5"/></span><div><h2 className="font-semibold">Pickup locations</h2><p className="mt-1 text-sm text-gray-500">Existing store locations that may support customer pickup.</p></div></div><div className="mt-5 divide-y divide-gray-100">{data.locations.length ? data.locations.map(l => <div key={l.id} className="flex justify-between py-3 text-sm"><span className="font-medium">{l.name}</span><span className="text-gray-500">{l.is_default ? 'Default location' : 'Store location'} · Pickup availability is not configured</span></div>) : <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-500">Add a location before configuring pickup.</p>}</div><p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Customer pickup scheduling and checkout selection have not been implemented, so pickup is not offered to shoppers yet.</p><Link className="mt-4 inline-flex text-sm font-semibold text-brand-700" href="/settings/shipping-configuration">Manage pickup preferences</Link></Card>}
     {tab === 'local' && <Card><div className="flex items-start gap-3"><span className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-700"><Truck className="size-5"/></span><div><h2 className="font-semibold">Local delivery</h2><p className="mt-1 text-sm text-gray-500">Local delivery preferences and service areas.</p></div></div><div className="mt-4 rounded-lg bg-amber-50 p-4 text-sm leading-5 text-amber-900">Local delivery areas, fees, minimums, and scheduling are not connected to checkout yet. You can save delivery preferences, but SnapShop will not offer local delivery to customers.</div><Link className="mt-4 inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold" href="/settings/shipping-configuration">Manage delivery preferences</Link></Card>}
@@ -51,4 +76,35 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
     {tab === 'locations' && <LocationsManager/>}
   </div>;
 }
-function GlobeIcon(){return <span aria-hidden="true" className="text-lg">◎</span>}
+function ZoneForm({ zone }: { zone?: Zone }) {
+  return <ActionForm action={saveShippingZone} submitLabel={zone ? 'Save zone' : 'Create zone'} resetOnSuccess={!zone}>
+    {zone && <input type="hidden" name="id" value={zone.id}/>}
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Zone name" name="name" defaultValue={zone?.name} placeholder="Jamaica" required/>
+      <Field label="Country codes" name="countryCodes" defaultValue={zone?.country_codes.join(', ')} placeholder="JM, US"/>
+      <Field label="Regions or parishes" name="regions" defaultValue={zone?.regions.join(', ')} placeholder="Kingston, St. Andrew"/>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={zone?.active ?? true}/>Active zone</label>
+    </div>
+  </ActionForm>;
+}
+
+function RateForm({ zoneId, rate, currency }: { zoneId: string; rate?: Rate; currency: string }) {
+  const amount = (value?: number | null) => value == null ? '' : Number(value) / 100;
+  return <ActionForm action={saveShippingRate} submitLabel={rate ? 'Save rate' : 'Add rate'} resetOnSuccess={!rate}>
+    <input type="hidden" name="zoneId" value={zoneId}/>
+    {rate && <input type="hidden" name="rateId" value={rate.id}/>}
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Rate name" name="name" defaultValue={rate?.name} required/>
+      <label className="block text-sm">Rate type<select name="rateType" defaultValue={rate?.rate_type ?? 'flat'} className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2.5">
+        <option value="flat">Flat rate</option><option value="free">Free</option><option value="price">Order price condition</option><option value="weight">Package weight condition</option>
+      </select></label>
+      <Field label={'Price (' + currency + ')'} name="price" type="number" min="0" step="0.01" defaultValue={rate ? amount(rate.price_cents) : 0}/>
+      <Field label="Delivery estimate" name="deliveryEstimate" defaultValue={rate?.delivery_estimate ?? ''}/>
+      <Field label={'Minimum order (' + currency + ')'} name="minOrder" type="number" min="0" step="0.01" defaultValue={amount(rate?.min_order_cents)}/>
+      <Field label={'Maximum order (' + currency + ')'} name="maxOrder" type="number" min="0" step="0.01" defaultValue={amount(rate?.max_order_cents)}/>
+      <Field label="Minimum weight (g)" name="minWeight" type="number" min="0" defaultValue={rate?.min_weight_grams ?? ''}/>
+      <Field label="Maximum weight (g)" name="maxWeight" type="number" min="0" defaultValue={rate?.max_weight_grams ?? ''}/>
+    </div>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={rate?.active ?? true}/>Active rate</label>
+  </ActionForm>;
+}

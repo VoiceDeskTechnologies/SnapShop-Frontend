@@ -1,21 +1,72 @@
-import { CheckCircle2, CircleHelp, Globe2, LockKeyhole } from 'lucide-react';
+import { Globe2, LockKeyhole } from 'lucide-react';
 import { addDomain, verifyDomain } from '@/app/actions';
 import { ActionForm } from '@/components/action-form';
-import { Card, ErrorState, Field, PageHeader, describeApiError } from '@/components/ui/ui';
+import { SettingRow, SettingSection, SettingsBack, SettingsNotice } from '@/components/settings/setting-section';
+import { Badge, ErrorState, Field, PageHeader, describeApiError } from '@/components/ui/ui';
 import { api } from '@/lib/api';
 import { getContext } from '@/lib/session';
 
-export default async function DomainsPage() {
-  const { store } = await getContext();
-  const res = await api<{ domains: { id: string; hostname: string; status: string; verification_token: string; is_primary?: boolean }[] }>(`/stores/${store.id}/domains`);
+type Domain = { id: string; hostname: string; status: string; verification_token: string; is_primary?: boolean };
+
+export default async function DomainsPage({ searchParams }: { searchParams: Promise<{ domain?: string; q?: string }> }) {
+  const [{ store }, query] = await Promise.all([getContext(), searchParams]);
+  const res = await api<{ domains: Domain[] }>(`/stores/${store.id}/domains`);
   if (!res.ok) return <ErrorState message={describeApiError(res.status, res.error)} />;
-  return <div className="space-y-5">
-    <PageHeader title="Domains" description="Connect a custom domain and verify you own it." actions={<span className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Hosting setup required</span>} />
-    <div className="grid gap-4 sm:grid-cols-3"><Card><Globe2 className="size-5 text-brand-700"/><p className="mt-3 text-xs text-gray-500">Connected domain records</p><p className="text-xl font-semibold">{res.data.domains.length}</p></Card><Card><CheckCircle2 className="size-5 text-emerald-600"/><p className="mt-3 text-xs text-gray-500">Ownership verified</p><p className="text-xl font-semibold">{res.data.domains.filter(d=>d.status==='verified').length}</p></Card><Card><LockKeyhole className="size-5 text-gray-500"/><p className="mt-3 text-xs text-gray-500">Custom SSL certificates</p><p className="text-sm font-semibold">Not provisioned</p></Card></div>
-    <div className="grid gap-4 @min-[43rem]/settings:grid-cols-[1.35fr_.65fr]"><Card><div className="mb-4"><h2 className="font-semibold">Connected domains</h2><p className="mt-1 text-sm text-gray-500">DNS ownership checks use the generated TXT record shown for each pending domain.</p></div>
-      {res.data.domains.length ? <div className="space-y-3">{res.data.domains.map(d=><div key={d.id} className="rounded-xl border border-gray-200 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Globe2 className="size-4 text-gray-400"/><p className="font-semibold">{d.hostname}</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${d.status==='verified'?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-800'}`}>{d.status==='verified'?'Ownership verified':'Verification pending'}</span></div>
-        {!d.hostname.endsWith('.snapshop.app') && <div className="mt-4 rounded-lg bg-gray-50 p-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Required DNS verification record</p><div className="grid gap-2 text-sm sm:grid-cols-[70px_1fr]"><span className="text-gray-500">Type</span><code>TXT</code><span className="text-gray-500">Name</span><code className="break-all">_snapshop-verification.{d.hostname}</code><span className="text-gray-500">Value</span><code className="break-all">snapshop={d.verification_token}</code></div>{d.status!=='verified'&&<ActionForm action={verifyDomain} submitLabel="Verify DNS ownership"><input type="hidden" name="domainId" value={d.id}/></ActionForm>}</div>}
-      </div>)}</div> : <div className="rounded-xl border border-dashed border-gray-300 px-5 py-10 text-center"><Globe2 className="mx-auto size-8 text-gray-400"/><h3 className="mt-3 font-semibold">No domains connected</h3><p className="mt-1 text-sm text-gray-500">Add a domain to begin the ownership verification process.</p></div>}
-    </Card><div className="space-y-4"><Card><h2 className="font-semibold">Add a custom domain</h2><p className="mb-4 mt-1 text-sm text-gray-500">Enter a hostname you own, then add the TXT record SnapShop generates.</p><ActionForm action={addDomain} submitLabel="Add domain"><Field label="Hostname" name="hostname" placeholder="shop.example.com" required/></ActionForm></Card><Card className="border-amber-200 bg-amber-50/60"><div className="flex items-start gap-3"><CircleHelp className="mt-0.5 size-5 shrink-0 text-amber-700"/><div><h2 className="font-semibold text-gray-900">Routing and SSL</h2><p className="mt-2 text-sm leading-5 text-gray-700">SnapShop currently verifies domain ownership only. Hosting routes, DNS A/CNAME targets, primary domain routing, and TLS certificates are not configured by this service.</p></div></div></Card></div></div>
+  const domains = res.data.domains;
+  const selected = domains.find(domain => domain.id === query.domain);
+  const primary = domains.find(domain => domain.is_primary);
+  const q = typeof query.q === 'string' ? query.q.trim().slice(0, 253) : '';
+  const filtered = domains.filter(domain => domain.hostname.toLowerCase().includes(q.toLowerCase()));
+
+  if (query.domain) return <div className="space-y-4">
+    <SettingsBack href="/settings/domains">Domains</SettingsBack>
+    {selected ? <>
+      <PageHeader title={selected.hostname} description={status(selected)} />
+      {!managed(selected) && <SettingSection title="DNS ownership" description="Add this TXT record at your domain provider, then verify ownership.">
+        <div className="space-y-4 p-5">
+          <dl className="grid gap-1 rounded-xl bg-stone-50 p-4 text-sm sm:grid-cols-[6rem_1fr]">
+            <dt className="font-medium">Type</dt><dd>TXT</dd>
+            <dt className="font-medium">Name</dt><dd><code className="break-all">_snapshop-verification.{selected.hostname}</code></dd>
+            <dt className="font-medium">Value</dt><dd><code className="break-all">snapshop={selected.verification_token}</code></dd>
+          </dl>
+          {selected.status !== 'verified' && <ActionForm action={verifyDomain} submitLabel="Verify DNS ownership"><input type="hidden" name="domainId" value={selected.id}/></ActionForm>}
+        </div>
+      </SettingSection>}
+      <SettingSection title="Hosting and certificates">
+        <SettingRow icon={LockKeyhole} title={managed(selected) ? 'Platform-managed domain' : 'Hosting setup'} description={managed(selected) ? 'This domain was created by SnapShop.' : 'Connect the domain to your hosting service and provision its TLS certificate there.'}/>
+      </SettingSection>
+    </> : <ErrorState message="This domain record is no longer available."/>}
   </div>;
+
+  return <div className="space-y-4">
+    <PageHeader title="Domains" description="Manage the addresses shoppers use to reach your store."
+      actions={<a href="#connect-domain" className="rounded-xl bg-[#f7dbc9] px-3.5 py-2.5 text-sm font-semibold text-[#633621]">Connect existing domain</a>}/>
+    {primary && <SettingSection title="Primary domain"><SettingRow icon={Globe2} title={primary.hostname} description={status(primary)} href={detail(primary)}/></SettingSection>}
+    <SettingSection title="Domain records">
+      <form className="space-y-2 border-b border-stone-100 p-4 sm:flex sm:items-end sm:gap-2 sm:space-y-0">
+        <label className="block flex-1 text-sm font-medium">Filter domains<input type="search" name="q" defaultValue={q} className="mt-1 block w-full rounded-lg border border-stone-300 px-3 py-2"/></label>
+        <button className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-semibold">Search</button>
+      </form>
+      <div className="divide-y divide-stone-100">{filtered.map(domain => <SettingRow key={domain.id} icon={Globe2} title={domain.hostname} description={status(domain)}
+        href={detail(domain)} status={domain.is_primary ? <Badge value="primary"/> : undefined}/>)}</div>
+      {!filtered.length && <p className="p-5 text-sm text-stone-600">{q ? 'No matching domains.' : 'No domain records yet.'}</p>}
+    </SettingSection>
+    <div id="connect-domain"><SettingSection title="Connect a domain" description="Enter a hostname you own to generate a DNS verification record.">
+      <div className="p-5"><ActionForm action={addDomain} submitLabel="Add domain"><Field label="Hostname" name="hostname" placeholder="shop.example.com" required/></ActionForm></div>
+    </SettingSection></div>
+    <SettingsNotice>DNS ownership and hosting are separate steps. Verify ownership here, then connect routing and TLS with your hosting provider.</SettingsNotice>
+  </div>;
+}
+
+function managed(domain: Domain) {
+  return domain.hostname.endsWith('.snapshop.app');
+}
+
+function status(domain: Domain) {
+  if (managed(domain)) return 'Managed by SnapShop';
+  return domain.status === 'verified' ? 'Ownership verified' : 'DNS verification pending';
+}
+
+function detail(domain: Domain) {
+  return '/settings/domains?domain=' + domain.id;
 }

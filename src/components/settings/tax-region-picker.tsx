@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { countries, getEmojiFlag } from 'countries-list';
 import { ChevronDown, Search } from 'lucide-react';
 
@@ -17,6 +17,8 @@ const validRate = (value: string) => /^\d{1,2}(?:\.\d{1,3})?$/.test(value) ? val
 
 export function TaxRegionPicker({ initialRules, fallbackRate }: { initialRules: string; fallbackRate: string }) {
   const [rules, setRules] = useState<Rules>(() => { try { const initial = JSON.parse(initialRules || '{}') as Rules; if (initial.US && !initial.US.states) initial.US.states = Object.fromEntries(states.map(([state]) => [state, {}])); for (const stateRule of Object.values(initial.US?.states ?? {})) { const oldCounties: unknown = stateRule.counties; if (typeof oldCounties === 'string') stateRule.counties = oldCounties.split(/\r?\n/).map((line: string) => line.split('=')[0]?.trim()).filter((name: string | undefined): name is string => Boolean(name)); } return initial; } catch { return {}; } });
+  const persistedRules = useRef<HTMLInputElement>(null);
+  useEffect(() => { persistedRules.current?.dispatchEvent(new Event('input', { bubbles: true })); }, [rules]);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [openState, setOpenState] = useState<string | null>(null);
@@ -72,7 +74,7 @@ export function TaxRegionPicker({ initialRules, fallbackRate }: { initialRules: 
   };
   const codes = selected.join(',');
   return <div className="space-y-3">
-    <input type="hidden" name="tax_jurisdictions" value={JSON.stringify(rules)} />
+    <input ref={persistedRules} type="hidden" name="tax_jurisdictions" value={JSON.stringify(rules)} />
     <input type="hidden" name="tax_country_codes" value={codes} />
     <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gray-900">Countries and regions</p><p className="text-xs text-gray-500">{selected.length ? `${selected.length} selected` : 'Choose where you collect tax'}</p></div><span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">{selected.length}</span></div>
     <label className="relative block"><span className="sr-only">Search countries</span><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400"/><input role="searchbox" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search countries" className="h-10 w-full rounded-lg border border-gray-300 pl-9 pr-3 text-sm outline-none focus:border-[#FFA07A]"/></label>

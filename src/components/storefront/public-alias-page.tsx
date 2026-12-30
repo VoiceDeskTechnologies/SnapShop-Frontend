@@ -1,3 +1,4 @@
+import { PolicyCopy } from '@/components/storefront/policy-copy';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { loadPublicStore, PublicNativePage } from './public-store-shell';
@@ -22,7 +23,7 @@ export async function PublicAliasPage({ slug, handle, kind }: { slug: string; ha
     <article className="mx-auto max-w-4xl px-6 py-12 sm:py-16">
       <Link href={base} className="text-sm text-stone-600 underline underline-offset-4">{store.name}</Link>
       <h1 className="mt-3 break-words text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
-      {body ? <p className="mt-6 whitespace-pre-wrap break-words text-sm leading-7 text-stone-700">{body}</p>
+      {body ? <PolicyCopy body={body} className="mt-6 text-sm leading-7 text-stone-700"/>
         : !(handle === 'contact-information' && showContact) && <p className="mt-6 text-sm leading-7 text-stone-700">{store.name} hasn’t published details for this page yet.</p>}
       {showContact && <section className="mt-8 max-w-xl rounded-2xl border border-stone-200 p-5">
         <h2 className="font-semibold">Contact {store.name}</h2>

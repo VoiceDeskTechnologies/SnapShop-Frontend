@@ -1,0 +1,7 @@
+.snap-merchant:has(.merchant-settings) .settings-hide-shell {
+  display: none;
+}
+
+.snap-merchant .merchant-workspace-content:has(.merchant-settings) {
+  padding: 0;
+}

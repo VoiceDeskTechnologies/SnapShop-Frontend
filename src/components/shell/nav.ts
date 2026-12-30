@@ -34,9 +34,11 @@ export const SETTINGS_NAV: NavItem = {
 
 export const SETTINGS_PAGES = [
   { href: '/settings', label: 'General', icon: Settings2 },
+  { href: '/settings/plan', label: 'Plan', icon: CreditCard },
+  { href: '/settings/locations', label: 'Locations', icon: Store },
   { href: '/settings/payments', label: 'Payments', icon: Wallet },
   { href: '/settings/shipping', label: 'Shipping & Delivery', icon: Truck },
-  { href: '/settings/taxes', label: 'Taxes', icon: CreditCard },
+  { href: '/settings/taxes', label: 'Taxes & duties', icon: CreditCard },
   { href: '/settings/checkout', label: 'Checkout', icon: CreditCard },
   { href: '/settings/domains', label: 'Domains', icon: Globe },
   { href: '/settings/notifications', label: 'Notifications', icon: Bell },

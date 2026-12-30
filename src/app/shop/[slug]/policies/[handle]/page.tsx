@@ -1,3 +1,4 @@
+import { PolicyCopy } from '@/components/storefront/policy-copy';
 import { notFound } from 'next/navigation';
 import { loadPublicStore, PublicNativePage } from '@/components/storefront/public-store-shell';
 
@@ -12,7 +13,7 @@ export default async function PublicPolicyPage({ params }: { params: Promise<{ s
   return <PublicNativePage slug={slug} store={store} path={`/policies/${handle}`} title={policy.title}><main className="min-h-screen bg-white">
     <article className="mx-auto max-w-4xl px-6 py-16">
       <h1 className="break-words text-4xl font-semibold tracking-tight">{policy.title}</h1>
-      <div className="mt-6 whitespace-pre-wrap break-words text-gray-700">{policy.body}</div>
+      <PolicyCopy body={policy.body} className="mt-6 text-gray-700"/>
     </article>
   </main></PublicNativePage>;
 }
