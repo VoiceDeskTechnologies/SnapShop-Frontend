@@ -34,7 +34,14 @@ export default async function CollectionPage({ params, searchParams }: { params:
   const collection = store.collections.find((item) => item.handle === handle);
   const tag = collection ? null : store.products.flatMap((product) => product.tags).find((item) => storefrontTagHandle(item) === handle);
   if (!collection && !tag) notFound();
-  const collectionProducts = store.products.filter((product) => collection ? collection.product_handles.includes(product.handle) : product.tags.some((item) => item.toLowerCase() === tag!.toLowerCase())).map((product) => ({
+  const productsByHandle = new Map(store.products.map(product => [product.handle, product]));
+  const orderedProducts = collection
+    ? collection.product_handles.flatMap(handle => {
+      const product = productsByHandle.get(handle);
+      return product ? [product] : [];
+    })
+    : store.products.filter(product => product.tags.some(item => item.toLowerCase() === tag!.toLowerCase()));
+  const collectionProducts = orderedProducts.map((product) => ({
     handle: product.handle, title: product.title, description: product.description, vendor: product.vendor, product_type: product.product_type, tags: product.tags,
     priceCents: product.price_cents === null ? null : Number(product.price_cents), imageId: product.image_id, imageAlt: product.image_alt, modelAssetId: product.model_asset_id, variants: product.variants,
   }));

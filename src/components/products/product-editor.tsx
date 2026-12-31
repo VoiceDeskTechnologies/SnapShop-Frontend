@@ -6,10 +6,11 @@ import { ArrowLeft, Bold, Box, Film, ImagePlus, Italic, List, Sparkles, Plus, Tr
 import Link from 'next/link';
 import Image from 'next/image';
 import { saveProductEditor, generateProductDescription, getProductDescriptionCredits, completeProductImageUpload, reorderProductImages, deleteProductGalleryImage, prepareProductAssetUpload, completeProductAssetUpload, removeProductAsset, type FormState } from '@/app/actions';
-import { Button } from '@/components/ui/ui';
+import { Badge, Button } from '@/components/ui/ui';
+import { CatalogSaveBar } from './catalog-save-bar';
+import { VariantTable, type Variant } from './variant-table';
 import { ProductModelViewer } from '@/components/storefront/product-model-viewer';
 
-type Variant = { id?: string; title: string; sku: string; barcode: string; price: string; compareAt: string; cost: string; weight: string; options: Record<string, string>; quantity: string; imageId?: string | null; imageAlt?: string | null };
 type VariantOption = { name: string; values: string[] };
 const emptyVariant = (): Variant => ({ title: 'Default', sku: '', barcode: '', price: '0.00', compareAt: '', cost: '', weight: '', options: {}, quantity: '0' });
 function optionDefinitions(variants: ProductVariantRecord[] = []): VariantOption[] {
@@ -37,10 +38,13 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
   const [variants, setVariants] = useState<Variant[]>(product?.variants?.length ? product.variants.map((v) => ({ id: v.id, title: v.title, sku: v.sku ?? '', barcode: v.barcode ?? '', price: (Number(v.price_cents) / 100).toFixed(2), compareAt: v.compare_at_price_cents ? (Number(v.compare_at_price_cents) / 100).toFixed(2) : '', cost: v.cost_cents ? (Number(v.cost_cents) / 100).toFixed(2) : '', weight: v.weight_grams == null ? '' : String(v.weight_grams), options: v.options ?? {}, quantity: String(v.quantity ?? 0), imageId: v.image_id, imageAlt: v.image_alt })) : [emptyVariant()]);
   const [variantOptions, setVariantOptions] = useState<VariantOption[]>(() => optionDefinitions(product?.variants ?? []));
   const [variantError, setVariantError] = useState('');
+  const [variantRevision, setVariantRevision] = useState(0);
+  const [variantsFirst, setVariantsFirst] = useState(false);
   const [pendingVariantImages, setPendingVariantImages] = useState<Record<string, { file: File; preview: string; alt: string }>>({});
   const [title, setTitle] = useState(product?.title ?? '');
   const [handle, setHandle] = useState(product?.handle ?? '');
   const [handleTouched, setHandleTouched] = useState(Boolean(product?.handle));
+  const [status, setStatus] = useState(product?.status ?? 'draft');
   const [description, setDescription] = useState<string>(product?.description ?? '');
   const [assets, setAssets] = useState<ProductAsset[]>(product?.assets ?? []);
   const [videoPreview, setVideoPreview] = useState<string | null>(() => product?.assets?.find((asset: ProductAsset) => asset.asset_type === 'video')?.preview_url ?? null);
@@ -70,6 +74,8 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
   const makeHandle = (value: string) => value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
   const serializedVariants = useMemo(() => JSON.stringify(variants.map((v, position) => ({ ...(v.id ? { id: v.id } : {}), title: v.title || 'Default', sku: v.sku || null, barcode: v.barcode || null, priceCents: Math.round(Number(v.price || 0) * 100), compareAtPriceCents: v.compareAt ? Math.round(Number(v.compareAt) * 100) : null, costCents: v.cost ? Math.round(Number(v.cost) * 100) : null, weightGrams: v.weight ? Number(v.weight) : null, options: v.options, quantity: Number(v.quantity || 0), imageAlt: v.imageAlt ?? '', position }))), [variants]);
+  const firstVariant = variants[0];
+  const defaultVariant = variants.length === 1 && firstVariant && !Object.keys(firstVariant.options).length ? firstVariant : null;
   const imageCount = images.filter(Boolean).length;
   const searchTitle = title || 'Product title';
   const searchDescription = description || 'Add a description to help customers understand your product.';
@@ -83,10 +89,17 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
   const setOption = (index: number, patch: Partial<VariantOption>) => setVariantOptions((rows) => rows.map((option, i) => i === index ? { ...option, ...patch } : option));
   const buildVariants = () => {
     const normalized = variantOptions.map((option) => ({ name: option.name.trim(), values: [...new Set(option.values.map((value) => value.trim()).filter(Boolean))] }));
-    if (!normalized.length || normalized.some((option) => !option.name || !option.values.length)) { setVariantError('Add an option name and at least one value for each option.'); return; }
+    if (!normalized.length) {
+      if (!window.confirm('Replace these variants with one default variant? Saving will remove the other variant records.')) return;
+      setVariants(rows => [{ ...(rows[0] ?? emptyVariant()), title: 'Default', options: {} }]);
+      setVariantRevision(value => value + 1);
+      setVariantError('');
+      return;
+    }
+    if (normalized.some((option) => !option.name || !option.values.length)) { setVariantError('Add an option name and at least one value for each option.'); return; }
     if (new Set(normalized.map((option) => option.name.toLowerCase())).size !== normalized.length) { setVariantError('Each option needs a different name.'); return; }
+    if (normalized.reduce((count, option) => count * option.values.length, 1) > 100) { setVariantError('A product can have up to 100 variants. Remove some option values and try again.'); return; }
     const combinations = variantCombinations(normalized);
-    if (combinations.length > 100) { setVariantError('A product can have up to 100 variants. Remove some option values and try again.'); return; }
     const names = normalized.map((option) => option.name);
     const existing = new Map(variants.map((variant) => [variantKey(variant.options, names), variant]));
     const claimed = new Set<Variant>();
@@ -101,6 +114,7 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
       return previous ? { ...previous, options, title } : { ...emptyVariant(), options, title };
     }));
     setVariantOptions(normalized);
+    setVariantRevision(value => value + 1);
     setVariantError('');
   };
   const toolbar = (marker: string) => { const textarea = document.getElementById('product-description') as HTMLTextAreaElement | null; if (!textarea) return; const start = textarea.selectionStart, end = textarea.selectionEnd; const selected = description.slice(start, end) || 'text'; const next = `${description.slice(0, start)}${marker}${selected}${marker}${description.slice(end)}`; setDescription(next); requestAnimationFrame(() => { textarea.focus(); textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length); }); };
@@ -213,52 +227,134 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
     });
   };
 
-  return <><form action={action} className="mx-auto max-w-7xl pb-12">
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <div><Link href="/products" className="mb-2 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900"><ArrowLeft size={15}/> Products</Link><div className="flex items-center gap-2"><h1 className="text-2xl font-semibold">{product ? 'Edit product' : 'Add product'}</h1><span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{product?.status ?? 'Unsaved'}</span></div></div>
-      <div className="flex gap-2"><Button type="button" variant="secondary" onClick={() => router.push('/products')}>Discard</Button><Button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save'}</Button></div>
+  const variantPanel = (
+    <section id="product-variants" className="scroll-mt-16 rounded-xl border border-gray-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-gray-200 px-4 py-3">
+        <div><h2 className="text-sm font-semibold">Variants</h2><p className="mt-0.5 text-xs text-gray-600">Manage options, prices, and inventory.</p></div>
+        <Button type="button" variant="secondary" disabled={variantOptions.length >= 3} onClick={() => {
+          setVariantOptions(rows => [...rows, { name: '', values: [] }]);
+          setVariantError('');
+        }}><Plus size={14} aria-hidden="true" />{variantOptions.length ? 'Add another option' : 'Add option'}</Button>
+      </div>
+      {variantOptions.length > 0 && <div className="divide-y divide-gray-100">
+        {variantOptions.map((option, index) => (
+          <details key={index} ref={element => {
+            if (element && !option.name && !option.values.length) element.open = true;
+          }} className="group px-4 py-2.5">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2">
+              <span className="min-w-0">
+                <span className="block text-[13px] font-semibold">Option {index + 1}{option.name && ': ' + option.name}</span>
+                <span className="mt-1 flex flex-wrap gap-1">
+                  {option.values.map((value, valueIndex) => value.trim() && <span key={valueIndex} className="rounded-md border border-gray-200 bg-[#f7f5f8] px-1.5 py-0.5 text-xs">{value.trim()}</span>)}
+                </span>
+              </span>
+              <span className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs group-open:bg-gray-100">Edit</span>
+            </summary>
+            <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1.6fr_auto] sm:items-end">
+              <label className={label}>Option name<input className={input} value={option.name} maxLength={80}
+                onChange={event => setOption(index, { name: event.target.value })} placeholder="Color, Size, Material" /></label>
+              <label className={label}>Option values<input className={input} value={option.values.join(',')}
+                onChange={event => setOption(index, { values: event.target.value.split(',') })} placeholder="Small, Medium, Large" /></label>
+              <button type="button" onClick={() => setVariantOptions(rows => rows.filter((_, position) => position !== index))}
+                aria-label={`Remove option ${option.name || index + 1}`} className="mb-1.5 grid size-9 place-items-center rounded-md text-gray-600 hover:bg-red-50 hover:text-red-700"><X size={16} /></button>
+            </div>
+          </details>
+        ))}
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+          <Button type="button" variant="secondary" onClick={buildVariants}>Generate variants</Button>
+          <p className="text-xs text-gray-600">Apply changes to your options before saving.</p>
+        </div>
+      </div>}
+      {!variantOptions.length && variants.some(variant => Object.keys(variant.options).length > 0) && (
+        <div className="px-4 py-2.5"><Button type="button" variant="secondary" onClick={buildVariants}>Use one default variant</Button></div>
+      )}
+      {variantError && <p role="alert" className="border-y border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{variantError}</p>}
+      <VariantTable key={variantRevision} variants={variants} currency={store.currency.trim()} onChange={setVariant}
+        onBulkChange={(indexes, patch) => setVariants(rows => rows.map((row, index) => indexes.includes(index) ? { ...row, ...patch } : row))}
+        onRemove={index => setVariants(rows => rows.filter((_, position) => position !== index))}
+        renderImage={variant => (<label title={`Add or replace image for ${variant.title}`} className={`grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-dashed border-gray-300 bg-white text-gray-500 ${uploadingVariant ? 'cursor-wait opacity-50' : 'cursor-pointer hover:border-[#e88f70] hover:text-[#a94e32]'}`}>{pendingVariantImages[stableVariantKey(variant.options)] ? <Image src={pendingVariantImages[stableVariantKey(variant.options)]!.preview} alt={pendingVariantImages[stableVariantKey(variant.options)]!.alt} width={36} height={36} unoptimized className="size-full object-cover"/> : product?.id && variant.imageId ? <Image src={`/products/${product.id}/images/${variant.imageId}`} alt={variant.imageAlt ?? `${variant.title} variant`} width={36} height={36} unoptimized className="size-full object-cover"/> : <ImagePlus size={16}/>}<input type="file" aria-label={`Choose image for ${variant.title}`} accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploadingVariant} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) chooseVariantImage(variant, file); event.currentTarget.value = ''; }}/></label>)} />
+    </section>
+  );
+
+  return <><form action={action} className="mx-auto max-w-[880px] pb-10" onInvalid={event => {
+    if (event.target instanceof HTMLElement) {
+      const details = event.target.closest('details');
+      if (details) details.open = true;
+    }
+  }}>
+    <CatalogSaveBar label={product ? 'Product changes' : 'Unsaved product'} saveLabel="Save" pending={pending} onDiscard={() => router.push('/products')} />
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <Link href="/products" className="mb-1.5 inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900"><ArrowLeft size={15} /> Products</Link>
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-semibold tracking-tight">{product ? <><span className="sr-only">Edit product </span>{product.title}</> : 'Add product'}</h1>
+          <Badge value={status} />
+        </div>
+      </div>
+      {product && <Button type="button" variant="secondary" aria-pressed={variantsFirst} onClick={() => setVariantsFirst(value => !value)}>
+        {variantsFirst ? 'Product details' : 'Manage variants'}
+      </Button>}
     </div>
     {(state.error || state.success) && <p role="status" className={`mb-4 rounded-lg p-3 text-sm ${state.error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>{state.error || state.success}</p>}
     <input type="hidden" name="productId" value={activeProductId ?? ''}/><input type="hidden" name="variants" value={serializedVariants}/><input type="hidden" name="seo" value={JSON.stringify(editorSeo)}/>
-    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="space-y-5">
-        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><h2 className="mb-4 font-semibold">Product information</h2><label className={label}>Title<input className={input} name="title" value={title} onChange={(e) => { setTitle(e.target.value); if (!handleTouched) setHandle(makeHandle(e.target.value)); }} required maxLength={255}/></label>
+    {variantsFirst && <div className="mb-3.5">{variantPanel}</div>}
+    <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,2fr)_minmax(210px,1fr)]">
+      <div className="min-w-0 space-y-3.5">
+        <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"><label className={label}>Title<input className={input} name="title" value={title} onChange={(e) => { setTitle(e.target.value); if (!handleTouched) setHandle(makeHandle(e.target.value)); }} required maxLength={255}/></label>
           <div className="mt-4"><div className="mb-2 flex items-center justify-between"><label className={label + ' mb-0'} htmlFor="product-description">Description</label><button type="button" onClick={() => { setAiProduct(title); setAiOpen(true); }} className="inline-flex items-center gap-1.5 rounded-lg border border-[#FFA07A]/60 bg-[#FFF3ED] px-3 py-1.5 text-xs font-semibold text-[#A9431B] hover:bg-[#FFE7DB]"><Sparkles size={14}/> Generate with AI</button></div>
             <div className="overflow-hidden rounded-lg border border-gray-300"><div className="flex items-center gap-1 border-b border-gray-200 bg-gray-50 px-2 py-1.5"><button type="button" className="rounded p-1.5 hover:bg-gray-200" onClick={() => toolbar('**')} aria-label="Bold"><Bold size={15}/></button><button type="button" className="rounded p-1.5 hover:bg-gray-200" onClick={() => toolbar('_')} aria-label="Italic"><Italic size={15}/></button><button type="button" className="rounded p-1.5 hover:bg-gray-200" onClick={() => setDescription((d) => `${d}\n• `)} aria-label="Bulleted list"><List size={15}/></button><span className="mx-1 h-5 border-l"/><span className="text-xs text-gray-500">Product description</span></div><textarea id="product-description" name="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={9} maxLength={20000} className="w-full resize-y p-3 text-sm outline-none" placeholder="Describe your product and its benefits…"/></div></div>
-        </section>
-        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <div className="mb-4"><h2 className="font-semibold">Media</h2><p className="mt-1 text-xs text-gray-500">The large first tile is the main product image shown across your storefront. Drag images to swap their positions.</p></div>
+          <div className="mb-2 mt-4"><h2 className="text-sm font-semibold">Media</h2><p className="mt-1 text-xs text-gray-500">The large first tile is the main product image shown across your storefront. Drag images to swap their positions.</p></div>
           <>
-            <div className="grid w-full max-w-[272px] grid-cols-5 gap-2 sm:max-w-[368px] sm:gap-3">
+            {imageCount === 0 && <label className="flex min-h-16 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 bg-[#f8f7fa] p-3 text-sm font-medium hover:border-[#a74f35]"
+              onDragOver={event => event.preventDefault()}
+              onDrop={event => { event.preventDefault(); const file = event.dataTransfer.files[0]; if (file && !uploadingVariant) uploadGalleryImage(0, file, title); }}>
+              <Upload size={16} aria-hidden="true" /> Upload product image
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploadingVariant} onChange={event => {
+                const file = event.currentTarget.files?.[0]; if (file) uploadGalleryImage(0, file, title); event.currentTarget.value = '';
+              }} />
+            </label>}
+            {imageCount > 0 && <div className="grid w-full max-w-[272px] grid-cols-5 gap-2 sm:max-w-[368px] sm:gap-3">
               {Array.from({ length: 7 }, (_, position) => {
                 const media = images[position]; const main = position === 0;
                 return <div key={media?.id ?? `slot-${position}`} data-gallery-position={position} onPointerDown={() => setDraggedImageIndex(position)} onPointerMove={(event) => { if (event.pointerType !== 'touch' || draggedImageIndex === null) return; const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-gallery-position]'); const to = Number(target?.getAttribute('data-gallery-position')); if (Number.isInteger(to) && target && to !== draggedImageIndex) changeGalleryOrder(draggedImageIndex, to); }} onPointerUp={(event) => { if (event.pointerType !== 'touch') { setDraggedImageIndex(null); return; } if (draggedImageIndex !== null) { const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-gallery-position]'); const to = Number(target?.getAttribute('data-gallery-position')); if (Number.isInteger(to) && target) changeGalleryOrder(draggedImageIndex, to); else setDraggedImageIndex(null); } }} onPointerCancel={() => setDraggedImageIndex(null)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const file = event.dataTransfer.files?.[0]; if (file) { uploadGalleryImage(position, file, title); return; } const from = Number(event.dataTransfer.getData('text/plain')); if (Number.isInteger(from)) changeGalleryOrder(from, position); }} className={`relative aspect-square w-full overflow-hidden rounded-lg border-2 bg-gray-50 ${main ? 'col-span-2 row-span-2 border-[#FFA07A]' : 'border-dashed border-gray-300'} ${draggedImageIndex === position ? 'opacity-50' : ''}`}>
                   {media ? <><Image src={activeProductId ? `/products/${activeProductId}/images/${media.id}` : ''} alt={media.alt || `${title} image ${position + 1}`} width={400} height={400} unoptimized draggable onDragStart={(event) => { event.dataTransfer.setData('text/plain', String(position)); setDraggedImageIndex(position); }} onDragEnd={() => setDraggedImageIndex(null)} className="size-full cursor-grab touch-none object-contain active:cursor-grabbing"/><span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-semibold text-gray-700">{main ? 'Main image' : `Image ${position + 1}`}</span><button type="button" aria-label={`Remove image ${position + 1}`} disabled={uploadingVariant} onClick={() => removeGalleryImage(media.id)} className="absolute right-2 top-2 rounded-full bg-white/90 p-1.5 text-gray-600 hover:text-red-600"><Trash2 size={14}/></button><label className="absolute inset-x-2 bottom-2 cursor-pointer rounded-md bg-white/90 px-2 py-1.5 text-center text-[11px] text-gray-700 hover:text-[#A9431B]">Replace image<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploadingVariant} onChange={(event) => { const file = event.target.files?.[0]; if (file) uploadGalleryImage(position, file, media.alt); event.target.value = ''; }}/></label></> : <label className="flex size-full cursor-pointer flex-col items-center justify-center gap-2 p-2 text-center text-xs text-gray-500 hover:bg-[#FFF8F4]"><Upload size={main ? 24 : 18}/><span className={main ? 'text-[10px] leading-tight sm:text-xs' : 'sr-only'}>{main ? 'Add main image' : 'Add image'}</span><input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploadingVariant} onChange={(event) => { const file = event.target.files?.[0]; if (file) uploadGalleryImage(position, file, title); event.target.value = ''; }}/></label>}
                 </div>;
               })}
-            </div>
+            </div>}
             {mediaMessage && <p role="status" className="mt-3 text-xs text-gray-600">{mediaMessage}</p>}
             {imageCount < 7 && <p className="mt-3 text-xs text-gray-500">{7 - imageCount} of 7 image slots available. Upload into an open tile; the first image becomes the main image.</p>}
           </>
         </section>
-        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><div className="mb-4"><h2 className="font-semibold">Product video</h2><p className="mt-1 text-xs leading-5 text-gray-500">Add an MP4 or WebM video file. It uploads directly to your Supabase Storage bucket.</p></div><ProductAssetBox kind="video" icon={<Film size={18}/>} fileName={assets.find((asset) => asset.asset_type === 'video')?.file_name} preview={videoPreview} busy={uploadingVariant} onFile={(file) => uploadProductAsset('video', file)} onRemove={() => removeProductAssetFromEditor('video')}/></section>
-        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><div className="mb-4"><h2 className="font-semibold">Interactive 3D model</h2><p className="mt-1 text-xs leading-5 text-gray-500">Upload a self-contained GLB model. Customers can rotate and inspect it on desktop or touch devices.</p></div><ProductAssetBox kind="model" icon={<Box size={18}/>} fileName={assets.find((asset) => asset.asset_type === 'model')?.file_name} preview={modelPreview} busy={uploadingVariant} onFile={(file) => uploadProductAsset('model', file)} onRemove={() => removeProductAssetFromEditor('model')}/></section>
-        <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <div className="border-b border-gray-100 p-5 sm:px-6"><div className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#fff2ec] text-[#a94e32]"><Box size={17}/></span><div><h2 className="font-semibold">Variants</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-gray-500">Set up options like size and color. SnapShop creates each combination so you can manage its price, inventory, and image.</p></div></div></div>
-          <div className="space-y-4 p-4 sm:p-5">
-            {variantOptions.length === 0 ? <div className="rounded-xl border border-dashed border-[#e6ddd6] bg-[#fcfaf8] p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-gray-800">Does this product come in options?</h3><p className="mt-1 text-xs leading-5 text-gray-500">Add size, color, material, or another option. Products without options keep one default variant.</p></div><div className="flex gap-2"><button type="button" onClick={() => { setVariantOptions([{ name: 'Size', values: [] }]); setVariantError(''); }} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">Add size</button><button type="button" onClick={() => { setVariantOptions([{ name: 'Color', values: [] }]); setVariantError(''); }} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">Add color</button></div></div></div> : <div className="space-y-3">{variantOptions.map((option, index) => <div key={`option-${index}`} className="rounded-xl border border-gray-200 bg-white p-3 sm:p-4"><div className="flex items-start gap-3"><span className="mt-7 grid size-7 shrink-0 place-items-center rounded-lg bg-gray-100 text-[11px] font-semibold text-gray-600">{index + 1}</span><div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[minmax(150px,.7fr)_minmax(0,1.3fr)]"><label className={label}>Option name<input className={input} value={option.name} maxLength={80} onChange={(event) => { setOption(index, { name: event.target.value }); setVariantError(''); }} placeholder="Size, Color, Material"/></label><label className={label}>Option values <span className="font-normal text-gray-400">(separate with commas)</span><input className={input} value={option.values.join(', ')} onChange={(event) => { setOption(index, { values: event.target.value.split(',').map((value) => value.trim()).filter(Boolean) }); setVariantError(''); }} placeholder={index === 0 && option.name.toLowerCase() === 'size' ? 'XS, S, M, L, XL' : index === 0 && option.name.toLowerCase() === 'color' ? 'Black, Cream, Red' : 'Enter values separated by commas'}/></label></div><button type="button" onClick={() => { setVariantOptions((rows) => rows.filter((_, optionIndex) => optionIndex !== index)); setVariantError(''); }} aria-label={`Remove ${option.name || `option ${index + 1}`}`} className="mt-6 grid size-9 shrink-0 place-items-center rounded-lg text-gray-400 transition hover:bg-red-50 hover:text-red-600"><X size={16}/></button></div><div className="ml-10 mt-1 flex flex-wrap gap-1.5">{option.values.map((value, valueIndex) => <span key={`${value}-${valueIndex}`} className="rounded-full bg-[#f5f2ef] px-2.5 py-1 text-[10px] font-medium text-gray-600">{value}</span>)}</div></div>)}</div>}
-            {variantOptions.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" disabled={variantOptions.length >= 3} onClick={() => { setVariantOptions((rows) => [...rows, { name: '', values: [] }]); setVariantError(''); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#9a4b31] hover:bg-[#fff6f1] disabled:cursor-not-allowed disabled:opacity-40"><Plus size={14}/>Add another option</button><Button type="button" onClick={buildVariants}><Sparkles size={14}/>Generate variants</Button></div>}
-            {variantError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{variantError}</p>}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-4"><div><h3 className="text-sm font-semibold">Variant details</h3><p className="mt-1 text-[11px] text-gray-500">Edit pricing and inventory for each option combination.</p></div><span className="rounded-full bg-[#f5f2ef] px-2.5 py-1 text-[10px] font-semibold text-gray-600">{variants.length} {variants.length === 1 ? 'variant' : 'variants'}</span></div>
-            <div tabIndex={0} role="region" aria-label="Variant details" className="relative overflow-x-auto overscroll-x-contain rounded-xl border border-gray-200"><table className="w-full min-w-[1080px] text-left text-xs"><thead className="bg-[#f8f7f5] text-[10px] font-semibold uppercase tracking-wide text-gray-500"><tr><th className="sm:sticky sm:left-0 z-10 min-w-44 bg-[#f8f7f5] px-3 py-3">Variant</th><th className="w-40 px-2 py-3">Image &amp; alt text</th><th className="w-28 px-2 py-3">Price ({store.currency.trim()})</th><th className="w-28 px-2 py-3">Compare at</th><th className="w-24 px-2 py-3">Cost</th><th className="w-32 px-2 py-3">SKU</th><th className="w-32 px-2 py-3">Barcode</th><th className="w-24 px-2 py-3">Quantity</th><th className="w-24 px-2 py-3">Weight (g)</th><th className="w-11 px-2 py-3"><span className="sr-only">Actions</span></th></tr></thead><tbody className="divide-y divide-gray-100">{variants.map((variant, index) => <tr key={variant.id ?? `variant-${index}`} className="align-middle hover:bg-[#fffdfb]"><th scope="row" className="sm:sticky sm:left-0 z-[1] bg-white px-3 py-3 text-left"><span className="block max-w-40 truncate text-xs font-semibold text-gray-800">{variant.title || 'Default'}</span>{Object.keys(variant.options).length > 0 && <span className="mt-1 block max-w-40 truncate text-[10px] font-normal text-gray-500">{Object.entries(variant.options).map(([name, value]) => `${name}: ${value}`).join(' · ')}</span>}</th><td className="px-2 py-2"><div className="flex items-center gap-2"><label title={`Add or replace image for ${variant.title}`} className={`grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-dashed border-gray-300 bg-white text-gray-500 ${uploadingVariant ? 'cursor-wait opacity-50' : 'cursor-pointer hover:border-[#e88f70] hover:text-[#a94e32]'}`}>{pendingVariantImages[stableVariantKey(variant.options)] ? <Image src={pendingVariantImages[stableVariantKey(variant.options)]!.preview} alt={pendingVariantImages[stableVariantKey(variant.options)]!.alt} width={36} height={36} unoptimized className="size-full object-cover"/> : product?.id && variant.imageId ? <Image src={`/products/${product.id}/images/${variant.imageId}`} alt={variant.imageAlt ?? `${variant.title} variant`} width={36} height={36} unoptimized className="size-full object-cover"/> : <ImagePlus size={16}/>}<input type="file" aria-label={`Choose image for ${variant.title}`} accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploadingVariant} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) chooseVariantImage(variant, file); event.currentTarget.value = ''; }}/></label><input aria-label={`${variant.title} image alt text`} maxLength={160} value={variant.imageAlt ?? ''} onChange={(event) => setVariant(index, { imageAlt: event.target.value })} placeholder="Alt text" className="w-24 rounded-lg border border-gray-200 px-2 py-2 text-[10px] outline-none focus:border-[#e88f70]"/></div></td><td className="px-2 py-2"><input aria-label={`${variant.title} price`} className="w-24 rounded-lg border border-gray-200 px-2.5 py-2 text-xs outline-none focus:border-[#e88f70]" type="number" min="0" step="0.01" value={variant.price} onChange={(event) => setVariant(index, { price: event.target.value })} required/></td><td className="px-2 py-2"><input aria-label={`${variant.title} compare-at price`} className="w-24 rounded-lg border border-gray-200 px-2.5 py-2 text-xs outline-none focus:border-[#e88f70]" type="number" min="0" step="0.01" value={variant.compareAt} onChange={(event) => setVariant(index, { compareAt: event.target.value })}/></td><td className="px-2 py-2"><input aria-label={`${variant.title} cost per item`} className="w-20 rounded-lg border border-gray-200 px-2.5 py-2 text-xs outline-none focus:border-[#e88f70]" type="number" min="0" step="0.01" value={variant.cost} onChange={(event) => setVariant(index, { cost: event.target.value })}/></td><td className="px-2 py-2"><input aria-label={`${variant.title} SKU`} className="w-28 rounded-lg border border-gray-200 px-2.5 py-2 text-xs outline-none focus:border-[#e88f70]" value={variant.sku} onChange={(event) => setVariant(index, { sku: event.target.value })}/></td><td className="px-2 py-2"><input aria-label={`${variant.title} barcode`} className="w-28 rounded-lg border border-gray-200 px-2.5 py-2 text-xs outline-none focus:border-[#e88f70]" value={variant.barcode} onChange={(event) => setVariant(index, { barcode: event.target.value })}/></td><td className="px-2 py-2"><input aria-label={`${variant.title} quantity`} className="w-20 rounded-lg border border-gray-200 px-2.5 py-2 text-xs outline-none focus:border-[#e88f70]" type="number" min="0" value={variant.quantity} onChange={(event) => setVariant(index, { quantity: event.target.value })}/></td><td className="px-2 py-2"><input aria-label={`${variant.title} weight in grams`} className="w-20 rounded-lg border border-gray-200 px-2.5 py-2 text-xs outline-none focus:border-[#e88f70]" type="number" min="0" value={variant.weight} onChange={(event) => setVariant(index, { weight: event.target.value })}/></td><td className="px-2 py-2"><button type="button" onClick={() => setVariants((rows) => rows.filter((_, rowIndex) => rowIndex !== index))} aria-label={`Remove ${variant.title}`} disabled={variants.length < 2} className="grid size-8 place-items-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"><Trash2 size={14}/></button></td></tr>)}</tbody></table></div>
-            {variantOptions.length > 0 && <p className="text-[11px] leading-5 text-gray-500">To apply edited option names or values, select <strong>Generate variants</strong>. Existing variant prices, inventory, SKUs, and images are kept when their option combination still exists.</p>}
-            {variantOptions.some((option) => option.name.trim().toLowerCase() === 'color') && variants.some((variant) => !variant.id) && <p className="rounded-lg bg-[#fff8f3] px-3 py-2 text-[11px] leading-5 text-[#76523f]">Save the product once to create variant records. Then add a product image for each color from this table.</p>}
-          </div>
-        </section>
-        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><div className="mb-3 flex items-center gap-2"><Search size={17} className="text-gray-500"/><h2 className="font-semibold">Search engine listing</h2></div><p className="mb-4 text-xs text-gray-500">Search engines use your product title and description. The preview updates as you edit them.</p><div className="rounded-lg border border-gray-200 p-4"><p className="truncate text-sm text-[#1a0dab]">{searchTitle}</p><p className="mt-1 truncate text-xs text-emerald-800">https://{searchUrl}</p><p className="mt-1 line-clamp-2 whitespace-pre-line text-xs text-gray-600">{searchDescription}</p></div></section>
+        {defaultVariant && <>
+          <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <h2 className="mb-2.5 text-sm font-semibold">Pricing</h2>
+            <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+              {([['price', `Price (${store.currency.trim()})`], ['compareAt', 'Compare-at price'], ['cost', 'Cost per item']] as const).map(([key, title]) => (
+                <label key={key} className={label}>{title}<input type="number" min={0} step=".01" value={defaultVariant[key]}
+                  onChange={event => setVariant(0, { [key]: event.target.value })} className={input} /></label>
+              ))}
+              {defaultVariant.cost !== '' && <p className="self-center text-xs text-gray-600">Profit per item: {new Intl.NumberFormat(undefined, { style: 'currency', currency: store.currency.trim() }).format(Number(defaultVariant.price) - Number(defaultVariant.cost))}</p>}
+            </div>
+          </section>
+          <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <h2 className="mb-2.5 text-sm font-semibold">Inventory</h2>
+            <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+              <label className={label}>Available quantity<input type="number" min={0} step="1" value={defaultVariant.quantity} onChange={event => setVariant(0, { quantity: event.target.value })} className={input} /></label>
+              <label className={label}>SKU<input value={defaultVariant.sku} onChange={event => setVariant(0, { sku: event.target.value })} className={input} /></label>
+            </div>
+          </section>
+        </>}
+        <details className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm"><summary className="cursor-pointer text-sm font-semibold">Product video</summary><div className="mt-3"><ProductAssetBox kind="video" icon={<Film size={18}/>} fileName={assets.find((asset) => asset.asset_type === 'video')?.file_name} preview={videoPreview} busy={uploadingVariant} onFile={(file) => uploadProductAsset('video', file)} onRemove={() => removeProductAssetFromEditor('video')}/></div></details>
+        <details className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm"><summary className="cursor-pointer text-sm font-semibold">Interactive 3D model</summary><div className="mt-3"><ProductAssetBox kind="model" icon={<Box size={18}/>} fileName={assets.find((asset) => asset.asset_type === 'model')?.file_name} preview={modelPreview} busy={uploadingVariant} onFile={(file) => uploadProductAsset('model', file)} onRemove={() => removeProductAssetFromEditor('model')}/></div></details>
+        <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"><div className="mb-3 flex items-center gap-2"><Search size={17} className="text-gray-500"/><h2 className="font-semibold">Search engine listing</h2></div><p className="mb-4 text-xs text-gray-500">Search engines use your product title and description. The preview updates as you edit them.</p><div className="rounded-lg border border-gray-200 p-4"><p className="truncate text-sm text-[#1a0dab]">{searchTitle}</p><p className="mt-1 truncate text-xs text-emerald-800">https://{searchUrl}</p><p className="mt-1 line-clamp-2 whitespace-pre-line text-xs text-gray-600">{searchDescription}</p></div></section>
       </div>
-      <aside className="space-y-5"><section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><h2 className="mb-4 font-semibold">Product availability</h2><label className={label}>Status<select className={input} name="status" defaultValue={product?.status ?? 'draft'}><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label><p className="mt-2 text-xs text-gray-500">Active products can be shown on your published storefront.</p></section><section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><h2 className="mb-4 font-semibold">Organization</h2><label className={label}>Product type<select className={input} name="productType" defaultValue={product?.product_type ?? 'physical'}><option value="physical">Physical</option><option value="digital">Digital</option></select></label><label className={label + ' mt-4'}>Vendor<input name="vendor" className={input} defaultValue={product?.vendor ?? ''} maxLength={120}/></label><label className={label + ' mt-4'}>Tags<input name="tags" className={input} defaultValue={(product?.tags ?? []).join(', ')} placeholder="summer, new"/><span className="mt-1 block text-xs text-gray-500">Separate tags with commas.</span></label></section><section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><h2 className="mb-2 font-semibold">URL handle</h2><p className="mb-2 text-xs text-gray-500">The last part of the product link.</p><div className="flex items-center rounded-lg border border-gray-300 px-3 text-sm text-gray-500"><span className="shrink-0">/products/</span><input name="handle" className="min-w-0 flex-1 py-2 text-gray-900 outline-none" value={handle} onChange={(e) => { setHandleTouched(true); setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-')); }} required maxLength={120}/></div></section></aside>
+      <aside className="min-w-0 space-y-3.5"><section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"><h2 className="mb-4 font-semibold">Status</h2><label className={label}>Status<select className={input} name="status" value={status} onChange={event => setStatus(event.target.value)}><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label></section>
+        <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"><h2 className="mb-2 text-sm font-semibold">Publishing</h2>
+          <p className="flex items-center gap-2 text-sm"><span className={`size-2 rounded-full ${status === 'active' ? 'bg-emerald-600' : 'bg-gray-400'}`} aria-hidden="true" /> Online Store</p>
+          <p className="mt-1 text-xs text-gray-600">{status === 'active' ? 'Available on the published storefront.' : 'Hidden on the storefront.'}</p>
+        </section><section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"><h2 className="mb-4 font-semibold">Product organization</h2><label className={label}>Product type<select className={input} name="productType" defaultValue={product?.product_type ?? 'physical'}><option value="physical">Physical</option><option value="digital">Digital</option></select></label><label className={label + ' mt-4'}>Vendor<input name="vendor" className={input} defaultValue={product?.vendor ?? ''} maxLength={120}/></label><label className={label + ' mt-4'}>Tags<input name="tags" className={input} defaultValue={(product?.tags ?? []).join(', ')} placeholder="summer, new"/><span className="mt-1 block text-xs text-gray-500">Separate tags with commas.</span></label></section><section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"><h2 className="mb-2 font-semibold">URL handle</h2><p className="mb-2 text-xs text-gray-500">The last part of the product link.</p><div className="flex items-center rounded-lg border border-gray-300 px-3 text-sm text-gray-500"><span className="shrink-0">/products/</span><input name="handle" className="min-w-0 flex-1 py-2 text-gray-900 outline-none" value={handle} onChange={(e) => { setHandleTouched(true); setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-')); }} required maxLength={120}/></div></section></aside>
     </div>
+    {!variantsFirst && <div className="mt-3.5">{variantPanel}</div>}
     </form>
     {aiOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/40 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setAiOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="ai-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"><div className="mb-5 flex items-start justify-between"><div><div className="mb-2 grid size-10 place-items-center rounded-xl bg-[#FFF0E9] text-[#E97649]"><Sparkles size={20}/></div><h2 id="ai-title" className="text-lg font-semibold">Write a product description</h2><p className="mt-1 text-sm text-gray-500">SnapBot will use your product details to draft storefront copy.</p></div><button type="button" aria-label="Close" onClick={() => setAiOpen(false)} className="rounded p-1 text-gray-400 hover:bg-gray-100">×</button></div>
         <form action={generateAction} className="space-y-4"><label className={label}>What is your product?<input name="product" className={input} required maxLength={500} value={aiProduct} onChange={(e) => setAiProduct(e.target.value)} placeholder="e.g. Handmade ceramic travel mug"/></label><label className={label}>Product details<textarea name="details" className={input} rows={3} maxLength={5000} placeholder="Materials, features, audience, use cases…"/></label><div className="grid gap-3 sm:grid-cols-2"><label className={label}>Description length<select name="length" className={input} defaultValue="medium"><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label><label className={label}>Tone<select name="tone" className={input} defaultValue="professional"><option value="professional">Professional</option><option value="fun">Fun</option><option value="creative">Creative</option><option value="friendly">Friendly</option><option value="luxurious">Luxurious</option><option value="persuasive">Persuasive</option></select></label></div>

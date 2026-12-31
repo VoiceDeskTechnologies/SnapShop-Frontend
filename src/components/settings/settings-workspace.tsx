@@ -41,7 +41,7 @@ export function SettingsWorkspace({ children }: { children: ReactNode }) {
   }, [edits.size]);
 
   return <SettingsEdits.Provider value={register}>
-    <div className="merchant-settings" data-has-edits={Boolean(active)} onClickCapture={event => {
+    <div className="merchant-settings min-h-dvh bg-[#f7f3ee]" onClickCapture={event => {
       if (!edits.size || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
       const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
       if (!(anchor instanceof HTMLAnchorElement) || (anchor.target && anchor.target !== '_self') || anchor.hasAttribute('download')) return;
@@ -51,16 +51,16 @@ export function SettingsWorkspace({ children }: { children: ReactNode }) {
     }} onSubmitCapture={event => {
       if (edits.size && event.target instanceof HTMLFormElement && event.target.elements.namedItem('storeId') && !window.confirm('Switch stores and discard your unsaved changes?')) event.preventDefault();
     }}>
-      {active && <div className="settings-save-bar" aria-label="Unsaved settings">
-        <CircleAlert className="size-4 shrink-0 text-[#ffb89e]" aria-hidden="true" />
-        <span role="status" className="min-w-0 flex-1 text-sm">
-          <strong className="block font-semibold">Unsaved changes</strong>
-          <span className="block truncate text-xs text-white/75">{active.label}{edits.size > 1 ? ` / ${edits.size} forms with edits` : ''}</span>
-        </span>
-        <button type="button" disabled={active.pending} onClick={active.discard} className="settings-discard-button">Discard</button>
-        <button type="button" disabled={active.pending || active.disabled} onClick={active.save} className="settings-save-button">{active.pending ? 'Saving...' : 'Save'}</button>
-      </div>}
       {children}
+      {active && <div className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-3xl flex-wrap items-center gap-3 rounded-2xl border border-[#684d3e] bg-[#382720] p-3 text-white shadow-xl sm:bottom-5 sm:flex-nowrap sm:px-4" aria-label="Unsaved settings">
+        <CircleAlert className="size-5 shrink-0 text-[#ffd2ba]" aria-hidden="true"/>
+        <span role="status" className="min-w-0 flex-1 text-sm">
+          <strong className="block">Unsaved changes</strong>
+          <span className="block truncate text-xs text-[#f5d9c9]">{active.label}{edits.size > 1 ? ` · ${edits.size} forms with edits` : ''}</span>
+        </span>
+        <button type="button" disabled={active.pending} onClick={active.discard} className="min-h-11 rounded-lg px-3 text-sm font-medium hover:bg-white/10 disabled:opacity-50">Discard</button>
+        <button type="button" disabled={active.pending || active.disabled} onClick={active.save} className="min-h-11 rounded-lg bg-[#ffc5a3] px-4 text-sm font-semibold text-[#382720] hover:bg-[#ffdac4] disabled:opacity-50">{active.pending ? 'Saving…' : 'Save'}</button>
+      </div>}
     </div>
   </SettingsEdits.Provider>;
 }
