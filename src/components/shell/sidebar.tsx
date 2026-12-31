@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/format';
 import { MobileMenu } from '@/components/ui/mobile-menu';
-import { SnapShopLogo } from '@/components/brand/snapshop-logo';
+import { KwikPagesLogo } from '@/components/brand/kwikpages-logo';
 import { PlatformIcon } from '@/components/icons/icon-system';
 import { NAV, SETTINGS_NAV } from './nav';
 import { getStorefrontUrl } from '@/lib/storefront-url';
@@ -112,13 +112,8 @@ export function Sidebar({ openOrders, storefrontPublished, storeSlug, snapPaymen
   return (
     <aside className={cn('hidden shrink-0 flex-col border-r border-gray-200 bg-white md:flex', collapsed ? 'w-[68px]' : 'w-60')}>
       <div className="flex h-14 items-center justify-between px-4">
-        <Link href="/" aria-label="SnapShop home" title={collapsed ? 'SnapShop home' : undefined} className="flex items-center gap-2 text-gray-900">
-          <SnapShopLogo
-            markClassName="grid size-[34px] shrink-0 place-items-center rounded-[11px] bg-brand-500 text-brand-foreground [transform:rotate(-7deg)] [&_svg]:[transform:rotate(7deg)]"
-            wordmarkClassName="font-extrabold tracking-[-1.5px]"
-            dotClassName="text-brand-700"
-            showWordmark={!collapsed}
-          />
+        <Link href="/" aria-label="KwikPages home" title={collapsed ? 'KwikPages home' : undefined} className="flex items-center gap-2 text-gray-900">
+          <KwikPagesLogo showWordmark={!collapsed} />
         </Link>
       </div>
       <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-2">

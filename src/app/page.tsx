@@ -5,7 +5,7 @@ import { NavigationLink as Link } from '@/components/ui/navigation-link';
 import { ArrowUpRight, Bot, Check, Globe2, LayoutDashboard, LogOut, Package, Send, Sparkles, Store, Users, WandSparkles } from 'lucide-react';
 import { StoreBuilder } from '@/components/landing/store-builder';
 import { MobileMenu } from '@/components/ui/mobile-menu';
-import { SnapShopLogo } from '@/components/brand/snapshop-logo';
+import { KwikPagesLogo } from '@/components/brand/kwikpages-logo';
 import { LandingPricing } from '@/components/landing/landing-pricing';
 import pricingStyles from '@/components/pricing/pricing.module.css';
 import styles from './landing.module.css';
@@ -45,8 +45,8 @@ export default async function LandingPage() {
     <div className={styles.landing}>
       <header className={styles.header}>
         <div className={styles.navInner}>
-          <Link href="/" className={styles.logo} aria-label="SnapShop home">
-            <SnapShopLogo markClassName={styles.logoMark} wordmarkClassName="" dotClassName={styles.logoDot} />
+          <Link href="/" className={styles.logo} aria-label="KwikPages home">
+            <KwikPagesLogo />
           </Link>
           <nav className={styles.navLinks} aria-label="Main navigation">
             <a href="#snapbot">SnapBot AI</a>

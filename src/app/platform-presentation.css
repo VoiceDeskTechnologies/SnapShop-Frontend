@@ -125,10 +125,10 @@
   background-color: var(--season-surface);
 }
 [data-season-accents="true"] .platform-season-label { color: var(--season-label); background: var(--season-surface); }
-[data-season-ornament] [data-snapshop-mark] { position: relative; overflow: visible; }
-[data-season-ornament] [data-snapshop-mark]::after { content: ""; display: block; position: absolute; pointer-events: none; z-index: 1; }
+[data-season-ornament] [data-kwikpages-mark] { overflow: visible; }
+[data-season-ornament] [data-kwikpages-mark]::after { content: ""; display: block; position: absolute; pointer-events: none; z-index: 1; }
 .platform-santa-hat { display: none; }
-[data-season-ornament="hat"] [data-snapshop-mark]::after { display: none; }
+[data-season-ornament="hat"] [data-kwikpages-mark]::after { display: none; }
 [data-season-ornament="hat"] .platform-santa-hat {
   position: absolute;
   z-index: 2;
@@ -171,17 +171,17 @@
   height: 9px;
   border-radius: 50%;
 }
-[data-season-ornament="jamaica"] [data-snapshop-mark]::after {
+[data-season-ornament="jamaica"] [data-kwikpages-mark]::after {
   width: 16px; height: 11px; top: -5px; right: -5px; border-radius: 2px;
   background: linear-gradient(34deg, transparent 43%, #ffe06d 44% 56%, transparent 57%), linear-gradient(-34deg, transparent 43%, #ffe06d 44% 56%, transparent 57%),
     conic-gradient(#127244 12.5%, #191919 0 37.5%, #127244 0 62.5%, #191919 0 87.5%, #127244 0);
   transform: rotate(12deg);
 }
-[data-season-ornament="star"] [data-snapshop-mark]::after {
+[data-season-ornament="star"] [data-kwikpages-mark]::after {
   width: 13px; height: 13px; top: -4px; right: -5px; background: #f3c665;
   clip-path: polygon(50% 0, 63% 36%, 100% 50%, 63% 63%, 50% 100%, 36% 63%, 0 50%, 36% 36%);
 }
-[data-season-ornament="petal"] [data-snapshop-mark]::after {
+[data-season-ornament="petal"] [data-kwikpages-mark]::after {
   width: 11px; height: 15px; top: -5px; right: -3px; border-radius: 100% 0; background: #cf629a; transform: rotate(10deg);
 }
 [data-season-effects="snow"] :is(.platform-season-primary, button.bg-brand-500, a.bg-brand-500) {

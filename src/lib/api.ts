@@ -12,7 +12,7 @@ const accessToken = cache(async () => {
   return session?.access_token;
 });
 
-/** Calls the SnapShop REST API with the signed-in user's access token. Server-side only. */
+/** Calls the KwikPages REST API with the signed-in user's access token. Server-side only. */
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<ApiResult<T>> {
   const token = await accessToken();
   if (!token) return { ok: false, status: 401, error: 'unauthenticated' };

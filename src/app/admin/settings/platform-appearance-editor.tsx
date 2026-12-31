@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { MoonStar, Paintbrush, Sparkles } from 'lucide-react';
 import { savePlatformAppearance } from '@/app/admin/actions';
-import { SnapShopLogo } from '@/components/brand/snapshop-logo';
+import { KwikPagesLogo } from '@/components/brand/kwikpages-logo';
 import { PlatformParticles } from '@/components/platform-particles';
 import { platformSeasonAttributes } from '@/lib/platform-season';
 import { seasonPresets, type PlatformAppearance } from '@/lib/platform-presentation';
@@ -28,7 +28,7 @@ export function PlatformAppearanceEditor({ initial }: { initial: PlatformAppeara
       </section>
       <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
         <h2 className="flex items-center gap-2 font-semibold"><Sparkles size={17}/>Decorations</h2>
-        {([{ key: 'ornament', label: 'Decorate the SnapShop logo' }, { key: 'motion', label: 'Show moving decorations and button effects' }, { key: 'accents', label: 'Apply seasonal accents to the workspace' }] as const).map(({ key, label }) =>
+        {([{ key: 'ornament', label: 'Decorate the KwikPages logo' }, { key: 'motion', label: 'Show moving decorations and button effects' }, { key: 'accents', label: 'Apply seasonal accents to the workspace' }] as const).map(({ key, label }) =>
           <label className="flex items-center justify-between gap-3 border-b border-stone-100 pb-3 text-sm last:border-b-0" key={key}>
             {label}<input type="checkbox" name={key} checked={appearance[key]} onChange={event => setAppearance(value => ({ ...value, [key]: event.target.checked }))} className="size-4 accent-brand-700"/>
           </label>)}
@@ -39,7 +39,7 @@ export function PlatformAppearanceEditor({ initial }: { initial: PlatformAppeara
       <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><MoonStar size={17}/>Live workspace preview</div>
       <section {...attributes} className="platform-season-preview relative isolate overflow-hidden rounded-lg border border-stone-200 bg-stone-50 text-stone-900">
         <header className="platform-season-surface relative flex min-h-14 items-center gap-2 border-b border-stone-200 bg-white px-3">
-          <SnapShopLogo markClassName="grid size-8 place-items-center rounded-md bg-brand-500 text-brand-foreground" wordmarkClassName="text-sm font-extrabold"/>
+          <KwikPagesLogo />
           {appearance.motion && <PlatformParticles effect={season.particles} count={9}/>}
         </header>
         <div className="space-y-3 p-4"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Your workspace</h3><span className="platform-season-label rounded-full bg-stone-100 px-2 py-1 text-[11px]">{season.label}</span></div>

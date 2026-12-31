@@ -31,7 +31,7 @@ const initial: FormState = {};
 const input = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#FFA07A] focus:ring-2 focus:ring-[#FFA07A]/20';
 const label = 'mb-1.5 block text-sm font-medium text-gray-800';
 
-export function ProductEditor({ store, product }: { store: { id: string; slug: string; currency: string }; product?: ProductRecord }) {
+export function ProductEditor({ store, product, storefrontUrl }: { storefrontUrl: string; store: { id: string; slug: string; currency: string }; product?: ProductRecord }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(saveProductEditor, initial);
   const [descriptionState, generateAction, generating] = useActionState(generateProductDescription, initial);
@@ -79,7 +79,7 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
   const imageCount = images.filter(Boolean).length;
   const searchTitle = title || 'Product title';
   const searchDescription = description || 'Add a description to help customers understand your product.';
-  const searchUrl = `snapshop.store/shop/${store.slug}/products/${handle || 'product'}`;
+  const searchUrl = `${storefrontUrl}/products/${handle || 'product'}`;
   const editorSeo: Record<string, unknown> = { ...(product?.seo ?? {}) };
   delete editorSeo.videoAssetId; delete editorSeo.modelAssetId;
   const savedVideo = assets.find((asset) => asset.asset_type === 'video'); const savedModel = assets.find((asset) => asset.asset_type === 'model');
@@ -346,7 +346,7 @@ export function ProductEditor({ store, product }: { store: { id: string; slug: s
         </>}
         <details className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm"><summary className="cursor-pointer text-sm font-semibold">Product video</summary><div className="mt-3"><ProductAssetBox kind="video" icon={<Film size={18}/>} fileName={assets.find((asset) => asset.asset_type === 'video')?.file_name} preview={videoPreview} busy={uploadingVariant} onFile={(file) => uploadProductAsset('video', file)} onRemove={() => removeProductAssetFromEditor('video')}/></div></details>
         <details className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm"><summary className="cursor-pointer text-sm font-semibold">Interactive 3D model</summary><div className="mt-3"><ProductAssetBox kind="model" icon={<Box size={18}/>} fileName={assets.find((asset) => asset.asset_type === 'model')?.file_name} preview={modelPreview} busy={uploadingVariant} onFile={(file) => uploadProductAsset('model', file)} onRemove={() => removeProductAssetFromEditor('model')}/></div></details>
-        <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"><div className="mb-3 flex items-center gap-2"><Search size={17} className="text-gray-500"/><h2 className="font-semibold">Search engine listing</h2></div><p className="mb-4 text-xs text-gray-500">Search engines use your product title and description. The preview updates as you edit them.</p><div className="rounded-lg border border-gray-200 p-4"><p className="truncate text-sm text-[#1a0dab]">{searchTitle}</p><p className="mt-1 truncate text-xs text-emerald-800">https://{searchUrl}</p><p className="mt-1 line-clamp-2 whitespace-pre-line text-xs text-gray-600">{searchDescription}</p></div></section>
+        <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"><div className="mb-3 flex items-center gap-2"><Search size={17} className="text-gray-500"/><h2 className="font-semibold">Search engine listing</h2></div><p className="mb-4 text-xs text-gray-500">Search engines use your product title and description. The preview updates as you edit them.</p><div className="rounded-lg border border-gray-200 p-4"><p className="truncate text-sm text-[#1a0dab]">{searchTitle}</p><p className="mt-1 truncate text-xs text-emerald-800">{searchUrl}</p><p className="mt-1 line-clamp-2 whitespace-pre-line text-xs text-gray-600">{searchDescription}</p></div></section>
       </div>
       <aside className="min-w-0 space-y-3.5"><section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"><h2 className="mb-4 font-semibold">Status</h2><label className={label}>Status<select className={input} name="status" value={status} onChange={event => setStatus(event.target.value)}><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label></section>
         <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"><h2 className="mb-2 text-sm font-semibold">Publishing</h2>

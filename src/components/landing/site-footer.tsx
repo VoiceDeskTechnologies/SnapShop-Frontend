@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Dropdown } from '@/components/ui/dropdown';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { SnapShopLogo } from '@/components/brand/snapshop-logo';
+import { KwikPagesLogo } from '@/components/brand/kwikpages-logo';
 
 const linkClass = 'text-sm text-[#d8d1cb] transition hover:text-white';
 
@@ -10,8 +10,8 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
     <div className="mx-auto max-w-7xl px-5 py-9 md:px-8 md:py-11">
       <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr] lg:gap-10">
         <div className="sm:col-span-2 lg:col-span-1">
-          <Link href="/" aria-label="SnapShop home" className="inline-flex items-center">
-            <SnapShopLogo markClassName="grid size-8 place-items-center rounded-[10px] bg-brand-500 text-brand-foreground" wordmarkClassName="ml-2 text-lg font-extrabold tracking-tight text-white" dotClassName="text-brand-500" />
+          <Link href="/" aria-label="KwikPages home" className="inline-flex items-center">
+            <KwikPagesLogo onDark />
           </Link>
           <p className="mt-3 max-w-xs text-sm leading-6 text-[#c9c1ba]">Everything you need to build and grow your online store.</p>
           <Link href={signedIn ? '/dashboard' : '/register'} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-500 px-3.5 text-sm font-semibold text-[#272320] transition hover:bg-brand-hover">
@@ -59,7 +59,7 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
       </div>
 
       <div className="mt-8 flex flex-col gap-2 border-t border-white/10 pt-4 text-xs text-[#aaa19a] sm:flex-row sm:items-center sm:justify-between">
-        <span>© {new Date().getFullYear()} SnapShop</span>
+        <span>© {new Date().getFullYear()} KwikPages</span>
         <span>Built for independent merchants.</span>
       </div>
     </div>

@@ -15,7 +15,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { slug: 'home', label: 'Home', href: '/dashboard', icon: Home, implemented: true },
   { slug: 'orders', label: 'Orders', href: '/orders', icon: ShoppingCart, implemented: true },
-  { slug: 'payouts', label: 'Payouts', href: '/payouts', icon: Banknote, implemented: true, description: 'Snap Payments earnings, balances and payout activity.' },
+  { slug: 'payouts', label: 'Payouts', href: '/payouts', icon: Banknote, implemented: true, description: 'KwikPay earnings, balances and payout activity.' },
   { slug: 'products', label: 'Products', href: '/products', icon: Tag, implemented: true },
   { slug: 'customers', label: 'Customers', href: '/customers', icon: Users, implemented: true },
   { slug: 'snapbot', label: 'SnapBot AI', href: '/snapbot/workspace', icon: Bot, implemented: true, description: 'Plan your storefront and turn ideas into a customer experience.' },

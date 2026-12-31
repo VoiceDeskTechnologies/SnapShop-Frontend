@@ -241,7 +241,7 @@ export function OriginDemo() {
           {newsletterDone && <p role="status" className="mt-3 text-xs text-stone-200">Demo only: no email was saved or sent.</p>}
         </div>
       </div>
-      <p className="mx-auto mt-12 max-w-7xl border-t border-stone-500 pt-6 text-xs text-stone-300">Origin is a sample storefront for the SnapShop theme preview.</p>
+      <p className="mx-auto mt-12 max-w-7xl border-t border-stone-500 pt-6 text-xs text-stone-300">Origin is a sample storefront for the KwikPages theme preview.</p>
     </footer>
   </div>;
 }

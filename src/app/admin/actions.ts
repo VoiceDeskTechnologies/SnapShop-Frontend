@@ -80,7 +80,7 @@ export async function saveChatMessageCost(data: FormData) {
 
 export async function savePlatformApp(data: FormData) {
   const id = text(data, 'id');
-  const body = { slug: text(data, 'slug'), name: text(data, 'name'), description: text(data, 'description'), category: text(data, 'category') || 'General', developer: text(data, 'developer') || 'SnapShop', version: text(data, 'version') || null, status: text(data, 'status') || 'draft' };
+  const body = { slug: text(data, 'slug'), name: text(data, 'name'), description: text(data, 'description'), category: text(data, 'category') || 'General', developer: text(data, 'developer') || 'KwikPages', version: text(data, 'version') || null, status: text(data, 'status') || 'draft' };
   const result = id ? await api(`/platform/apps/${encodeURIComponent(id)}`, { method: 'PATCH', body: { ...body, slug: undefined } }) : await api('/platform/apps', { method: 'POST', body });
   await finish(data, '/admin/apps', { ok: result.ok, error: result.ok ? undefined : result.error });
 }

@@ -12,8 +12,9 @@ import '@/components/theme-demo/shopping-bag.css';
 import './responsive.css';
 
 export const metadata: Metadata = {
-  title: { default: 'SnapShop', template: '%s · SnapShop' },
-  description: 'Build, launch and grow your business with SnapShop.',
+  title: { default: 'KwikPages', template: '%s · KwikPages' },
+  description: 'Build, launch and grow your business with KwikPages.',
+  openGraph: { siteName: 'KwikPages' },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

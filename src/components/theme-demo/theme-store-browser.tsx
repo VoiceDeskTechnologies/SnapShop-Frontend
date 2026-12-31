@@ -28,7 +28,7 @@ export function ThemeStoreBrowser() {
 
   return <div className="mx-auto max-w-7xl">
     <header className="flex flex-wrap items-end justify-between gap-5">
-      <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-brand-700">SnapShop theme store</p><h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">Find your storefront look</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">Explore the live theme, inspect its sections, and install it into your store draft to customize.</p></div>
+      <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-brand-700">KwikPages theme store</p><h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">Find your storefront look</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">Explore the live theme, inspect its sections, and install it into your store draft to customize.</p></div>
       <span className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600">{themes.length} {themes.length === 1 ? 'theme' : 'themes'} · shared editor</span>
     </header>
     <div className="mt-7 grid gap-3 rounded-2xl border border-gray-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_200px_200px_160px] sm:p-4">

@@ -19,7 +19,7 @@ export interface PlatformIconProps extends Omit<HTMLAttributes<SVGElement>, 'col
   hoverColor?: string;
 }
 
-/** Shared rendering contract for SnapShop UI and compatible storefront themes. */
+/** Shared rendering contract for KwikPages UI and compatible storefront themes. */
 export function PlatformIcon({ glyph: Glyph, size = 'md', color = 'currentColor', strokeWidth = 1.8, weight, variant = 'outline', label, hoverColor, className, style, ...props }: PlatformIconProps) {
   const dimension = typeof size === 'number' ? size : typeof size === 'string' && size in ICON_SIZES ? ICON_SIZES[size as IconScale] : size;
   const iconStyle: CSSProperties = {

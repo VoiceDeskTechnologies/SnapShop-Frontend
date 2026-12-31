@@ -33,7 +33,7 @@ export default async function DomainsPage({ searchParams }: { searchParams: Prom
         </div>
       </SettingSection>}
       <SettingSection title="Hosting and certificates">
-        <SettingRow icon={LockKeyhole} title={managed(selected) ? 'Platform-managed domain' : 'Hosting setup'} description={managed(selected) ? 'This domain was created by SnapShop.' : 'Connect the domain to your hosting service and provision its TLS certificate there.'}/>
+        <SettingRow icon={LockKeyhole} title={managed(selected) ? 'Platform-managed domain' : 'Hosting setup'} description={managed(selected) ? 'This domain was created by KwikPages.' : 'Connect the domain to your hosting service and provision its TLS certificate there.'}/>
       </SettingSection>
     </> : <ErrorState message="This domain record is no longer available."/>}
   </div>;
@@ -63,7 +63,7 @@ function managed(domain: Domain) {
 }
 
 function status(domain: Domain) {
-  if (managed(domain)) return 'Managed by SnapShop';
+  if (managed(domain)) return 'Managed by KwikPages';
   return domain.status === 'verified' ? 'Ownership verified' : 'DNS verification pending';
 }
 

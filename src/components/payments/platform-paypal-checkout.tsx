@@ -30,7 +30,7 @@ export function PlatformPayPalCheckout({ purchase, preview = false }: { purchase
     try{
       const response=await fetch('/api/billing/stripe/checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({planId:purchase.itemId,interval:purchase.billingInterval})});
       const result=await response.json().catch(()=>({}));
-      if(!response.ok||typeof result.url!=='string')throw new Error('Recurring billing is not configured yet. Please contact SnapShop support.');
+      if(!response.ok||typeof result.url!=='string')throw new Error('Recurring billing is not configured yet. Please contact KwikPages support.');
       window.location.assign(result.url);
     }catch(reason){setStatus('unavailable');setError(reason instanceof Error?reason.message:'Subscription checkout could not start.');}
   }
@@ -39,7 +39,7 @@ export function PlatformPayPalCheckout({ purchase, preview = false }: { purchase
     async function initialize(){
       if(preview||purchase.purpose==='plan_purchase')return;
       try{
-        const response=await fetch('/api/paypal/platform/config',{cache:'no-store'});if(!response.ok)throw new Error('SnapShop PayPal is not configured yet.');
+        const response=await fetch('/api/paypal/platform/config',{cache:'no-store'});if(!response.ok)throw new Error('KwikPages PayPal is not configured yet.');
         const current=await response.json() as Config;if(!active)return;setConfig(current);
         let script=document.querySelector<HTMLScriptElement>('script[data-snapshop-platform-paypal]');
         if(!script){script=document.createElement('script');script.dataset.snapshopPlatformPaypal='true';script.src=current.sdkUrl;script.async=true;document.head.append(script);}
@@ -81,7 +81,7 @@ export function PlatformPayPalCheckout({ purchase, preview = false }: { purchase
     try{const orderId=await createOrder();const result=await cardFields.submit(orderId);if(result.state!=='succeeded'){setStatus('ready');setError(result.state==='canceled'?'Card verification was canceled. Please try again.':'Your card payment could not be validated. Please check the card details.');return;}await capture(result.data.orderId);}
     catch(reason){setStatus('ready');setError(reason instanceof Error?reason.message:'Card payment failed. Please try again.');}
   }
-  return <section className="rounded-2xl border border-[#e8e3de] bg-white p-5 shadow-sm sm:p-6"><div className="flex items-start gap-3"><span className="grid size-10 place-items-center rounded-xl bg-[#fff0eb] text-[#b84d32]"><CreditCard className="size-5"/></span><div><h2 className="font-semibold">{purchase.purpose==='plan_purchase'?'Recurring subscription':'Payment'}</h2><p className="mt-1 text-sm text-gray-600">{purchase.purpose==='plan_purchase'?'Your plan renews automatically each billing period. Manage or cancel it from Billing & plans.':'One-time payment to SnapShop.'}</p></div></div>
+  return <section className="rounded-2xl border border-[#e8e3de] bg-white p-5 shadow-sm sm:p-6"><div className="flex items-start gap-3"><span className="grid size-10 place-items-center rounded-xl bg-[#fff0eb] text-[#b84d32]"><CreditCard className="size-5"/></span><div><h2 className="font-semibold">{purchase.purpose==='plan_purchase'?'Recurring subscription':'Payment'}</h2><p className="mt-1 text-sm text-gray-600">{purchase.purpose==='plan_purchase'?'Your plan renews automatically each billing period. Manage or cancel it from Billing & plans.':'One-time payment to KwikPages.'}</p></div></div>
     {purchase.purpose==='plan_purchase' ? <div className="mt-5 space-y-3">{preview?<button type="button" disabled className="w-full rounded-xl bg-[#635bff] px-4 py-3 text-sm font-semibold text-white">Continue to secure Stripe checkout</button>:<button type="button" disabled={status==='capturing'} onClick={()=>void startSubscription()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#635bff] px-4 py-3 text-sm font-semibold text-white hover:bg-[#5148df] disabled:opacity-60">{status==='capturing'&&<LoaderCircle className="size-4 animate-spin"/>}Continue to secure checkout</button>}{error&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}<p className="text-center text-xs text-gray-500">Secure recurring payments by Stripe. Cancel from your billing settings.</p></div> : <>
     {preview ? <div className="mt-5 space-y-4"><div className="rounded-lg border border-gray-200 bg-[#ffc439] px-4 py-3 text-center text-sm font-bold text-[#15396b]">PayPal</div><button type="button" disabled className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-700">Pay with debit or credit card</button><p className="text-center text-xs text-gray-500">Preview only. No payment will be started.</p></div> : <>
     {status==='loading'&&<p className="mt-5 flex items-center gap-2 text-sm text-gray-500"><LoaderCircle className="size-4 animate-spin"/>Loading secure payment options…</p>}

@@ -38,7 +38,7 @@ export default async function PaymentReview({ searchParams }: { searchParams: Pr
   const result = await api<Report>(`/stores/${store.id}/orders/payment-review?offset=${start}&limit=20`);
   return <div className="mx-auto min-w-0 max-w-5xl space-y-5 pb-10 [overflow-wrap:anywhere]">
     <Link href="/orders" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium"><ArrowLeft size={16}/>Orders</Link>
-    <PageHeader title="Payment review" description="Compare all recorded Stripe and PayPal payments with orders. This report uses SnapShop records and does not contact providers or change balances."/>
+    <PageHeader title="Payment review" description="Compare all recorded Stripe and PayPal payments with orders. This report uses KwikPages records and does not contact providers or change balances."/>
     {result.ok ? <Results report={result.data}/> : <ErrorState message={describeApiError(result.status, result.error)}/>}
   </div>;
 }

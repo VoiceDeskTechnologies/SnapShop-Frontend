@@ -166,7 +166,7 @@ it.runIf(process.env.CHROME_BIN)('keeps swipe gestures inside the rails on narro
       writeFileSync('payment-review-phone.html', `<!doctype html><html lang="en"><head>
         <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
-        <title>SnapShop phone check</title><style>${styles}</style></head><body>
+        <title>KwikPages phone check</title><style>${styles}</style></head><body>
         <aside class="bg-gray-900 p-4 text-sm text-white"><b>Phone check · sample data</b>
         <p>Swipe between the payment cards. Rotate the phone and check the width again. Links are disabled.</p>
         <output id="result" aria-live="polite"></output></aside>${markup}

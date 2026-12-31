@@ -28,7 +28,7 @@ export type PlatformAnnouncement = {
 };
 
 export const seasonPresets = {
-  standard: { label: 'SnapShop standard', detail: 'The everyday workspace.', accent: '#92553E', surface: '#FBF7F3', labelColor: '#40281F', particles: 'none', ornament: 'none' },
+  standard: { label: 'KwikPages standard', detail: 'The everyday workspace.', accent: '#92553E', surface: '#FBF7F3', labelColor: '#40281F', particles: 'none', ornament: 'none' },
   christmas: { label: 'Christmas in Jamaica', detail: 'Sorrel-red accents, a Santa hat, and snowfall.', accent: '#A72342', surface: '#FFF5F4', labelColor: '#611A2D', particles: 'snow', ornament: 'hat' },
   'new-year': { label: 'New Year', detail: 'Midnight plum, gold trim, and rising sparks.', accent: '#885B13', surface: '#FFF9E8', labelColor: '#53340B', particles: 'sparkles', ornament: 'star' },
   easter: { label: 'Easter weekend', detail: 'Lavender trim and floating petals.', accent: '#734392', surface: '#FAF3FF', labelColor: '#4C2B64', particles: 'ribbons', ornament: 'petal' },

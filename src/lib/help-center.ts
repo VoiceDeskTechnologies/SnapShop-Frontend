@@ -21,7 +21,7 @@ export const helpArticles: HelpArticle[] = [
     { heading: 'Connect your merchant account', body: 'Open Settings → Payments and choose Connect PayPal. Sign in to the PayPal account that should receive your store payments and approve the connection. The platform connection must be configured and approved for merchant onboarding to complete.' },
     { heading: 'Enable the storefront button', body: 'Enable PayPal in Settings → Payments, then open the storefront editor and turn on Show PayPal at checkout. Publish your storefront after saving the editor setting. The button is shown only when the account is connected and eligible.' },
     { heading: 'Card fields and testing', body: 'The PayPal debit or credit card fields appear only when PayPal enables Advanced Card Payments for the connected account and region. Otherwise customers see the regular PayPal checkout. Test with sandbox credentials before enabling live transactions.' },
-    { heading: 'Platform purchases', body: 'Paid SnapShop plans renew automatically through Stripe Billing and can be canceled at the end of the current period. Paid theme purchases are one-time PayPal payments. Store order proceeds are processed through the merchant account connected to that storefront.' },
+    { heading: 'Platform purchases', body: 'Paid KwikPages plans renew automatically through Stripe Billing and can be canceled at the end of the current period. Paid theme purchases are one-time PayPal payments. Store order proceeds are processed through the merchant account connected to that storefront.' },
   ] },
   { slug: 'shipping-and-taxes', title: 'Configure shipping, delivery and taxes', category: 'Orders', summary: 'Set realistic checkout options for the regions you serve.', sections: [
     { heading: 'Shipping zones and rates', body: 'Create active shipping zones for the countries or regions you serve, then add flat or free rates and delivery estimates. Checkout displays applicable configured rates after the customer enters an address. Carrier-calculated labels require a separate provider integration.' },
@@ -39,17 +39,17 @@ export const helpArticles: HelpArticle[] = [
   ] },
   { slug: 'custom-domains', title: 'Connect a custom domain', category: 'Storefront', summary: 'Add a domain and complete DNS verification.', sections: [
     { heading: 'Add and verify', body: 'Open Settings → Domains and add a domain you control. Follow the exact DNS records shown for that domain. Verification proves control; DNS propagation and certificate provisioning can take time.' },
-    { heading: 'Check the live address', body: 'After verification and activation, open the domain from a private browser window, confirm HTTPS works and check key links. Keep the SnapShop storefront address available as a recovery path.' },
+    { heading: 'Check the live address', body: 'After verification and activation, open the domain from a private browser window, confirm HTTPS works and check key links. Keep the KwikPages storefront address available as a recovery path.' },
   ] },
   { slug: 'invite-and-manage-team', title: 'Invite teammates and manage access', category: 'Account', summary: 'Give each teammate the right store role.', sections: [
     { heading: 'Invite a teammate', body: 'Open Settings → Users to invite a teammate by email and select a role. The invitation is tied to that store. Ask the teammate to use an individual account rather than sharing a password.' },
     { heading: 'Review access regularly', body: 'Remove access when a teammate no longer needs it, and review permissions after role changes. Store roles limit which operational areas a member can manage.' },
   ] },
-  { slug: 'buy-or-renew-a-plan', title: 'Buy or renew a SnapShop plan', category: 'Billing', summary: 'Understand one-time plan payments and renewal.', sections: [
-    { heading: 'Choose a plan', body: 'Open Billing Plan to compare available plans and select a monthly or annual term. The plan is paid in one transaction through SnapShop PayPal checkout.' },
+  { slug: 'buy-or-renew-a-plan', title: 'Buy or renew a KwikPages plan', category: 'Billing', summary: 'Understand one-time plan payments and renewal.', sections: [
+    { heading: 'Choose a plan', body: 'Open Billing Plan to compare available plans and select a monthly or annual term. The plan is paid in one transaction through KwikPages PayPal checkout.' },
     { heading: 'Renewal', body: 'Paid plans renew automatically through Stripe Billing. You can cancel at the end of the current billing period or resume a scheduled cancellation from Billing & plans.' },
   ] },
-  { slug: 'forum-guidelines', title: 'Ask a useful community question', category: 'Community', summary: 'Get better answers from other SnapShop merchants.', sections: [
+  { slug: 'forum-guidelines', title: 'Ask a useful community question', category: 'Community', summary: 'Get better answers from other KwikPages merchants.', sections: [
     { heading: 'Search before posting', body: 'Search the help articles and forum first. Include the page or workflow you were using, what you expected, what happened and any error text. Never include passwords, private customer data, payment card details or API secrets.' },
     { heading: 'Reply with context', body: 'Be respectful, explain which steps you tried and distinguish confirmed product behavior from a suggestion. Do not post another merchant’s customer information or confidential business details.' },
   ] },

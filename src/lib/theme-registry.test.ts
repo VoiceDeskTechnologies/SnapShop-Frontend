@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { integratedThemes, themeRegistry } from './theme-registry';
 
-describe('SnapShop theme registry adapters', () => {
+describe('KwikPages theme registry adapters', () => {
   it('registers Pretty N’ Pink as the only shared-engine theme', () => {
     expect(themeRegistry).toHaveLength(1);
     expect(themeRegistry.map((theme) => theme.id)).toEqual(['fashion-snapshop']);

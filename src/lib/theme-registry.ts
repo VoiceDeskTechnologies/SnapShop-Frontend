@@ -29,7 +29,7 @@ const fashionManifest: ThemeManifest = {
   name: 'Pretty N’ Pink',
   version: '1.0.0',
   category: 'Fashion & Clothing',
-  description: 'A fashion storefront with Editorial Luxe, Bold Streetwear and Modern Boutique layouts, powered by the shared SnapShop storefront engine.',
+  description: 'A fashion storefront with Editorial Luxe, Bold Streetwear and Modern Boutique layouts, powered by the shared KwikPages storefront engine.',
   priceUsd: 0,
   tier: 'free',
   sections: fashionSections,

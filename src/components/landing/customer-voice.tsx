@@ -30,14 +30,14 @@ export function CustomerVoice() {
         </div>
       </div>
     </div>
-    <div className="mt-8 overflow-hidden" aria-label="SnapShop platform features">
+    <div className="mt-8 overflow-hidden" aria-label="KwikPages platform features">
       <div className={styles.track}>{[...cards, ...cards].map((item, index) => {
         const Icon = item.icon;
         return <article key={`${item.category}-${index}`} className="w-[min(82vw,350px)] rounded-2xl border border-[#e8e1dc] bg-white p-5 shadow-[0_10px_34px_rgba(52,36,27,.045)] md:p-6">
           <span className="inline-flex items-center gap-2 rounded-full bg-[#fff2eb] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#91452d]"><Icon size={13} aria-hidden="true"/>{item.category}</span>
           <h3 className="mt-5 min-h-[52px] text-lg font-semibold leading-6 text-[#312c28]">{item.title}</h3>
           <p className="mt-2 min-h-[72px] text-sm leading-6 text-[#716963]">{item.description}</p>
-          <div className="mt-5 flex items-center gap-2 border-t border-[#f0ece8] pt-4 text-xs font-medium text-[#8b5a45]"><span className="size-1.5 rounded-full bg-[#ef9779]"/> SnapShop tools</div>
+          <div className="mt-5 flex items-center gap-2 border-t border-[#f0ece8] pt-4 text-xs font-medium text-[#8b5a45]"><span className="size-1.5 rounded-full bg-[#ef9779]"/> KwikPages tools</div>
         </article>;
       })}</div>
     </div>

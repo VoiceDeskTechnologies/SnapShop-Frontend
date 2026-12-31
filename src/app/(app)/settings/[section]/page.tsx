@@ -37,7 +37,7 @@ function SettingInput({ field, value }: { field: SettingsField; value: string | 
 }
 
 const PROVIDERS: Record<string, { short: string; name: string; tile: string }> = {
-  snap: { short: 'S', name: 'Snap Payments', tile: 'bg-[#fff0e9] text-[#db684b]' },
+  snap: { short: 'K', name: 'KwikPay', tile: 'bg-[#fff0e9] text-[#db684b]' },
   stripe: { short: 'stripe', name: 'Stripe', tile: 'bg-[#edf0ff] text-[#635bff]' },
   paypal: { short: 'P', name: 'PayPal', tile: 'bg-[#eaf5ff] text-[#0875c9]' },
   cod: { short: 'COD', name: 'Cash on delivery', tile: 'bg-[#f2f4f7] text-[#475467]' },

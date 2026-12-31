@@ -72,7 +72,7 @@ export function ErrorState({ message }: { message: string }) {
 }
 
 export function describeApiError(status: number, error: string): string {
-  if (status === 503 || error === 'api_unreachable') return 'The SnapShop API is unreachable. Check that it is running and NEXT_PUBLIC_API_URL is correct.';
+  if (status === 503 || error === 'api_unreachable') return 'The KwikPages API is unreachable. Check that it is running and NEXT_PUBLIC_API_URL is correct.';
   if (status === 403) return 'You do not have permission to view this.';
   return `Something went wrong (${error}).`;
 }

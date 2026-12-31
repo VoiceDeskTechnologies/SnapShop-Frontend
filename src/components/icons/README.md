@@ -1,4 +1,4 @@
-# SnapShop icon system
+# KwikPages icon system
 
 Compatible themes and dashboard surfaces should import icons from `@/components/icons/icon-system` rather than adding another icon library.
 

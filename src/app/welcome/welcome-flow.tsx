@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, Compass, Heart, LayoutTemplate, Palette, Package, Sparkles, Store, Users, WandSparkles } from 'lucide-react';
-import { SnapShopLogo } from '@/components/brand/snapshop-logo';
+import { KwikPagesLogo } from '@/components/brand/kwikpages-logo';
 import { createSupabaseBrowser } from '@/lib/supabase/client';
 
 const questions = [
@@ -61,7 +61,7 @@ export function WelcomeFlow({ storeName }: { name: string; storeName: string }) 
 
   return <main className="min-h-screen overflow-hidden bg-[#f6f1ec] text-gray-950">
     <div className="pointer-events-none fixed -right-24 -top-24 size-[430px] rounded-full bg-[#ffd9c7]/60 blur-[100px]"/><div className="pointer-events-none fixed -bottom-40 -left-20 size-[380px] rounded-full bg-[#e4dfce]/70 blur-[100px]"/>
-    <header className="relative mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8"><SnapShopLogo markClassName="grid size-9 place-items-center rounded-xl bg-brand-500 text-brand-foreground" wordmarkClassName="font-extrabold tracking-tight text-gray-900" dotClassName="text-brand-700"/><span className="rounded-full border border-[#e8ddd5] bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#76594b]">Your 14 days start now</span></header>
+    <header className="relative mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8"><KwikPagesLogo /><span className="rounded-full border border-[#e8ddd5] bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#76594b]">Your 14 days start now</span></header>
     <div className="relative mx-auto grid min-h-[calc(100vh-76px)] max-w-7xl items-center gap-12 px-5 py-8 lg:grid-cols-[.85fr_1.15fr] lg:px-8">
       <aside className="hidden lg:block"><span className="inline-flex items-center gap-2 rounded-full border border-[#eadcd2] bg-white/75 px-3 py-2 text-xs font-semibold uppercase tracking-[.12em] text-[#976247]"><Sparkles className="size-3.5"/>A thoughtful start</span><h1 className="mt-6 max-w-lg text-[clamp(42px,5vw,64px)] font-semibold leading-[1.02] tracking-[-.06em]">Let&apos;s make this feel like <em className="font-serif font-normal text-[#a45134]">your place.</em></h1><p className="mt-5 max-w-md text-base leading-7 text-[#716862]">A few quick choices help us bring the right ideas closer. No pressure to have everything figured out.</p>
         <div className="relative mt-10 h-64 max-w-md overflow-hidden rounded-[26px] border border-white bg-[#eae6da] shadow-[0_24px_65px_rgba(52,39,28,.10)]"><div className="absolute -right-4 top-5 size-48 rounded-full bg-[#f8c7ad]/70"/><div className="absolute bottom-0 left-7 right-7 h-36 rounded-t-[100px] bg-[#f5eee4]"/><div className="absolute bottom-10 left-1/2 grid size-28 -translate-x-1/2 place-items-center rounded-[32px] bg-gradient-to-br from-[#d68363] to-[#b65439] text-white shadow-xl"><Icon className="size-12" strokeWidth={1.3}/></div><div className="absolute bottom-5 left-5 rounded-xl border border-white/80 bg-white/85 px-4 py-3 shadow-lg"><p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#a45134]">{question.eyebrow}</p><p className="mt-1 text-sm font-semibold">{question.options[step % question.options.length]?.[0] ?? 'A new beginning'}</p></div><span className="absolute right-6 top-7 grid size-10 place-items-center rounded-full bg-white text-[#a45134] shadow-md"><Sparkles className="size-4"/></span></div>

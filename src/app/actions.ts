@@ -1391,5 +1391,5 @@ export async function restoreNotificationTemplate(_: FormState, formData: FormDa
   const result = await api(`/stores/${store.id}/notification-templates/${key.data}`, { method: 'DELETE' });
   if (!result.ok) return { error: `Could not restore the default (${result.error}).` };
   revalidatePath('/settings/notifications');
-  return { success: 'SnapShop default restored.' };
+  return { success: 'KwikPages default restored.' };
 }

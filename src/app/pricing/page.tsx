@@ -2,18 +2,18 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowDown, ArrowUpRight, Sparkles } from 'lucide-react';
-import { SnapShopLogo } from '@/components/brand/snapshop-logo';
+import { KwikPagesLogo } from '@/components/brand/kwikpages-logo';
 import { PricingPlans, type PricingCatalogPlan } from '@/components/pricing/pricing-plans';
 import { publicApi } from '@/lib/public-api';
 import styles from '@/components/pricing/pricing.module.css';
 
 export const metadata: Metadata = {
   title: 'Plans and pricing',
-  description: 'Explore SnapShop plans for your next chapter of business.',
+  description: 'Explore KwikPages plans for your next chapter of business.',
 };
 
 const faqs = [
-  { question: 'Can I try SnapShop before choosing a plan?', answer: 'Yes. Every new merchant account includes a 14-day free trial to build and explore a store. No card or plan purchase is needed to get started.' },
+  { question: 'Can I try KwikPages before choosing a plan?', answer: 'Yes. Every new merchant account includes a 14-day free trial to build and explore a store. No card or plan purchase is needed to get started.' },
   { question: 'Can I change plans later?', answer: 'Yes. Open Billing & Plans in your store dashboard to choose another plan or billing period. A new one-time payment is required for each plan period.' },
   { question: 'What currency are these prices in?', answer: 'Prices are shown in US dollars. Taxes and any applicable fees are not included in these reference amounts.' },
   { question: 'Are these plans available now?', answer: 'Plans can be purchased from Billing & Plans after you create a store. Paid subscriptions renew automatically and can be managed from your billing settings.' },
@@ -29,8 +29,8 @@ export default function PricingPage() {
   return <div className={styles.pricingPage}>
     <header className={styles.header}>
       <div className={styles.headerInner}>
-        <Link href="/" className={styles.logo} aria-label="SnapShop home">
-          <SnapShopLogo markClassName={styles.logoMark} wordmarkClassName="" dotClassName={styles.logoDot} />
+        <Link href="/" className={styles.logo} aria-label="KwikPages home">
+          <KwikPagesLogo />
         </Link>
         <nav aria-label="Main navigation" className={styles.headerNav}>
           <Link href="/">Home</Link>
@@ -48,7 +48,7 @@ export default function PricingPage() {
           <p>Build your store free for 14 days, then choose the shape of support that fits your business. No card is needed to get started.</p>
         </div>
       </section>
-      <section className={styles.planSection} aria-label="SnapShop pricing plans">
+      <section className={styles.planSection} aria-label="KwikPages pricing plans">
         <Suspense fallback={<p role="status" className="text-center text-sm text-gray-600">Loading plans...</p>}><LivePricing /></Suspense>
       </section>
       <section className={styles.faqSection} aria-labelledby="pricing-faq-title">
@@ -62,7 +62,7 @@ export default function PricingPage() {
       </div>
     </main>
     <footer className={styles.pageFooter}>
-      <Link href="/" className={styles.logo} aria-label="SnapShop home"><SnapShopLogo markClassName={styles.logoMark} wordmarkClassName="" dotClassName={styles.logoDot} iconSize={17} /></Link>
+      <Link href="/" className={styles.logo} aria-label="KwikPages home"><KwikPagesLogo /></Link>
       <span>For every idea worth putting out there.</span>
       <Link href="/login">Create your store <ArrowUpRight size={13} aria-hidden="true" /></Link>
     </footer>

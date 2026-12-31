@@ -3,7 +3,7 @@ import { migrateLegacyStorefrontSnapshot, validateThemeConfiguration } from '@sn
 import { getLegacyThemeContract, migrateLegacySections, storefrontSectionCatalog } from './storefront-sections';
 import { themeRegistry } from './theme-registry';
 
-describe('SnapShop universal theme contract', () => {
+describe('KwikPages universal theme contract', () => {
   it('validates every current theme through the compatibility adapter', () => {
     for (const theme of themeRegistry) {
       expect(theme.contract.theme.id).toBe(theme.id);

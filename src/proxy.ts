@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/auth', '/api/auth/email-status', '/api/auth/account-status', '/pricing', '/shop', '/theme-demos', '/theme-assets', '/icon.svg'];
+const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/auth', '/api/auth/email-status', '/api/auth/account-status', '/pricing', '/shop', '/theme-demos', '/theme-assets'];
 const PUBLIC_CONTENT = ['/help', '/legal', '/unsubscribe'];
 
 function matchesPath(path: string, prefixes: string[]) {
@@ -25,7 +25,7 @@ function routeStorefront(request: NextRequest, slug: string) {
 // Refreshes the Supabase session cookie and gates the merchant dashboard behind authentication.
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (path === '/robots.txt' || path === '/sitemap.xml' || path === '/icon.svg' || path.startsWith('/theme-assets/')) return NextResponse.next();
+  if (path === '/robots.txt' || path === '/sitemap.xml' || path === '/icon.png' || path.startsWith('/theme-assets/') || path.startsWith('/brand/')) return NextResponse.next();
 
   const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
   const storefrontHost = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.snapshop\.com$/i.exec(request.nextUrl.hostname);
@@ -73,7 +73,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!supabaseUrl?.trim() || !supabaseKey?.trim()) {
-    if (['/pricing', '/shop/', '/theme-demos/', '/theme-assets/', '/icon.svg'].some((path) => request.nextUrl.pathname.startsWith(path))) return NextResponse.next();
+    if (['/pricing', '/shop/', '/theme-demos/', '/theme-assets/'].some((path) => request.nextUrl.pathname.startsWith(path))) return NextResponse.next();
     return new NextResponse('Sign-in is temporarily unavailable. Please try again later.', {
       status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
     });

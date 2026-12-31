@@ -13,9 +13,8 @@
 }
 .navInner { min-height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 30px; }
 .logo { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -1.5px; text-decoration: none; white-space: nowrap; }
-.logoMark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 11px; background: var(--color-brand-500); color: var(--color-brand-foreground); transform: rotate(-7deg); }
-.logoMark svg { transform: rotate(7deg); }
-.logoDot { color: var(--color-brand-700); }
+
+
 .navLinks, .navActions { display: flex; align-items: center; gap: 36px; }
 .navLinks a, .signIn { color: #514a5a; font-size: 13px; font-weight: 600; text-decoration: none; transition: color .2s; }
 .navLinks a:hover, .signIn:hover { color: var(--color-brand-700); }
@@ -187,7 +186,7 @@
  .navLinks a,.signIn,.navButton{font-size:12px}
  .navLinks{gap:10px}
  .logo{font-size:21px;gap:7px}
- .logoMark{height:30px;width:30px}
+
 }
 @media(max-width:480px){
  .navInner{width:calc(100% - 28px)}

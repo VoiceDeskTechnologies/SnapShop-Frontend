@@ -11,7 +11,7 @@ export default async function ModulePage({ params }: { params: Promise<{ module:
       <PageHeader title={item.label} />
       <EmptyState
         title={`${item.label} is not built yet`}
-        description={`${item.description ?? ''} This module is on the roadmap and tracked in PROJECT_STATUS.md; it will be built on the same store, customer, order and permission systems as the rest of SnapShop.`}
+        description={`${item.description ?? ''} This module is on the roadmap and tracked in PROJECT_STATUS.md; it will be built on the same store, customer, order and permission systems as the rest of KwikPages.`}
       />
     </>
   );

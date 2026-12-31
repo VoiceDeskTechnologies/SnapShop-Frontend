@@ -360,7 +360,7 @@ export function ShowcaseDemo({ theme: originalTheme }: { theme: DemoTheme }) {
             <button type="submit" className="border border-white/60 px-3 py-2 text-sm">Join</button>
           </form>{newsletterDone && <p role="status" className="mt-3 text-xs">Demo only: no email was saved or sent.</p>}
         </div>
-      </div><p className="mx-auto mt-12 max-w-7xl border-t border-white/30 pt-6 text-xs opacity-75">{theme.name} is a sample storefront for the SnapShop theme preview.</p>
+      </div><p className="mx-auto mt-12 max-w-7xl border-t border-white/30 pt-6 text-xs opacity-75">{theme.name} is a sample storefront for the KwikPages theme preview.</p>
     </footer>
   </main>;
 }

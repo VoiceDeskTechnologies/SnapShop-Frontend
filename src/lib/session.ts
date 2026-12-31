@@ -44,7 +44,7 @@ export const getContext = cache(async function getContext() {
     api<{ stores: StoreSummary[] }>('/me'),
     cookies(),
   ]);
-  if (!me.ok) throw new Error(`SnapShop API error: ${me.error}`);
+  if (!me.ok) throw new Error(`KwikPages API error: ${me.error}`);
   const wanted = jar.get(STORE_COOKIE)?.value;
   const store = me.data.stores.find((s) => s.id === wanted) ?? me.data.stores[0];
   if (!store) {
