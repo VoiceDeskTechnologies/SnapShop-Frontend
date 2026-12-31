@@ -1021,6 +1021,7 @@ export async function getThemePreviewProduct(productId: string) {
     product: Pick<Detail['product'], 'title' | 'description' | 'vendor' | 'product_type' | 'tags'> & { handle: string; status: string };
     variants: (Omit<Detail['product']['variants'][number], 'available'> & { quantity: string | number })[];
     images: NonNullable<Detail['product']['images']>;
+    reviews?: Detail['reviews'];
     assets?: { asset_type: string; preview_url: string | null }[];
   }>(`/stores/${store.id}/products/${productId}`);
   if (!result.ok || result.data.product.status !== 'active') return null;
@@ -1028,6 +1029,7 @@ export async function getThemePreviewProduct(productId: string) {
   const { handle, title, description, vendor, product_type, tags } = product;
   return {
     handle,
+    reviews: result.data.reviews,
     product: {
       title, description, vendor, product_type, tags, images,
       video_url: result.data.assets?.find(asset => asset.asset_type === 'video')?.preview_url,

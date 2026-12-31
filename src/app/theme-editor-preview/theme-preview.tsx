@@ -109,7 +109,7 @@ export function ThemePreview() {
   return <div className="ssc-theme-preview min-h-dvh" onClickCapture={event => {
     if (!(event.target instanceof Element)) return;
     const link = event.target.closest('a');
-    if (!link || !link.href) return;
+    if (!link || !link.href || link.getAttribute('href')?.startsWith('#')) return;
     if (canvas.interactive && link.closest('[data-slot]') && !link.matches('.snap-cart-toggle') && !link.closest('.ssc-header, .ssc-footer')) return;
     const url = new URL(link.href);
     if (storefrontPath(url)) {
@@ -153,7 +153,7 @@ export function ThemePreview() {
       </> : commerce ? <>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(0, splitAt)} onSelect={onSelect}/>
         <PagePresentationFrame value={presentation} appearance={canvas.appearance}>{commerce.type === 'cart' ? <CartPageView/> : commerce.type === 'product' && detail
-          ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'} translations={canvas.translations} locale={canvas.locale} imageBase={merchantProductId ? `/products/${encodeURIComponent(merchantProductId)}/images` : undefined}/></div>
+          ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} reviews={detail.reviews} blocks={presentation?.productBlocks} related={canvas.products.filter(item => item.id !== detail.handle).slice(0, 4)} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'} translations={canvas.translations} locale={canvas.locale} imageBase={merchantProductId ? `/products/${encodeURIComponent(merchantProductId)}/images` : undefined}/></div>
           : <div className="border-y border-gray-200 bg-white p-6"><h1 className="text-2xl font-semibold">{commerce.contextName ?? (commerce.type === 'collection' ? 'Collection' : 'Product')}</h1>
             {commerce.type === 'product' && commerce.contextName && <p className="mt-2 text-sm text-gray-600">{commerce.product === null ? 'Product details are unavailable.' : 'Loading product details...'}</p>}
           </div>}</PagePresentationFrame>

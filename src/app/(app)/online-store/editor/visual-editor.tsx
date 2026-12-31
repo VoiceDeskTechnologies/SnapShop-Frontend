@@ -1,9 +1,10 @@
 'use client';
 
 import { useMenuDismiss } from '@/components/ui/dropdown';
+import { ProductTemplateEditor } from '@/components/products/product-template-editor';
 import { isPageLayoutKey, pageLayoutForPath, presentationKey, type PagePosition, type PagePresentation, type PagePresentations } from '@/lib/storefront-page-layout';
 import { PageAppearanceFields } from './page-appearance-fields';
-import { commerceSlots, resolveCommerceSlot, type ThemeStudio, type ThemeConfiguration } from '@snapshop/theme-contract';
+import { resolveCommerceSlot, type ThemeStudio, type ThemeConfiguration } from '@snapshop/theme-contract';
 import { ElementLibrary, DesignSwitcher } from './element-library';
 import { usePreviewSize } from './use-preview-size';
 import { applyLayoutStyles, copySection, savedDesigns, insertDesign, moveItem, replaceDesign, sectionDesigns, type SectionDesign } from '@/lib/section-designs';
@@ -124,6 +125,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   const [studio, setStudio] = useState(initialStudio);
   const [appEmbeds, setAppEmbeds] = useState(initialAppEmbeds as ThemeConfiguration['appEmbeds']);
   const [studioPanel, setStudioPanel] = useState<'templates' | 'metafields' | 'translations' | 'blogs'>('templates');
+  const hasReviews = activeStorefrontApps.includes('snap-reviews');
   const hasWishlist = activeStorefrontApps.includes('wishlist');
   const wishlistEmbed = hasWishlist && appEmbeds.some(embed => embed.appId === 'wishlist' && embed.enabled);
   function changeStudio(value: ThemeStudio) {
@@ -496,7 +498,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     });
   }
   function selectPage(page: { handle: string; title: string } | null) {
-    if (page?.handle === currentPageHandle || (!page && currentPageHandle === null)) { setCurrentPageTitle(page?.title ?? 'Homepage'); setPreviewPath(null); setPanel('sections'); setToolsOpen(false); setNotice(''); return; }
+    if (page?.handle === currentPageHandle || (!page && currentPageHandle === null)) { setCurrentPageTitle(page?.title ?? 'Homepage'); setPreviewPath(null); setPanel('sections'); setToolsOpen(false); setNotice(''); return sections; }
     setSectionsByPage((current) => ({ ...current, [currentPageHandle ?? '__home']: sections }));
     const slot = page ? resolveCommerceSlot(page.handle) : undefined;
     const special = page && (/^(blog|article):/.test(page.handle) || page.handle === 'password' || isPageLayoutKey(page.handle));
@@ -507,10 +509,24 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     setToolsOpen(false); setPreviewPath(null); setSections(nextSections.map(makeMoodTilesEditable)); setCurrentPageHandle(page?.handle ?? null); setCurrentPageTitle(page?.title ?? 'Homepage');
     setSelectedId(target.find((item) => item.type === 'hero')?.id ?? target[0]?.id ?? null);
     setNotice(''); setPanel('sections');
+    return nextSections;
   }
   function previewStorePage(path: string, title: string, query = '') {
     const slot = resolveCommerceSlot(path);
-    if (slot || /^(blog|article):/.test(path) || path === 'password') { selectPage({ handle: path, title }); setPagePickerOpen(false); return; }
+    if (slot) {
+      const nativePath = slot.type === 'cart' ? '/cart'
+        : slot.type === 'product' ? products[0] && '/products/' + products[0].id
+        : collections[0] && '/collections/' + collections[0].handle;
+      selectPage({ handle: path, title });
+      if (nativePath) {
+        setPreviewPath(nativePath);
+        setPreviewQuery({});
+        setSelectedId(null);
+      }
+      setPagePickerOpen(false);
+      return;
+    }
+    if (/^(blog|article):/.test(path) || path === 'password') { selectPage({ handle: path, title }); setPagePickerOpen(false); return; }
     if (path === '') { selectPage(null); setPagePickerOpen(false); return; }
     const info = getStorefrontInfoPage(path);
     const contentPage = contentPages.find(page => path === `/pages/${page.handle}` || (info?.kind === 'page' && info.handle === page.handle && page.published));
@@ -518,12 +534,22 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     const keepPosition = path === previewPath && currentPageHandle === pageLayoutForPath(path, studio, 'after');
     selectPage({ handle: pageLayoutForPath(path, studio, keepPosition ? 'after' : 'before'), title });
     setPreviewPath(path);
+    setSelectedId(null);
     setPreviewQuery(Object.fromEntries(new URLSearchParams(query.slice(0, 2048))));
     setPagePickerOpen(false);
   }
-  function selectPagePosition(position: PagePosition) {
-    if (!previewPath) return;
-    selectPage({ handle: pageLayoutForPath(previewPath, studio, position), title: currentPageTitle });
+  function currentLayoutKey(position: PagePosition) {
+    if (commerceSlot && (previewPath || commerceSlot.templateId)) {
+      return currentPageHandle!.replace(/:(before|after)$/, ':' + position);
+    }
+    return previewPath ? pageLayoutForPath(previewPath, studio, position) : null;
+  }
+  function selectPagePosition(position: PagePosition, sectionId?: string) {
+    const key = currentLayoutKey(position);
+    if (!key) return;
+    const targetIndex = sectionId ? pageTemplateSections(position).findIndex(item => item.id === sectionId) : -1;
+    const target = selectPage({ handle: key, title: currentPageTitle });
+    if (targetIndex >= 0) setSelectedId(target.filter(item => sectionZone(item) === 'template')[targetIndex]?.id ?? null);
     setPreviewPath(previewPath);
     setToolsOpen(true);
   }
@@ -565,8 +591,8 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     ...(currentPageHandle && !commerceSlot ? { 'page.title': currentPageTitle } : {}),
   };
   function pageTemplateSections(position: PagePosition) {
-    if (!previewPath) return [];
-    const key = pageLayoutForPath(previewPath, studio, position);
+    const key = currentLayoutKey(position);
+    if (!key) return [];
     const slot = resolveCommerceSlot(key);
     const fallback = slot?.templateId ? sectionsByPage[slot.type + ':' + position] : undefined;
     return (currentPageHandle === key ? sections : sectionsByPage[key] ?? fallback ?? [])
@@ -577,7 +603,8 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   const activePresentationKey = currentPageHandle && (previewPath || commerceSlot || /^(blog|article):/.test(currentPageHandle) || currentPageHandle === 'password')
     ? presentationKey(currentPageHandle) : undefined;
   const activePresentation = activePresentationKey ? pagePresentation[activePresentationKey] ?? pagePresentation[activePresentationKey.split(':custom:')[0]!] : undefined;
-  const editingAfterPage = previewPath && currentPageHandle === pageLayoutForPath(previewPath, studio, 'after');
+  const otherPositionKey = currentLayoutKey('after');
+  const editingAfterPage = otherPositionKey !== null && currentPageHandle === otherPositionKey;
   const infoPage = previewPath ? getStorefrontInfoPage(previewPath) : undefined;
   const previewState: ThemePreviewState = {
     sections: previewPath ? withSharedSections([...beforePage, ...afterPage], sections) : sections,
@@ -614,8 +641,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     ...policies.map((item) => ({ title: `Policy · ${item.title}`, path: `/policies/${item.handle}` })),
   ];
   const pagePickerItems = [
-    ...commerceSlots.map(slot => ({ title: slot.name, path: slot.key, icon: 'Edit template' })),
-    ...studio.templates.flatMap(item => (['before', 'after'] as const).map(position => ({ title: item.name + (position === 'before' ? ' ? Above' : ' ? Below'), path: `${item.type}:custom:${item.id}:${position}`, icon: 'Custom template' }))),
+    ...studio.templates.map(item => ({ title: item.name, path: `${item.type}:custom:${item.id}:before`, icon: 'Custom template' })),
     ...studio.blogs.flatMap(item => [{ title: item.name, path: 'blog:' + item.handle, icon: 'Blog template' }, { title: item.name + ' ? Article', path: 'article:' + item.handle, icon: 'Article template' }]),
     { title: 'Password page', path: 'password', icon: 'Edit template' },
     { title: 'Homepage', path: '', icon: 'Home' }, { title: 'Products', path: '/products', icon: 'Products' },
@@ -630,6 +656,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   const openInitialPreview = useEffectEvent((path: string) => {
     const item = pagePickerItems.find(entry => entry.path === path);
     if (item) previewStorePage(item.path, item.title);
+    else if (resolveCommerceSlot(path)) previewStorePage(path, 'Storefront template');
   });
   useEffect(() => { if (initialPreviewPath) openInitialPreview(initialPreviewPath); }, [initialPreviewPath]);
   const receivePreview = useEffectEvent((event: MessageEvent) => {
@@ -643,8 +670,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       if (!section) {
         const position = beforePage.some(item => item.id === event.data.id) ? 'before' : afterPage.some(item => item.id === event.data.id) ? 'after' : null;
         if (!position) return;
-        selectPagePosition(position);
-        setSelectedId(event.data.id);
+        selectPagePosition(position, event.data.id);
         setSidebarCollapsed(false);
         return;
       }
@@ -873,9 +899,25 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     })()}
     <div className="flex gap-2 border-t border-[#e8e4e1] pt-3"><button type="button" onClick={() => duplicateSection(selected)} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#ddd9d6] bg-white px-2 py-2 text-xs font-medium"><Copy size={14} /> Duplicate</button><button type="button" onClick={() => { if (!window.confirm('Remove this section from the page?')) return; const next = sections.filter((item) => item.id !== selected.id); update(next); setSelectedId(next[0]?.id ?? null); }} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#f1d1c7] bg-white px-2 py-2 text-xs font-medium text-[#a74930]"><Trash2 size={14} /> Remove</button></div>
   </div> : null;
+  const productLayout = activePresentationKey && commerceSlot?.type === 'product' && (
+    <ProductTemplateEditor key={activePresentationKey} value={activePresentation?.productBlocks} reviewsAvailable={hasReviews}
+      onChange={productBlocks => changePagePresentation(activePresentationKey, { ...activePresentation, productBlocks })} />
+  );
+  function otherPageSections(position: PagePosition, list: StorefrontSection[]) {
+    return <div className="space-y-1.5">
+      {list.map(section => (
+        <button key={section.id} type="button" className="block w-full rounded-lg border border-[#e7e3e0] bg-white px-3 py-2 text-left text-sm hover:bg-[#fff1ec]"
+          onClick={() => selectPagePosition(position, section.id)}>
+          {storefrontSectionCatalog.find(item => item.type === section.type)?.name ?? section.type}
+        </button>
+      ))}
+      <button type="button" className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold hover:bg-[#fff1ec]"
+        onClick={() => { selectPagePosition(position); setPanel('add'); }}><Plus size={14} aria-hidden="true" /> Add content section</button>
+    </div>;
+  }
   const sectionTree = <div className="space-y-3">
     <div className="flex items-center justify-between gap-2"><h2 className="text-base font-semibold">Page sections</h2><div className="flex gap-1.5">{!commerceSlot && <button type="button" onClick={() => setPuckOpen(true)} className="rounded-md border border-[#e3d8d1] bg-white px-2.5 py-1.5 text-xs font-semibold hover:bg-[#fff7f4]">Open Puck builder</button>}<button type="button" onClick={() => setPanel('add')} disabled={sections.length >= 30} className="flex items-center gap-1 rounded-md bg-[#ff9a7a] px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50"><Plus size={14} /> Add section</button></div></div>
-    {sections.length > 0 && <button type="button" className="w-full rounded-lg border border-gray-200 bg-white p-3 text-left text-xs" onClick={() => {
+    {!activePresentationKey && sections.length > 0 && <button type="button" className="w-full rounded-lg border border-gray-200 bg-white p-3 text-left text-xs" onClick={() => {
       if (!window.confirm('Clear the sections in this template? You can undo this change.')) return;
       update(sections.filter(section => sectionZone(section) !== 'template'));
       setSelectedId(null);
@@ -884,6 +926,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     <p className="text-xs leading-5 text-[#7b7b7b]">Select a section to edit it. Drag sections or use the arrows to change their order.</p>
     {(['header', 'template', 'footer'] as const).filter(zone => !checkoutPage || zone === 'template').map(zone => <section key={zone} className="space-y-2">
       <h3 className="text-xs font-semibold text-[#595653]">{zone === 'header' ? 'Header' : zone === 'footer' ? 'Footer' : 'Template'}</h3>
+      {zone === 'template' && editingAfterPage && otherPageSections('before', beforePage)}
       <ol className="space-y-1.5">{sections.map((section, index) => {
       if (sectionZone(section) !== zone) return null;
       const title = storefrontSectionCatalog.find((item) => item.type === section.type)?.name ?? section.type;
@@ -914,7 +957,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
           </li>)}
         </ol>}
       </li>;
-    })}</ol></section>)}
+    })}</ol>{zone === 'template' && !editingAfterPage && previewPath && otherPageSections('after', afterPage)}</section>)}
   </div>;
 
   const showProperties = panel === 'sections' && Boolean(selected);
@@ -927,7 +970,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
       <Link href="/" aria-label="KwikPages home" className="flex shrink-0 items-center gap-2.5 border-r border-white/20 pr-5"><KwikPagesLogo onDark /></Link>
       <Link href="/online-store" aria-label="Back to dashboard" className="ssc-back flex shrink-0 items-center gap-2 text-sm font-medium text-white/85 hover:text-white"><ArrowLeft size={17} /> <span>Back to dashboard</span></Link>
       <div ref={pagePicker} className="ssc-page-picker relative flex min-w-0 flex-1 items-center justify-center gap-3"><span className="max-w-40 truncate text-xs text-white/55">{storeName}</span><span className="text-white/25">/</span><button type="button" aria-expanded={pagePickerOpen} aria-haspopup="listbox" onClick={() => { setToolsOpen(false); setPagePickerOpen((open) => !open); }} className="flex max-w-56 items-center gap-2 rounded-lg border border-white/25 px-3 py-2 text-sm hover:bg-white/10"><span className="truncate">{currentPageTitle}</span><ChevronDown size={15} className={pagePickerOpen ? 'rotate-180 transition-transform' : 'transition-transform'} /></button>
-        {pagePickerOpen && <div role="listbox" aria-label="Choose storefront page" className="absolute left-1/2 top-[calc(100%+8px)] z-50 max-h-[min(70vh,560px)] w-80 -translate-x-1/2 overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 text-gray-900 shadow-2xl"><input role="searchbox" autoFocus value={pagePickerQuery} onChange={(event) => setPagePickerQuery(event.target.value)} placeholder="Find a page" aria-label="Find a page" className="mb-2 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#ef8a6c]"/><div className="space-y-0.5">{pagePickerItems.filter((item) => item.title.toLowerCase().includes(pagePickerQuery.toLowerCase())).map((item) => <button role="option" aria-selected={currentPageTitle === item.title} key={`${item.path}:${item.title}`} type="button" onClick={() => previewStorePage(item.path, item.title)} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm ${currentPageTitle === item.title ? 'bg-[#fff1ec] font-semibold' : 'hover:bg-gray-50'}`}><span className="truncate">{item.title}</span><span className="ml-2 shrink-0 text-[10px] text-gray-400">{item.icon}</span></button>)}{pagePickerItems.filter((item) => item.title.toLowerCase().includes(pagePickerQuery.toLowerCase())).length === 0 && <p className="px-3 py-5 text-center text-xs text-gray-500">No matching storefront pages.</p>}</div><p className="mt-2 border-t border-gray-100 px-3 pt-2 text-[10px] leading-4 text-gray-500">Choose a template to edit content above or below the shopping controls. Products, collections and checkout use the current draft.</p></div>}
+        {pagePickerOpen && <div role="listbox" aria-label="Choose storefront page" className="absolute left-1/2 top-[calc(100%+8px)] z-50 max-h-[min(70vh,560px)] w-80 -translate-x-1/2 overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 text-gray-900 shadow-2xl"><input role="searchbox" autoFocus value={pagePickerQuery} onChange={(event) => setPagePickerQuery(event.target.value)} placeholder="Find a page" aria-label="Find a page" className="mb-2 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#ef8a6c]"/><div className="space-y-0.5">{pagePickerItems.filter((item) => item.title.toLowerCase().includes(pagePickerQuery.toLowerCase())).map((item) => <button role="option" aria-selected={currentPageTitle === item.title} key={`${item.path}:${item.title}`} type="button" onClick={() => previewStorePage(item.path, item.title)} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm ${currentPageTitle === item.title ? 'bg-[#fff1ec] font-semibold' : 'hover:bg-gray-50'}`}><span className="truncate">{item.title}</span><span className="ml-2 shrink-0 text-[10px] text-gray-400">{item.icon}</span></button>)}{pagePickerItems.filter((item) => item.title.toLowerCase().includes(pagePickerQuery.toLowerCase())).length === 0 && <p className="px-3 py-5 text-center text-xs text-gray-500">No matching storefront pages.</p>}</div><p className="mt-2 border-t border-gray-100 px-3 pt-2 text-[10px] leading-4 text-gray-500">Choose a page or template to edit its sections.</p></div>}
       </div>
       <div className="ssc-viewport-buttons ml-auto flex items-center gap-1 border-r border-white/20 pr-3">{viewportButton('desktop', 'Desktop', Monitor)}{viewportButton('tablet', 'Tablet', Tablet)}{viewportButton('mobile', 'Mobile', Smartphone)}</div>
       <div className="ssc-history-buttons flex items-center gap-1 border-r border-white/20 pr-3"><button type="button" onClick={undo} disabled={!history.length} title="Undo (Ctrl/⌘ Z)" aria-label="Undo (Ctrl/⌘ Z)" className="grid size-8 place-items-center text-white/75 disabled:text-white/30"><Undo2 size={17} /></button><button type="button" onClick={redo} disabled={!future.length} title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo (Ctrl/⌘ Shift Z)" className="grid size-8 place-items-center text-white/75 disabled:text-white/30"><Redo2 size={17} /></button></div>
@@ -979,16 +1022,11 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
         <button type="button" className="ssc-close-panel float-right grid size-11 place-items-center rounded-lg bg-white" aria-label="Close panel" onClick={() => { setToolsOpen(false); setSidebarCollapsed(true); }}><X size={18}/></button>
         <div className="mb-5"><h1 className="text-[19px] font-semibold tracking-tight">{panel === 'sections' ? selected ? 'Edit section' : 'Edit store' : panel === 'add' ? 'Elements' : panel === 'theme' ? 'Theme' : panel === 'pages' ? 'Pages' : panel === 'apps' ? 'Apps' : panel === 'filters' ? 'Catalog filters' : panel === 'studio' ? 'Theme content' : panel === 'cart' ? 'Cart' : panel === 'history' ? 'Version history' : 'Settings'}</h1><p className="mt-1 text-xs leading-5 text-[#717477]">{panel === 'filters' ? 'Choose the filter layout and options shown on product and collection pages.' : panel === 'sections' ? 'Select, arrange, and customize your storefront sections.' : 'Manage your online store.'}</p></div>
         {panel === 'sections' && activePresentationKey && <div className="mb-4 space-y-3">
-          {previewPath && <div className="grid grid-cols-2 gap-1 rounded-lg border border-[#e5e1de] bg-white p-1" aria-label="Section placement">
-            {(['before', 'after'] as const).map(position => <button key={position} type="button"
-              aria-pressed={currentPageHandle === pageLayoutForPath(previewPath, studio, position)}
-              className="rounded-md px-2 py-2 text-xs font-medium aria-pressed:bg-[#fff1ec] aria-pressed:text-[#8e442f]"
-              onClick={() => selectPagePosition(position)}>{position === 'before' ? 'Above page content' : 'Below page content'}</button>)}
-          </div>}
           {checkoutPage && <Link href="/settings/checkout" className="block rounded-lg border border-[#e5e1de] bg-white px-3 py-2 text-xs font-medium underline-offset-4 hover:underline">Manage checkout fields and payment flow</Link>}
           <PageAppearanceFields key={activePresentationKey} value={activePresentation} schemes={appearance.colorSchemes} product={commerceSlot?.type === 'product'}
             catalog={Boolean(previewPath && /^\/(products$|collections\/|search$)/.test(previewPath)) || commerceSlot?.type === 'collection'}
             onChange={value => changePagePresentation(activePresentationKey, value)}/>
+          {productLayout}
         </div>}
         {panel === 'sections' && <>
           <div className={showProperties ? 'hidden xl:block' : undefined}>{sectionTree}</div>
@@ -1066,7 +1104,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
             {!contextProduct && !contextCollection && <option value="">No published items</option>}
           </select>
         </label>}
-        <span>Appears {commerceSlot.position === 'before' ? 'above' : 'below'} the {commerceSlot.type === 'product' ? 'product details' : commerceSlot.type === 'cart' ? 'shopping bag' : 'collection grid'} on every {commerceSlot.type} page.</span>
+        <span>Changes apply to this template.</span>
         <button type="button" className="rounded-lg bg-brand-500 px-3 py-2 font-semibold" onClick={() => { setPanel('add'); setToolsOpen(true); setSidebarCollapsed(false); }}>Add element</button>
       </div>}{customCodeActive && !previewPath && <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">The live storefront uses published custom theme code. This canvas previews the visual section layout.</p>}<div data-device={viewport} className="ssc-editor-preview-stage flex min-h-0 flex-1 items-start justify-center overflow-auto rounded-xl border border-[#dedbd8] bg-white p-2 shadow-[0_5px_24px_rgba(25,25,25,.10)]">
           <div ref={previewRef} data-device={viewport} className="ssc-editor-device-preview bg-white">

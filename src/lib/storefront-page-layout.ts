@@ -1,6 +1,7 @@
 import { getStorefrontInfoPage } from './storefront-info';
 import { commerceTemplateKey } from './theme-studio';
 import type { ThemeStudio } from '@snapshop/theme-contract';
+import type { ProductTemplateBlock } from './product-template';
 import type { StorefrontSection } from './storefront-sections';
 
 export type PagePosition = 'before' | 'after';
@@ -12,6 +13,7 @@ export type PagePresentation = {
   alignment?: 'center';
   intro?: string;
   gallery?: 'right' | 'stacked';
+  productBlocks?: ProductTemplateBlock[];
   cards?: 'standard' | 'editorial' | 'compact' | '3d';
 };
 export type PagePresentations = Record<string, PagePresentation>;
