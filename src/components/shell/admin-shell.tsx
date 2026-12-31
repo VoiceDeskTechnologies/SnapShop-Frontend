@@ -49,15 +49,15 @@ export async function AdminShell({ children }: { children: ReactNode }) {
   const initials = (user.name ?? user.email ?? '?').slice(0, 2).toUpperCase();
   const stores = me.ok ? me.data.stores : [];
   const appearance = readPlatformAppearance(publicSettings.ok ? publicSettings.data.settings?.find(item => item.setting_key === platformAppearanceKey)?.value : undefined);
-  return <div {...platformSeasonAttributes(appearance)} className="snap-workspace snap-admin flex min-h-screen bg-gray-50">
+  return <div {...platformSeasonAttributes(appearance)} className="snap-workspace snap-admin flex bg-gray-50">
     <aside className="hidden w-60 shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
       <div className="flex h-14 items-center px-4"><Link href="/dashboard" aria-label="KwikPages" className="flex items-center gap-2"><KwikPagesLogo /></Link></div>
       <div className="px-3 py-2"><span className="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700">Admin View · {access.data.role}</span></div>
       <AdminNavigation items={navItems} />
       <div className="border-t border-gray-100 px-3 py-3"><Link href="/dashboard" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-100"><ArrowLeft className="size-4" aria-hidden />Merchant View</Link></div>
     </aside>
-    <div className="flex min-w-0 flex-1 flex-col">
-      <header className="platform-season-surface sticky top-0 z-30 isolate flex h-16 items-center gap-3 border-b border-gray-200 bg-white px-3 md:relative md:z-auto md:px-5">
+    <div className="workspace-column flex min-w-0 flex-1 flex-col">
+      <header className="platform-season-surface relative z-30 isolate flex h-16 items-center gap-3 border-b border-gray-200 bg-white px-3 md:px-5">
         {appearance.motion && <PlatformParticles effect={seasonPresets[appearance.preset].particles} count={10}/>}
         <div className="flex items-center gap-2 md:hidden"><AdminNavigation items={navItems} mobile/><KwikPagesLogo /></div>
         <WorkspaceSearch admin pages={navItems.map(({ label, href }) => ({ label, href }))}/>
@@ -73,7 +73,7 @@ export async function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </Dropdown>
       </header>
-      <main className="flex-1 p-4 md:p-8">{children}</main>
+      <main tabIndex={0} className="workspace-content flex-1 p-4 md:p-8">{children}</main>
     </div>
   </div>;
 }
