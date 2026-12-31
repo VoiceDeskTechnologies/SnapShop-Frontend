@@ -54,8 +54,37 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
       <ActionForm action={deleteShippingDetail} submitLabel={rate ? 'Remove rate' : 'Remove zone'} confirmMessage={rate ? 'Remove this shipping rate?' : 'Remove this shipping zone and its rates?'}><input type="hidden" name="kind" value={rate ? 'rates' : 'zones'}/><input type="hidden" name="id" value={rate?.id ?? zone.id}/><input type="hidden" name="returnToZone" value={rate ? zone.id : ''}/></ActionForm>
     </div>;
   }
+  if (!query.tab) {
+    return (
+      <div className="space-y-3.5">
+        <PageHeader title="Shipping & delivery" description="Manage where you ship, what customers pay, and how you pack orders." />
+        <SettingSection title="Shipping" description="Set the destinations and rates customers can choose at checkout.">
+          <div className="divide-y divide-gray-100">
+            <SettingRow icon={Package} title="Shipping zones and rates" description={data.zones.length === 1 ? '1 shipping zone' : `${data.zones.length} shipping zones`} href="/settings/shipping?tab=zones" />
+            <SettingRow icon={Truck} title="Delivery providers" href="/settings/shipping?tab=methods" />
+          </div>
+        </SettingSection>
+        <SettingSection title="Local delivery" description="Manage preferences for delivering orders to nearby customers.">
+          <SettingRow icon={Truck} title="Local delivery preferences" href="/settings/shipping?tab=local" />
+        </SettingSection>
+        <SettingSection title="Local pickup" description="Review store locations and pickup preferences.">
+          <SettingRow icon={Store} title="Pickup locations" href="/settings/shipping?tab=pickup" />
+        </SettingSection>
+        <SettingSection title="Packages" description="Manage your saved package dimensions and weights.">
+          <SettingRow icon={Package} title="Saved packages" description={data.packages.find(item => item.is_default)?.name} href="/settings/shipping?tab=packaging" />
+        </SettingSection>
+        <SettingSection title="Fulfillment">
+          <div className="divide-y divide-gray-100">
+            <SettingRow icon={Store} title="Store locations" href="/settings/shipping?tab=locations" />
+            <SettingRow icon={Truck} title="Shipping preferences" href="/settings/shipping-configuration" />
+          </div>
+        </SettingSection>
+      </div>
+    );
+  }
   const values = prefs.ok ? prefs.data.values : {};
-  return <div className="space-y-5">
+  return <div className="space-y-4">
+    <SettingsBack href="/settings/shipping">Shipping overview</SettingsBack>
     <PageHeader title="Shipping & delivery" description="Set delivery areas, rates, pickup locations, and package details." />
     <nav className="flex flex-wrap items-center gap-1 border-b border-gray-200">{tabs.map(([key, label]) => <a key={key} href={`/settings/shipping?tab=${key}`} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium ${tab === key ? 'border-brand-500 text-brand-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>{label}</a>)}<Link href="/settings/shipping-configuration" className="ml-auto inline-flex items-center gap-1 px-3 py-3 text-sm font-semibold text-brand-700">Shipping preferences <ArrowUpRight className="size-4"/></Link></nav>
     {tab === 'zones' && <>
