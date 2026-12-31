@@ -24,11 +24,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     : { openOrders: 0, storefrontPublished: false, snapPaymentsEnabled: false };
   const appearance = readPlatformAppearance(publicSettings.ok ? publicSettings.data.settings?.find(item => item.setting_key === platformAppearanceKey)?.value : undefined);
   return <SubscriptionAccessGate access={subscriptionAccess.ok ? subscriptionAccess.data : null}>
-    <div {...platformSeasonAttributes(appearance)} className="snap-workspace snap-merchant flex">
+    <div {...platformSeasonAttributes(appearance)} className="snap-workspace snap-merchant flex min-h-screen">
       <div className="contents settings-hide-shell"><Sidebar openOrders={openOrders} storefrontPublished={storefrontPublished} storeSlug={ctx.store.slug} snapPaymentsEnabled={snapPaymentsEnabled} /></div>
-      <div className="workspace-column flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <div className="contents settings-hide-shell"><Topbar ctx={ctx} openOrders={openOrders} storefrontPublished={storefrontPublished} snapPaymentsEnabled={snapPaymentsEnabled} /></div>
-        <main tabIndex={0} className="workspace-content merchant-workspace-content flex-1 p-4 md:p-8"><div className="contents settings-hide-shell"><Suspense fallback={null}><PlatformAnnouncements storeId={ctx.store.id}/></Suspense>{subscriptionAccess.ok && subscriptionAccess.data.isTrial && subscriptionAccess.data.canAccessWorkspace && subscriptionAccess.data.trialEndsAt && <TrialBanner trialEndsAt={subscriptionAccess.data.trialEndsAt}/>}<GlobalBackButton /></div>{children}</main>
+        <main className="merchant-workspace-content flex-1 p-4 md:p-8"><div className="contents settings-hide-shell"><Suspense fallback={null}><PlatformAnnouncements storeId={ctx.store.id}/></Suspense>{subscriptionAccess.ok && subscriptionAccess.data.isTrial && subscriptionAccess.data.canAccessWorkspace && subscriptionAccess.data.trialEndsAt && <TrialBanner trialEndsAt={subscriptionAccess.data.trialEndsAt}/>}<GlobalBackButton /></div>{children}</main>
       </div>
     </div>
   </SubscriptionAccessGate>;

@@ -253,28 +253,13 @@ html[data-editor-hide-scrollbar]::-webkit-scrollbar, .ssc-editor-preview-stage::
 .ssc-interactive [data-insert=before]::after { top: 0; }
 .ssc-interactive [data-insert=after]::after { bottom: 0; }
 
-/* The workspace content scrolls independently of its header and sidebar. */
-:is(.snap-admin, .snap-merchant) {
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
-}
-
-.workspace-column,
-.workspace-content {
-  min-height: 0;
-}
-
-.workspace-column > header,
-.workspace-column > .settings-hide-shell > header {
-  position: relative;
-  z-index: 30;
-  flex-shrink: 0;
-}
-
-.workspace-content {
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
+/* Keep long operational results inside their own panel. */
+@layer components {
+  .snap-workspace :is(.workspace-results, :where(.overflow-x-auto, .overflow-auto):has(> table)) {
+    max-height: min(32rem, 55vh);
+    max-height: min(32rem, 55dvh);
+    overflow: auto;
+  }
 }
 
 /* Shared chrome stays outside the storefront preview and its theme styles. */
