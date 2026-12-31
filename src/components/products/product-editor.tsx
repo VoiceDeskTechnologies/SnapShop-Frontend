@@ -271,7 +271,10 @@ export function ProductEditor({ store, product, storefrontUrl }: { storefrontUrl
       {variantError && <p role="alert" className="border-y border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{variantError}</p>}
       <VariantTable key={variantRevision} variants={variants} currency={store.currency.trim()} onChange={setVariant}
         onBulkChange={(indexes, patch) => setVariants(rows => rows.map((row, index) => indexes.includes(index) ? { ...row, ...patch } : row))}
-        onRemove={index => setVariants(rows => rows.filter((_, position) => position !== index))}
+        onRemove={indexes => setVariants(rows => {
+          const remaining = rows.filter((_, index) => !indexes.includes(index));
+          return remaining.length ? remaining : rows;
+        })}
         renderImage={variant => (<label title={`Add or replace image for ${variant.title}`} className={`grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-dashed border-gray-300 bg-white text-gray-500 ${uploadingVariant ? 'cursor-wait opacity-50' : 'cursor-pointer hover:border-[#e88f70] hover:text-[#a94e32]'}`}>{pendingVariantImages[stableVariantKey(variant.options)] ? <Image src={pendingVariantImages[stableVariantKey(variant.options)]!.preview} alt={pendingVariantImages[stableVariantKey(variant.options)]!.alt} width={36} height={36} unoptimized className="size-full object-cover"/> : product?.id && variant.imageId ? <Image src={`/products/${product.id}/images/${variant.imageId}`} alt={variant.imageAlt ?? `${variant.title} variant`} width={36} height={36} unoptimized className="size-full object-cover"/> : <ImagePlus size={16}/>}<input type="file" aria-label={`Choose image for ${variant.title}`} accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploadingVariant} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) chooseVariantImage(variant, file); event.currentTarget.value = ''; }}/></label>)} />
     </section>
   );

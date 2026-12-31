@@ -1,10 +1,9 @@
 import Link from 'next/link';
-import { ActionForm } from '@/components/action-form';
+import { ProductDeleteButton } from '@/components/products/product-delete-button';
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, describeApiError } from '@/components/ui/ui';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { getContext } from '@/lib/session';
-import { deleteProduct, removeProductImage, uploadProductImage } from '../../actions';
 
 export const metadata = { title: 'Products' };
 
@@ -63,24 +62,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       <td className="px-4 py-3">{p.product_type === 'digital' ? 'Digital' : `${p.inventory} in stock`}</td>
                       <td className="px-4 py-3">{p.price_cents === null ? '—' : formatMoney(p.price_cents, ctx.store.currency.trim())}</td>
                       <td className="px-4 py-3 text-right">
-                        <details className="mb-3 text-left" suppressHydrationWarning>
-                          <summary className="cursor-pointer text-xs text-brand-700">{p.image_id ? 'Manage image' : 'Add image'}</summary>
-                          <div className="mt-3 min-w-48 space-y-3">
-                            <p className="text-xs text-gray-500">PNG, JPEG or WebP up to 3 MB. A transparent image works best. Active products update immediately.</p>
-                            <ActionForm action={uploadProductImage} submitLabel={p.image_id ? 'Replace image' : 'Upload image'}>
-                              <input type="hidden" name="productId" value={p.id} />
-                              <label className="block text-xs">Product image<input name="image" type="file" accept="image/png,image/jpeg,image/webp" required className="mt-1 block w-full" /></label>
-                              <label className="block text-xs">Image description (optional)<input name="alt" maxLength={160} className="mt-1 block w-full rounded border border-gray-300 p-2" /></label>
-                            </ActionForm>
-                            <ActionForm action={removeProductImage} submitLabel="Remove image" disabled={!p.image_id} confirmMessage="Remove this product image?">
-                              <input type="hidden" name="productId" value={p.id} />
-                            </ActionForm>
-                          </div>
-                        </details>
-                        <form action={deleteProduct}>
-                          <input type="hidden" name="productId" value={p.id} />
-                          <Button type="submit" variant="danger" className="px-2 py-1 text-xs" aria-label={`Delete ${p.title}`}>Delete</Button>
-                        </form>
+                        <ProductDeleteButton productId={p.id} title={p.title} />
                       </td>
                     </tr>
                   ))}

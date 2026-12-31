@@ -37,7 +37,7 @@ export function VariantTable({ variants, currency, onChange, onBulkChange, onRem
   currency: string;
   onChange: (index: number, patch: Partial<Variant>) => void;
   onBulkChange: (indexes: number[], patch: Partial<Variant>) => void;
-  onRemove: (index: number) => void;
+  onRemove: (indexes: number[]) => void;
   renderImage: (variant: Variant) => ReactNode;
 }) {
   const options = [...new Set(variants.flatMap(variant => Object.keys(variant.options)))];
@@ -62,6 +62,7 @@ export function VariantTable({ variants, currency, onChange, onBulkChange, onRem
     groups.set(name, group);
   }
   const visibleSelection = selected.filter(index => indexes.includes(index));
+  const canDelete = visibleSelection.length > 0 && visibleSelection.length < variants.length;
   const bulkNumber = Number(bulkValue);
   const canApply = visibleSelection.length > 0 && bulkValue !== '' && Number.isFinite(bulkNumber)
     && bulkNumber >= 0 && (bulkField === 'quantity' ? Number.isInteger(bulkNumber) : /^\d+(\.\d{0,2})?$/.test(bulkValue));
@@ -70,6 +71,14 @@ export function VariantTable({ variants, currency, onChange, onBulkChange, onRem
     setSelected(current => ids.every(id => current.includes(id))
       ? current.filter(id => !ids.includes(id))
       : [...new Set([...current, ...ids])]);
+  }
+
+  function removeRows(indexes: number[]) {
+    if (!indexes.length || indexes.length >= variants.length) return;
+    onRemove(indexes);
+    setSelected([]);
+    setBulk(false);
+    setFeedback(`Removed ${indexes.length} ${indexes.length === 1 ? 'variant' : 'variants'} from the editor.`);
   }
 
   return (
@@ -89,6 +98,17 @@ export function VariantTable({ variants, currency, onChange, onBulkChange, onRem
         </label>
         {variants.length > 1 && <Button type="button" variant="secondary" disabled={!visibleSelection.length} aria-expanded={bulk} onClick={() => { setBulk(value => !value); setFeedback(''); }}>Bulk edit</Button>}
       </div>
+      {visibleSelection.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-white px-3 py-2">
+          <p className="text-xs font-medium text-gray-700" role="status">
+            {visibleSelection.length} selected
+            {!canDelete && <span className="ml-2 font-normal">Keep at least one variant.</span>}
+          </p>
+          <Button type="button" variant="danger" disabled={!canDelete} onClick={() => removeRows(visibleSelection)}>
+            <Trash2 size={16} aria-hidden="true" /> Delete selected
+          </Button>
+        </div>
+      )}
       {bulk && visibleSelection.length > 0 && (
         <div className="flex flex-wrap items-end gap-2 border-b border-gray-200 px-3 py-2.5">
           <label className="space-y-1 text-xs">Field
@@ -156,7 +176,7 @@ export function VariantTable({ variants, currency, onChange, onBulkChange, onRem
                             <input aria-label={`${variant.title} image alt text`} value={variant.imageAlt ?? ''} maxLength={160}
                               onChange={event => onChange(index, { imageAlt: event.target.value })} className={field} />
                           </label>
-                          {variants.length > 1 && <button type="button" onClick={() => { setSelected([]); onRemove(index); }}
+                          {variants.length > 1 && <button type="button" onClick={() => removeRows([index])}
                             className="inline-flex min-h-8 items-center gap-1 text-xs text-red-700"><Trash2 size={13} aria-hidden="true" /> Remove variant</button>}
                         </div>
                       </details>
