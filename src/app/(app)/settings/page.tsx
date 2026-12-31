@@ -3,6 +3,7 @@ import { ArrowRight, ExternalLink, Palette } from 'lucide-react';
 import { saveContactSettings, saveSettings } from '@/app/actions';
 import { ActionForm } from '@/components/action-form';
 import { CountryFlag, CountrySelect, CurrencySelect } from '@/components/forms/country-currency-fields';
+import { LocaleSelect, TimezoneSelect } from '@/components/forms/regional-settings-fields';
 import { SettingRow, SettingSection } from '@/components/settings/setting-section';
 import { Badge, ErrorState, Field, PageHeader, describeApiError } from '@/components/ui/ui';
 import { api } from '@/lib/api';
@@ -39,8 +40,8 @@ export default async function SettingsPage() {
       <div className="settings-form-grid p-4">
         {canWrite ? <>
           <CurrencySelect name="currency" label="Main store currency" defaultValue={currency} />
-          <Field label="Timezone" name="timezone" defaultValue={profile.timezone} required maxLength={100} />
-          <Field label="Language and region format" name="locale" defaultValue={profile.locale} required maxLength={20} />
+          <TimezoneSelect value={profile.timezone} />
+          <LocaleSelect value={profile.locale} />
           <p className="settings-form-wide text-xs leading-5 text-gray-600">
             Changing the main currency updates the currency label on prices and checkout totals. Existing price amounts stay the same.
           </p>
