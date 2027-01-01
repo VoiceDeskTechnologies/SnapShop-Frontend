@@ -10,6 +10,7 @@ import { formatMoney } from '@/lib/format';
 import { productInformationBlocks, productTemplateBlocks, type ProductBlockId, type ProductBlockStyles, type ProductInspectorTarget, type ProductMediaLayout, type ProductReviews, type ProductTemplateBlock, type RelatedProduct } from '@/lib/product-template';
 import { ProductReviewForm } from './product-review-form';
 import { WishlistProductButton } from './storefront-wishlist';
+import { ProductBackLink } from './product-back-link';
 import { ProductBlockToolbar } from './product-block-toolbar';
 import { ProductCards, ProductContentIcon, ProductDescription, ProductMarkup, useRecentlyViewedProducts } from './product-content-blocks';
 import { ProductModelViewer } from './product-model-viewer';
@@ -119,10 +120,10 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
   const Title = config.title?.mode === 'h2' ? 'h2' : 'h1';
   const accordionValue = config.accordion?.source ? sourceValues?.[config.accordion.source] : undefined;
   const accordionBody = accordionValue || config.accordion?.body;
+  const showBackLink = activeBlocks.some(block => block.id === 'browse');
   const reviewSectionEnabled = layout.some(block => block.id === 'reviews' && block.enabled);
   const details: Partial<Record<ProductBlockId, ReactNode>> = {
-    browse: <a className="ssc-pdp-back" href={base + (config.browse?.mode === 'collection' ? '/collections' : '/products')}>← Continue shopping</a>,
-    vendor: product.vendor && <p className="ssc-pdp-vendor" data-vendor-style={config.vendor?.mode}>
+    vendor: product.vendor?.trim() && <p className="ssc-pdp-vendor" data-vendor-style={config.vendor?.mode}>
       {config.vendor?.enabled ? <a className="underline" href={base + '/search?q=' + encodeURIComponent(product.vendor)}>{product.vendor}</a> : product.vendor}
     </p>,
     title: <Title className="ssc-pdp-title" style={{ lineHeight: config.title?.lineHeight ? config.title.lineHeight / 100 : undefined }}>{product.title}</Title>,
@@ -155,7 +156,7 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
     </p>,
     quantity: maxQuantity > 0 && <div className="ssc-pdp-quantity" data-compact={config.quantity?.compact || undefined}>{!config.quantity?.enabled && <span>Quantity</span>}<div style={{ borderRadius: config.quantity?.count }}><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}><Minus size={16} /></button><output aria-live="polite">{quantity}</output><button type="button" aria-label="Increase quantity" disabled={quantity >= maxQuantity} onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}><Plus size={16} /></button></div></div>,
     purchase: <><button type="button" className="ssc-pdp-add" data-button-style={config.purchase?.mode} data-compact={config.purchase?.compact || undefined} disabled={!selected || !maxQuantity} onClick={() => addToBag()}>{maxQuantity ? config.purchase?.label || 'Add to bag' : strings.soldOut}</button>{config.purchase?.enabled && <button type="button" className="mt-2 w-full rounded-lg border border-current px-3 py-2" disabled={!selected || !maxQuantity} onClick={() => addToBag(true)}>Buy it now</button>}{gift && <a className="mt-2 block text-sm underline" href={gift.href}>Shop gift cards</a>}{wishlistAvailable && !config.purchase?.secondary && <div className="mt-2"><WishlistProductButton base={base} preview={Boolean(preview)} product={{ id: handle, title: product.title, href: base + '/products/' + encodeURIComponent(handle) }} label="Wishlist"/></div>}{notice && <p role="status" className="ssc-pdp-notice">{notice}</p>}</>,
-    description: product.description && <ProductDescription description={product.description} style={config.description}/>,
+    description: product.description?.trim() && <ProductDescription description={product.description} style={config.description}/>,
     accordion: accordionBody && <details className="ssc-product-accordion"><summary><ProductContentIcon name={config.accordion?.icon}/>{config.accordion?.label || 'More information'}</summary><p className="whitespace-pre-wrap py-2">{String(accordionBody)}</p></details>,
     badges: config.badges?.body && <ul className="flex flex-wrap gap-3">{config.badges.body.split('\n').filter(Boolean).slice(0, 3).map((text, index) => <li key={index} className="flex items-center gap-1.5 rounded-md border border-current/15 p-2 text-xs"><ProductContentIcon name={config.badges?.icon || 'truck'}/>{text}</li>)}</ul>,
     embed: config.embed?.body && <ProductMarkup html={config.embed.body}/>,
@@ -193,69 +194,87 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
     };
   }
 
-  return <div className={'ssc-pdp ssc-pdp-' + theme}
-    data-product-preview-block={inspecting ? 'layout' : undefined}
-    data-custom-media={media?.width || media?.position ? true : undefined} data-media-position={media?.position}
-    data-media-sticky={media?.sticky === false ? 'off' : undefined}
-    style={{ '--product-media-width': media?.width ? media.width + '%' : undefined, paddingTop: media?.paddingTop, paddingBottom: media?.paddingBottom } as CSSProperties}
-    data-product-selected={(inspecting && selectedProduct === 'layout') || undefined}>
-    <div className="ssc-pdp-gallery" data-gallery-arrangement={media?.gallery} data-mobile-media={media?.mobile} data-zoom={media?.zoom} {...blockAttributes('gallery')} onTouchStart={(event) => { (event.currentTarget as HTMLDivElement).dataset.touchStartX = String(event.touches[0]?.clientX ?? 0); }} onTouchEnd={(event) => { const start = Number((event.currentTarget as HTMLDivElement).dataset.touchStartX ?? 0); const delta = (event.changedTouches[0]?.clientX ?? start) - start; if (Math.abs(delta) < 55) return; if (inspecting || !mediaItems.length) return; const current = Math.max(0, mediaItems.findIndex((item) => item.id === activeImageId)); const next = (current + (delta < 0 ? 1 : -1) + mediaItems.length) % mediaItems.length; selectMedia(mediaItems[next]!.id); }}>
-      <button type="button" className="ssc-pdp-main-image" aria-disabled={Boolean(media?.zoom && media.zoom !== 'lightbox')} onClick={() => imageUrl && (!media?.zoom || media.zoom === 'lightbox') && setZoomed(true)} aria-label={imageUrl ? (media?.zoom && media.zoom !== 'lightbox' ? 'Product image' : 'Open product image') : 'No product image available'}>{image}{(!media?.zoom || media.zoom === 'lightbox') && <span className="ssc-pdp-zoom"><Maximize2 size={17} /> View</span>}</button>
-      {mediaItems.length > 0 && <div className="ssc-product-thumbnails">{mediaItems.map((item) => <button key={item.id} type="button" className="ssc-pdp-thumbnail" onClick={() => selectMedia(item.id)} aria-label={`View ${item.alt || `product image ${item.position + 1}`}`} aria-pressed={activeImageId === item.id}><Image src={`${productImages}/${encodeURIComponent(item.id)}`} alt={item.alt || product.title} width={180} height={180} unoptimized className="size-full object-contain" /></button>)}</div>}
-      {mediaItems.length > 1 && <div className="ssc-product-media-dots">{mediaItems.map((item, index) => <button type="button" key={item.id} aria-label={'Show image ' + (index + 1)} aria-pressed={activeImageId === item.id} onClick={() => selectMedia(item.id)}/>)}</div>}
-      {product.video_url && <video className="ssc-pdp-video" controls playsInline preload="metadata" src={product.video_url} aria-label={`${product.title} product video`}/>}
-      {product.model_url && <div className="ssc-pdp-model"><ProductModelViewer src={product.model_url} alt={`Interactive 3D model of ${product.title}`}/></div>}
+  const below = layout.map(block => {
+    if (!block.enabled) return null;
+    if (block.id === 'reviews' && (appReviews || ratings)) {
+      const reviewData = appReviews ?? {
+        average: Number(ratings?.rating) || null,
+        count: ratings?.reviewCount ?? 0,
+        items: reviews.map(([title, body, author], index) => ({ id: String(index), title: title!, body: body!, rating: 5, author })),
+      };
+      return <ProductReviewSection key={block.id} reviews={reviewData} attributes={blockAttributes(block.id)}
+        toolbar={inspecting && <ProductBlockToolbar id={block.id}/>} style={config.reviews}
+        heading={appReviews ? undefined : ratings?.heading}
+        form={appReviews && !preview && <ProductReviewForm slug={slug} handle={handle}/>}/>;
+    }
+    if (block.id === 'usp') {
+      const style = config.usp;
+      const items = style?.body?.split('\n').filter(Boolean).slice(0, 4) ?? [];
+      if (!items.length) return null;
+      return <section key={block.id} className="ssc-product-panel ssc-product-card-section" {...blockAttributes(block.id)}>
+        {inspecting && <ProductBlockToolbar id={block.id}/>}
+        <h2>{style?.label || 'Product highlights'}</h2>
+        <div className="ssc-product-template-cards" style={{ '--product-columns': style?.columns ?? 3 } as CSSProperties}>
+          {items.map((line, index) => {
+            const [title, ...description] = line.split('|');
+            return <div key={index} className="space-y-2 rounded-lg border border-current/15 p-3">
+              <ProductContentIcon name={style?.icon || 'heart'}/><h3 className="text-sm font-semibold">{title?.trim()}</h3>
+              <p className="text-sm">{description.join('|').trim()}</p>
+            </div>;
+          })}
+        </div>
+      </section>;
+    }
+    if (block.id === 'recommendations' || block.id === 'recent') {
+      const style = config[block.id];
+      const items = block.id === 'recent' ? recentlyViewed : related?.slice(0, Math.max(4, Math.min(10, style?.count ?? 4)));
+      if (!items?.length) return null;
+      return <section key={block.id} className="ssc-product-panel ssc-product-card-section" {...blockAttributes(block.id)}>
+        {inspecting && <ProductBlockToolbar id={block.id}/>}
+        <h2>{style?.label || (block.id === 'recent' ? 'Recently viewed' : 'You may also like')}</h2>
+        <ProductCards items={items} style={style} carousel={block.id === 'recent'}
+          onAdd={block.id === 'recommendations' && style?.enabled ? id => bag.update(id, 1) : undefined}/>
+      </section>;
+    }
+    return null;
+  }).filter(Boolean);
+
+  return <div className="ssc-product-template">
+    <div className="ssc-product-main"
+      style={{ paddingTop: media?.paddingTop, paddingBottom: media?.paddingBottom }}
+      data-product-preview-block={inspecting ? 'layout' : undefined}
+      data-product-selected={(inspecting && selectedProduct === 'layout') || undefined}>
+      {showBackLink && <div className="ssc-product-back-row" {...blockAttributes('browse')}>
+        {inspecting && <ProductBlockToolbar id="browse"/>}
+        <ProductBackLink base={base} collections={config.browse?.mode === 'collection'} preview={preview}/>
+      </div>}
+      <div className={'ssc-pdp ssc-pdp-' + theme}
+        data-custom-media={media?.width || media?.position ? true : undefined} data-media-position={media?.position}
+        data-media-sticky={media?.sticky === false ? 'off' : undefined}
+        style={{ '--product-media-width': media?.width ? media.width + '%' : undefined } as CSSProperties}>
+        <div className="ssc-pdp-gallery" data-gallery-arrangement={media?.gallery} data-mobile-media={media?.mobile} data-zoom={media?.zoom} {...blockAttributes('gallery')} onTouchStart={(event) => { (event.currentTarget as HTMLDivElement).dataset.touchStartX = String(event.touches[0]?.clientX ?? 0); }} onTouchEnd={(event) => { const start = Number((event.currentTarget as HTMLDivElement).dataset.touchStartX ?? 0); const delta = (event.changedTouches[0]?.clientX ?? start) - start; if (Math.abs(delta) < 55) return; if (inspecting || !mediaItems.length) return; const current = Math.max(0, mediaItems.findIndex((item) => item.id === activeImageId)); const next = (current + (delta < 0 ? 1 : -1) + mediaItems.length) % mediaItems.length; selectMedia(mediaItems[next]!.id); }}>
+          <button type="button" className="ssc-pdp-main-image" aria-disabled={Boolean(media?.zoom && media.zoom !== 'lightbox')} onClick={() => imageUrl && (!media?.zoom || media.zoom === 'lightbox') && setZoomed(true)} aria-label={imageUrl ? (media?.zoom && media.zoom !== 'lightbox' ? 'Product image' : 'Open product image') : 'No product image available'}>{image}{(!media?.zoom || media.zoom === 'lightbox') && <span className="ssc-pdp-zoom"><Maximize2 size={17} /> View</span>}</button>
+          {mediaItems.length > 0 && <div className="ssc-product-thumbnails">{mediaItems.map((item) => <button key={item.id} type="button" className="ssc-pdp-thumbnail" onClick={() => selectMedia(item.id)} aria-label={`View ${item.alt || `product image ${item.position + 1}`}`} aria-pressed={activeImageId === item.id}><Image src={`${productImages}/${encodeURIComponent(item.id)}`} alt={item.alt || product.title} width={180} height={180} unoptimized className="size-full object-contain" /></button>)}</div>}
+          {mediaItems.length > 1 && <div className="ssc-product-media-dots">{mediaItems.map((item, index) => <button type="button" key={item.id} aria-label={'Show image ' + (index + 1)} aria-pressed={activeImageId === item.id} onClick={() => selectMedia(item.id)}/>)}</div>}
+          {product.video_url && <video className="ssc-pdp-video" controls playsInline preload="metadata" src={product.video_url} aria-label={`${product.title} product video`}/>}
+          {product.model_url && <div className="ssc-pdp-model"><ProductModelViewer src={product.model_url} alt={`Interactive 3D model of ${product.title}`}/></div>}
+        </div>
+        <section className="ssc-pdp-info" data-inline-quantity={inlineQuantity || undefined}>
+          {layout.map(block => {
+            const content = block.enabled && details[block.id];
+            const empty = !content || (Array.isArray(content) && !content.some(Boolean));
+            if (empty || !Object.hasOwn(productInformationBlocks, block.id)) return null;
+            const inline = inlineQuantity && (block.id === 'quantity' || block.id === 'purchase');
+            return inspecting || blockStyles?.[block.id] || inline
+              ? <div key={block.id} {...blockAttributes(block.id)} data-product-inline={inline ? block.id : undefined}>{inspecting && <ProductBlockToolbar id={block.id}/>}
+                {content}</div>
+              : <Fragment key={block.id}>{content}</Fragment>;
+          })}
+        </section>
+      </div>
     </div>
-    <section className="ssc-pdp-info" data-inline-quantity={inlineQuantity || undefined}>
-      {layout.map(block => {
-        const content = block.enabled && details[block.id];
-        const empty = !content || (Array.isArray(content) && !content.some(Boolean));
-        if (!block.enabled || !Object.hasOwn(productInformationBlocks, block.id) || (empty && (!inspecting || block.id === 'rating'))) return null;
-        const inline = inlineQuantity && (block.id === 'quantity' || block.id === 'purchase');
-        return inspecting || blockStyles?.[block.id] || inline
-          ? <div key={block.id} {...blockAttributes(block.id)} data-product-inline={inline ? block.id : undefined}>{inspecting && <ProductBlockToolbar id={block.id}/>}
-            {empty ? <span className="block rounded border border-dashed border-current/20 px-2 py-1 text-xs opacity-65">No content for this product</span> : content}</div>
-          : <Fragment key={block.id}>{content}</Fragment>;
-      })}
-    </section>
     {zoomed && imageUrl && <div className="ssc-pdp-lightbox" role="dialog" aria-modal="true" aria-label={`${product.title} image`} onClick={() => setZoomed(false)}><button type="button" aria-label="Close image viewer" onClick={() => setZoomed(false)}><X /></button><div onClick={(event) => event.stopPropagation()}>{image}</div></div>}
-    {layout.map(block => {
-      if (!block.enabled) return null;
-      if (block.id === 'reviews') return appReviews
-        ? <ProductReviewSection key={block.id} reviews={appReviews} attributes={blockAttributes(block.id)} toolbar={inspecting && <ProductBlockToolbar id={block.id}/>} style={config.reviews} form={!preview && <ProductReviewForm slug={slug} handle={handle}/>} />
-        : <Fragment key={block.id}>{ratings && <section className="ssc-pdp-reviews" id="product-reviews" {...blockAttributes(block.id)}>{inspecting && <ProductBlockToolbar id={block.id}/>}<div className="ssc-pdp-reviews-heading"><p className="ssc-pdp-vendor">CUSTOMER REVIEWS</p><h2>{ratings.heading}</h2><p>Reviews from customers who love this piece.</p></div><div className="ssc-pdp-review-summary"><strong>{ratings.rating}</strong><span>{Array.from({ length: 5 }, (_, index) => <Star key={index} size={17} fill="currentColor" />)}</span><small>Based on {ratings.reviewCount} reviews</small></div>{reviews.map(([title, body, author], index) => <article key={`${title}-${index}`}><span aria-label="5 out of 5 stars">★★★★★</span><h3>{title}</h3><p>{body}</p><small>{author || 'Verified buyer'}</small></article>)}</section>}</Fragment>;
-      if (block.id === 'usp') {
-        const style = config.usp;
-        const items = style?.body?.split('\n').filter(Boolean).slice(0, 4) ?? [];
-        if (!items.length && !inspecting) return null;
-        return <section key={block.id} className="ssc-pdp-reviews ssc-product-card-section" {...blockAttributes(block.id)}>
-          {inspecting && <ProductBlockToolbar id={block.id}/>}
-          <div className="ssc-pdp-reviews-heading"><h2>{style?.label || 'Product highlights'}</h2></div>
-          <div className="ssc-product-template-cards" style={{ '--product-columns': style?.columns ?? 3 } as CSSProperties}>
-            {items.map((line, index) => {
-              const [title, ...description] = line.split('|');
-              return <div key={index} className="space-y-2 rounded-lg border border-current/15 p-3">
-                <ProductContentIcon name={style?.icon || 'heart'}/><h3 className="text-sm font-semibold">{title?.trim()}</h3>
-                <p className="text-sm">{description.join('|').trim()}</p>
-              </div>;
-            })}
-          </div>
-        </section>;
-      }
-      if (block.id === 'recommendations' || block.id === 'recent') {
-        const style = config[block.id];
-        const items = block.id === 'recent' ? recentlyViewed : related?.slice(0, Math.max(4, Math.min(10, style?.count ?? 4)));
-        if (!items?.length && !inspecting) return null;
-        return <section key={block.id} className="ssc-pdp-reviews ssc-product-card-section" {...blockAttributes(block.id)}>
-          {inspecting && <ProductBlockToolbar id={block.id}/>}
-          <div className="ssc-pdp-reviews-heading"><h2>{style?.label || (block.id === 'recent' ? 'Recently viewed' : 'You may also like')}</h2></div>
-          {items?.length ? <ProductCards items={items} style={style} carousel={block.id === 'recent'}
-            onAdd={block.id === 'recommendations' && style?.enabled ? id => bag.update(id, 1) : undefined}/>
-            : <p className="text-sm opacity-70">More products will appear here when available.</p>}
-        </section>;
-      }
-      return null;
-    })}
+    {below.length > 0 && <div className="ssc-product-below">{below}</div>}
   </div>;
 }
 
@@ -265,20 +284,28 @@ function ReviewStars({ rating, color }: { rating: number; color?: string }) {
   </span>;
 }
 
-function ProductReviewSection({ reviews, attributes, toolbar, style, form }: {
-  reviews: ProductReviews; toolbar?: ReactNode; style?: ProductBlockStyles['reviews']; form?: ReactNode;
+function ProductReviewSection({ reviews, attributes, toolbar, style, form, heading }: {
+  reviews: Omit<ProductReviews, 'items'> & { items: (ProductReviews['items'][number] & { author?: string })[] };
+  heading?: string; toolbar?: ReactNode; style?: ProductBlockStyles['reviews']; form?: ReactNode;
   attributes: { style?: CSSProperties; 'data-product-preview-block'?: string; 'data-product-selected'?: boolean; 'data-product-styled'?: string };
 }) {
-  return <section className="ssc-pdp-reviews" id="product-reviews" {...attributes}>
-    {toolbar}<div className="ssc-pdp-reviews-heading"><h2>{style?.label || 'Customer reviews'}</h2></div>
-    <div className="ssc-pdp-review-summary">
-      {reviews.average !== null && <strong>{reviews.average}</strong>}
-      <ReviewStars rating={reviews.average ?? 0} color={style?.accent}/>
-      <small>{reviews.count ? `Based on ${reviews.count} ${reviews.count === 1 ? 'review' : 'reviews'}` : 'No published reviews yet.'}</small>
+  return <section className="ssc-product-panel ssc-product-review-panel" id="product-reviews" {...attributes}>
+    {toolbar}
+    <div className="ssc-product-review-header">
+      <h2>{style?.label || heading || 'Customer reviews'}</h2>
+      <div className="ssc-product-review-score">
+        {reviews.average !== null && <><strong>{reviews.average}</strong><ReviewStars rating={reviews.average} color={style?.accent}/></>}
+        <span>{reviews.count ? reviews.count + (reviews.count === 1 ? ' review' : ' reviews') : 'No published reviews yet.'}</span>
+      </div>
     </div>
-    {reviews.items.map(review => <article key={review.id}>
-      <ReviewStars rating={review.rating} color={style?.accent}/><h3>{review.title}</h3><p className="whitespace-pre-wrap">{review.body}</p>
-    </article>)}
+    {reviews.items.length > 0 && <div className="ssc-product-review-list">
+      {reviews.items.map(review => <article key={review.id}>
+        <ReviewStars rating={review.rating} color={style?.accent}/>
+        <h3>{review.title}</h3>
+        <p>{review.body}</p>
+        {review.author && <small>{review.author}</small>}
+      </article>)}
+    </div>}
     {form}
   </section>;
 }

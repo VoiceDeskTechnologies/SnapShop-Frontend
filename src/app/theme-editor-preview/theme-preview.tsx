@@ -42,6 +42,7 @@ function send(type: string, data: Record<string, unknown> = {}) {
 export function ThemePreview() {
   const [state, setState] = useState<ThemePreviewState>();
   const marker = useRef<HTMLElement | null>(null);
+  const productEntrance = useRef<{ product: string; path: string; query: string } | null>(null);
   useEffect(() => {
     if (window.parent === window) return;
     function receive(event: MessageEvent) {
@@ -139,7 +140,18 @@ export function ThemePreview() {
     if (storefrontPath(url)) {
       event.preventDefault();
       if (canvas.interactive) event.stopPropagation();
-      navigate(url.pathname.slice(canvas.base.length), url.search.slice(1));
+      const path = url.pathname.slice(canvas.base.length);
+      if (link.matches('.ssc-pdp-back') && draftPage?.path === productEntrance.current?.product && productEntrance.current) {
+        const entrance = productEntrance.current;
+        productEntrance.current = null;
+        navigate(entrance.path, entrance.query);
+        return;
+      }
+      if (/^\/products\/[^/]+$/.test(path) && draftPage) {
+        const query = new URLSearchParams(draftPage.query);
+        productEntrance.current = { product: path, path: draftPage.path, query: query.toString() };
+      }
+      navigate(path, url.search.slice(1));
     } else if (url.protocol === 'http:' || url.protocol === 'https:') {
       link.target = '_blank';
       link.rel = 'noopener noreferrer';

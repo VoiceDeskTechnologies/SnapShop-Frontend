@@ -2,6 +2,7 @@ import { PublicNativePage, type PublicStoreData } from '@/components/storefront/
 import { StorefrontMissingPage } from '@/components/storefront/storefront-missing-page';
 import { StorefrontMissingPageProvider } from '@/components/storefront/storefront-missing-context';
 import type { ReactNode } from 'react';
+import { TrackProductEntrance } from '@/components/storefront/product-back-link';
 import { WishlistLauncher } from '@/components/storefront/storefront-wishlist';
 
 export default async function ShopLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
@@ -17,5 +18,5 @@ export default async function ShopLayout({ children, params }: { children: React
   const missing = store && hasMissingTemplate ? <PublicNativePage store={store} slug={slug} path="/preview-page-not-found" title="Page not found">
     <StorefrontMissingPage base={base} storeName={store.name}/>
   </PublicNativePage> : null;
-  return <StorefrontMissingPageProvider fallback={missing}>{children}{theme?.wishlistEmbed && <WishlistLauncher base={base}/>}</StorefrontMissingPageProvider>;
+  return <StorefrontMissingPageProvider fallback={missing}><TrackProductEntrance base={base}/>{children}{theme?.wishlistEmbed && <WishlistLauncher base={base}/>}</StorefrontMissingPageProvider>;
 }

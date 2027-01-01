@@ -83,6 +83,7 @@ export const productBlockDragType = 'application/x-kwikpages-product-block';
 const optionalBlocks = new Set<ProductBlockId>(['accordion', 'badges', 'embed', 'recent', 'usp']);
 
 export function productBlockGroup(id: ProductBlockId) {
+  if (id === 'browse') return 'navigation';
   return Object.hasOwn(productExtraBlocks, id) ? 'section' : 'information';
 }
 
