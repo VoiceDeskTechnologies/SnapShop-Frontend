@@ -143,20 +143,21 @@ export async function cancelManualOrder(data: FormData) {
   redirect(`/orders/${encodeURIComponent(orderId.data)}?${result.ok ? 'cancelled=1' : `cancellationError=${encodeURIComponent(result.error)}`}`);
 }
 
-export async function deleteOrder(_: FormState, data: FormData): Promise<FormState> {
-  const orderId = z.string().uuid().safeParse(data.get('orderId'));
-  if (!orderId.success) return { error: 'Choose a valid order.' };
+export async function deleteOrders(_: FormState, data: FormData): Promise<FormState> {
+  const orderIds = z.array(z.string().uuid()).min(1).max(100).safeParse(data.getAll('orderId'));
+  if (!orderIds.success) return { error: 'Select at least one valid order.' };
   const { store } = await getContext();
-  const detail = '/orders/' + encodeURIComponent(orderId.data);
-  const result = await api(`/stores/${encodeURIComponent(store.id)}${detail}`, { method: 'DELETE' });
+  const result = await api<{ deleted: number }>(`/stores/${encodeURIComponent(store.id)}/orders/bulk-delete`, {
+    method: 'POST',
+    body: { orderIds: orderIds.data },
+  });
   if (!result.ok) {
-    if (result.status === 409) return { error: 'Only cancelled, unpaid orders added in the dashboard can be deleted.' };
-    if (result.status === 404) return { error: 'This order is no longer available. Refresh the list.' };
-    return { error: 'Could not delete the order. Check your access and try again.' };
+    if (result.status === 404) return { error: 'An order is unavailable. Refresh the list and try again.' };
+    return { error: 'Could not delete the selected orders. Check your access and try again.' };
   }
   revalidatePath('/orders');
-  revalidatePath(detail);
-  return { success: 'Order deleted.' };
+  for (const id of orderIds.data) revalidatePath(`/orders/${id}`);
+  return { success: result.data.deleted === 1 ? 'Order deleted.' : `${result.data.deleted} orders deleted.` };
 }
 
 export async function retryFulfillmentEmail(data: FormData) {

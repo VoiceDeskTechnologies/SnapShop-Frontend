@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useId, useRef } from 'react';
 import { ArrowUpRight, CreditCard, Ellipsis, Package, X } from 'lucide-react';
-import { deleteOrder } from '@/app/actions';
+import { deleteOrders } from '@/app/actions';
 import { ActionForm } from '@/components/action-form';
 import { CancelManualOrderButton } from './cancel-manual-order-button';
 import { MarkPaidButton } from './mark-paid-button';
@@ -41,9 +41,9 @@ export function OrderActions({ order, canManage }: { order: OrdersTableRow; canM
           <MarkPaidButton order={order}/>
           <CancelManualOrderButton orderId={order.id}/>
         </div>}
-        {canManage && order.can_delete && <div className="mt-2 border-t border-gray-100 pt-3">
-          <ActionForm action={deleteOrder} submitLabel="Delete order" submitVariant="danger"
-            confirmMessage={`Permanently delete order #${order.order_number}? This cannot be undone.`}>
+        {canManage && <div className="mt-2 border-t border-gray-100 pt-3">
+          <ActionForm action={deleteOrders} submitLabel="Delete order" submitVariant="danger"
+            confirmMessage={`Delete order #${order.order_number} from the Orders list? Payments and shipments are kept.`}>
             <input type="hidden" name="orderId" value={order.id}/>
           </ActionForm>
         </div>}

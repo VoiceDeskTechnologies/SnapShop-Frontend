@@ -1,12 +1,11 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Filter, Search } from 'lucide-react';
-import { Badge, Card, EmptyState, ErrorState, PageHeader, describeApiError } from '@/components/ui/ui';
+import { Card, EmptyState, ErrorState, PageHeader, describeApiError } from '@/components/ui/ui';
 import { AddOrderDialog } from '@/components/orders/add-order-dialog';
 import { OrdersTable, type OrdersTableRow } from '@/components/orders/orders-table';
 import { api } from '@/lib/api';
-import { formatDateTime, formatMoney } from '@/lib/format';
 import { getContext } from '@/lib/session';
-import { OrderActions } from '@/components/orders/order-actions';
 
 export const metadata = { title: 'Orders' };
 
@@ -35,6 +34,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     if (!('offset' in changes)) next.set('offset', '0');
     return `/orders?${next}`;
   };
+  if (res.ok && offset > 0 && offset >= res.data.total) {
+    redirect(urlFor({ offset: String(Math.max(0, Math.floor((res.data.total - 1) / 25) * 25)) }));
+  }
   const tabs = [
     { label: 'All orders', changes: { status: null, paymentStatus: null, fulfilmentStatus: null } },
     { label: 'Unfulfilled', changes: { status: null, paymentStatus: null, fulfilmentStatus: 'unfulfilled' } },
@@ -60,8 +62,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <button type="submit" className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-black">Search</button>
       </form>
       {!res.ok ? <div className="p-4"><ErrorState message={describeApiError(res.status, res.error)}/></div> : res.data.items.length === 0 ? <div className="p-4"><EmptyState title={hasFilters ? 'No orders match these filters' : 'No orders yet'} description={hasFilters ? 'Try another search or clear a filter to see more orders.' : 'Orders from storefront checkouts and orders you add manually will appear here with their payment and fulfillment details.'} action={hasFilters ? <Link href="/orders" className="text-sm font-medium text-brand-700">Clear filters</Link> : undefined}/></div> : <>
-        <OrdersTable rows={res.data.items} canManage={res.data.canManage}/>
-        <ul className="divide-y divide-gray-100 md:hidden">{res.data.items.map((order) => <li key={order.id} className="p-4"><div className="flex items-start justify-between gap-2"><div><p className="font-semibold"><Link href={`/orders/${encodeURIComponent(order.id)}`} className="hover:text-brand-700 hover:underline">Order #{order.order_number}</Link></p><p className="mt-1 text-xs text-gray-500">{formatDateTime(order.placed_at)}</p></div><div className="flex items-center gap-2"><p className="font-semibold">{formatMoney(order.total_cents, order.currency.trim())}</p><OrderActions order={order} canManage={res.data.canManage}/></div></div><p className="mt-3 truncate text-sm">{order.email ?? 'Guest checkout'}</p>{order.payment_method && <p className="mt-1 text-xs text-gray-600">Payment: {order.payment_method}</p>}{order.customer_note && <p className="mt-1 line-clamp-2 text-xs text-gray-500">Note: {order.customer_note}</p>}<div className="mt-3 flex flex-wrap items-center gap-2"><Badge value={order.payment_status}/><Badge value={order.fulfilment_status}/><Badge value={order.status}/></div></li>)}</ul>
+        <OrdersTable key={params.toString()} rows={res.data.items} canManage={res.data.canManage}/>
       </>}
       {res.ok && res.data.total > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 text-sm text-gray-500"><span>Showing {offset + 1}–{Math.min(offset + res.data.items.length, res.data.total)} of {res.data.total} orders</span><div className="flex gap-2"><Link aria-disabled={offset === 0} className={`inline-flex items-center gap-1 rounded-md border px-3 py-1.5 ${offset === 0 ? 'pointer-events-none text-gray-300' : 'text-gray-700 hover:bg-gray-50'}`} href={urlFor({ offset: String(Math.max(0, offset - 25)) })}><ChevronLeft size={15}/>Previous</Link><Link aria-disabled={offset + res.data.items.length >= res.data.total} className={`inline-flex items-center gap-1 rounded-md border px-3 py-1.5 ${offset + res.data.items.length >= res.data.total ? 'pointer-events-none text-gray-300' : 'text-gray-700 hover:bg-gray-50'}`} href={urlFor({ offset: String(offset + 25) })}>Next<ChevronRight size={15}/></Link></div></div>}
     </Card>

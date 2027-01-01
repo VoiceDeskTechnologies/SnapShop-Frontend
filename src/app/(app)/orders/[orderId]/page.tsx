@@ -13,6 +13,7 @@ import { getContext } from '@/lib/session';
 interface OrderDetails {
   id: string; order_number: number; email: string | null; first_name: string | null; last_name: string | null; phone: string | null;
   currency: string; subtotal_cents: number; discount_cents: number; shipping_cents: number; tax_cents: number; total_cents: number;
+  deleted_at?: string | null;
   payment_status: string; fulfilment_status: string; status: string; payment_method: string | null; customer_note: string | null;
   shipping_address: unknown; placed_at: string; paid_at: string | null; cancelled_at: string | null; refund_pending: boolean; refunded_cents: number | null; dispute_provider: string | null; dispute_id: string | null;
   dispute_status: string | null; dispute_amount_cents: number | null;
@@ -39,6 +40,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const canRefund = !order.refund_pending && order.refunded_cents != null && remainingCents > 0 && ['stripe','paypal'].includes(order.payment_method ?? '') && ['paid','partially_refunded'].includes(order.payment_status);
   return <div className="mx-auto min-w-0 max-w-6xl space-y-5 pb-10 [overflow-wrap:anywhere]">
     <Link href="/orders" className="inline-flex items-center gap-2 text-sm font-medium text-brand-700 hover:underline"><ArrowLeft size={16}/>All orders</Link>
+    {order.deleted_at && <p role="status" className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-700">This order was deleted from the Orders list. Its payment and fulfillment history is available here.</p>}
     {search.fulfilled && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Shipment recorded. Fulfillment status: {search.fulfilled}.</p>}
     {search.cancelled && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Unpaid manual-payment order cancelled.</p>}
     {search.cancellationError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{search.cancellationError === 'provider_cancellation_required' ? 'This order uses an online payment provider. Cancel it through the payment workflow.' : 'Could not cancel this order because its current status has changed.'}</p>}
