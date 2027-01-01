@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, type ComponentProps, type DragEvent } from 'react';
 import { WishlistLauncher } from '@/components/storefront/storefront-wishlist';
+import { productPresentationForRender } from '@/themes/shared/product/template';
 import { PagePresentationFrame } from '@/components/storefront/page-presentation';
-import { isProductInspectorTarget, isProductBlockId, productBlockDragType, type ProductInspectorTarget } from '@/lib/product-template';
+import { themeNodeDragType } from '@/lib/theme-template';
 import type { PagePresentation } from '@/lib/storefront-page-layout';
 import { StorefrontCanvas } from '@/components/storefront/storefront-canvas';
 import { CartPageView, ShoppingBagProvider } from '@/components/theme-demo/shopping-bag';
-import { ProductDetailClient } from '@/components/storefront/product-detail-client';
+import { ProductDetailClient } from '@/themes/shared/product/product-detail-client';
 import { DraftStorefrontPage } from './draft-storefront-page';
 import { buildStorefrontBagProducts } from '@/lib/storefront-bag';
 import { sectionZone } from '@/lib/storefront-sections';
@@ -24,7 +25,7 @@ export type ThemePreviewState = Omit<ComponentProps<typeof StorefrontCanvas>, 'o
   viewport: ComponentProps<typeof ShoppingBagProvider>['previewViewport'];
   nativePageSplit?: number;
   presentation?: PagePresentation;
-  selectedProduct?: ProductInspectorTarget;
+  selectedProduct?: string;
   draftPage?: DraftPage;
   draftProduct?: PreviewProductDetail | null;
   merchantProductId?: string;
@@ -81,9 +82,9 @@ export function ThemePreview() {
   }
 
   function dragOver(event: DragEvent<HTMLDivElement>) {
-    if (state?.interactive && event.dataTransfer.types.includes(productBlockDragType)) {
+    if (state?.interactive && event.dataTransfer.types.includes(themeNodeDragType)) {
       const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-product-preview-block]') : null;
-      if (!target || !isProductBlockId(target.dataset.productPreviewBlock)) { clearMarker(); return; }
+      if (!target?.hasAttribute('data-theme-movable')) { clearMarker(); return; }
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
       clearMarker();
@@ -124,12 +125,12 @@ export function ThemePreview() {
     if (!(event.target instanceof Element)) return;
     if (canvas.interactive && !event.target.closest('.ssc-pdp-lightbox')) {
       const target = event.target.closest('[data-product-preview-block]')?.getAttribute('data-product-preview-block');
-      if (isProductInspectorTarget(target)) {
+      if (target) {
         event.preventDefault();
         event.stopPropagation();
         const action = event.target.closest<HTMLElement>('[data-product-action]')?.dataset.productAction;
-        if (action) send('product-block-action', { id: target, action });
-        else send('select-product', { target });
+        if (action) send('theme-node-action', { id: target, action });
+        else send('theme-node-select', { target });
         return;
       }
     }
@@ -167,14 +168,14 @@ export function ThemePreview() {
   }} onDragOver={dragOver} onDragLeave={event => {
     if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) clearMarker();
   }} onDrop={event => {
-    const block = event.dataTransfer.getData(productBlockDragType);
+    const block = event.dataTransfer.getData(themeNodeDragType);
     if (block) {
       const target = marker.current;
       clearMarker();
-      if (!canvas.interactive || !isProductBlockId(block) || !isProductBlockId(target?.dataset.productPreviewBlock)) return;
+      if (!canvas.interactive || !target?.dataset.productPreviewBlock || !target.hasAttribute('data-theme-movable')) return;
       event.preventDefault();
-      const bounds = target!.getBoundingClientRect();
-      send('product-block-action', { action: 'move', id: block, to: target!.dataset.productPreviewBlock, after: event.clientY >= bounds.top + bounds.height / 2 });
+      const bounds = target.getBoundingClientRect();
+      send('theme-node-action', { action: 'move', id: block, to: target.dataset.productPreviewBlock, after: event.clientY >= bounds.top + bounds.height / 2 });
       return;
     }
     const id = event.dataTransfer.getData(designDragType);
@@ -191,22 +192,22 @@ export function ThemePreview() {
           <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(0, firstTemplate)} onSelect={onSelect}/>
         </div>}
         <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(firstTemplate, nativePageSplit)} slotOffset={firstTemplate} onSelect={onSelect}/>
-        <PagePresentationFrame value={presentation} appearance={canvas.appearance}>
+        <PagePresentationFrame value={productPresentationForRender(presentation)} appearance={canvas.appearance}>
           {draftPage.path === '/cart' ? <CartPageView/> : <DraftStorefrontPage state={{ ...state, draftPage }} navigate={navigate}/>}
         </PagePresentationFrame>
         <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(nativePageSplit, firstFooter)} slotOffset={nativePageSplit} onSelect={onSelect}/>
         {!checkoutPreview && <StorefrontCanvas {...canvas} embedded sections={canvas.sections.slice(firstFooter)} slotOffset={firstFooter} onSelect={onSelect}/>}
       </> : commerce ? <>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(0, splitAt)} onSelect={onSelect}/>
-        <PagePresentationFrame value={presentation} appearance={canvas.appearance}>{commerce.type === 'cart' ? <CartPageView/> : commerce.type === 'product' && detail
-          ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} reviews={detail.reviews} blocks={presentation?.productBlocks} blockStyles={presentation?.productStyles} media={presentation?.productMedia} sourceValues={canvas.sourceValues} wishlistAvailable={wishlistEmbed} preview inspecting={canvas.interactive} selectedProduct={selectedProduct} related={canvas.products.filter(item => item.id !== detail.handle).map(item => ({ ...item, cartId: item.variants?.length === 1 && item.variants[0]!.available > 0 ? item.id + '::' + item.variants[0]!.id : undefined }))} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'} translations={canvas.translations} locale={canvas.locale} imageBase={merchantProductId ? `/products/${encodeURIComponent(merchantProductId)}/images` : undefined}/></div>
+        <PagePresentationFrame value={productPresentationForRender(presentation)} appearance={canvas.appearance}>{commerce.type === 'cart' ? <CartPageView/> : commerce.type === 'product' && detail
+          ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} reviews={detail.reviews} presentation={presentation} sourceValues={canvas.sourceValues} wishlistAvailable={wishlistEmbed} preview inspecting={canvas.interactive} selectedProduct={selectedProduct} related={canvas.products.filter(item => item.id !== detail.handle).map(item => ({ ...item, cartId: item.variants?.length === 1 && item.variants[0]!.available > 0 ? item.id + '::' + item.variants[0]!.id : undefined }))} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'} translations={canvas.translations} locale={canvas.locale} imageBase={merchantProductId ? `/products/${encodeURIComponent(merchantProductId)}/images` : undefined}/></div>
           : <div className="border-y border-gray-200 bg-white p-6"><h1 className="text-2xl font-semibold">{commerce.contextName ?? (commerce.type === 'collection' ? 'Collection' : 'Product')}</h1>
             {commerce.type === 'product' && commerce.contextName && <p className="mt-2 text-sm text-gray-600">{commerce.product === null ? 'Product details are unavailable.' : 'Loading product details...'}</p>}
           </div>}</PagePresentationFrame>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(splitAt)} slotOffset={splitAt} onSelect={onSelect}/>
       </> : pagePreview ? <>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(0, firstFooter)} onSelect={onSelect}/>
-        <PagePresentationFrame value={presentation} appearance={canvas.appearance}><main className="mx-auto max-w-3xl space-y-4 px-6 py-12"><h1 className="text-3xl font-semibold">{pagePreview.title}</h1>
+        <PagePresentationFrame value={productPresentationForRender(presentation)} appearance={canvas.appearance}><main className="mx-auto max-w-3xl space-y-4 px-6 py-12"><h1 className="text-3xl font-semibold">{pagePreview.title}</h1>
           {pagePreview.body && <p className="whitespace-pre-wrap">{pagePreview.body}</p>}
           {pagePreview.entries && <ul className="space-y-2">{pagePreview.entries.map(entry => <li key={entry.href}><a href={entry.href} className="block rounded border border-gray-200 p-3 hover:underline">{entry.title}</a></li>)}</ul>}
         </main></PagePresentationFrame>

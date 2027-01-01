@@ -2,7 +2,7 @@ import { PublicNativePage, type PublicStoreData } from '@/components/storefront/
 import { StorefrontMissingPage } from '@/components/storefront/storefront-missing-page';
 import { StorefrontMissingPageProvider } from '@/components/storefront/storefront-missing-context';
 import type { ReactNode } from 'react';
-import { TrackProductEntrance } from '@/components/storefront/product-back-link';
+import { TrackProductEntrance } from '@/themes/shared/product/product-back-link';
 import { WishlistLauncher } from '@/components/storefront/storefront-wishlist';
 
 export default async function ShopLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {

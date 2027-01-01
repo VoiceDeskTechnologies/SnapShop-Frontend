@@ -1,6 +1,7 @@
 import { storefrontMetafieldValues } from '@/lib/theme-studio';
 import { formatMoney } from '@/lib/format';
 import type { ProductReviews } from '@/lib/product-template';
+import { productPresentationForRender } from '@/themes/shared/product/template';
 import { PagePresentationFrame } from '@/components/storefront/page-presentation';
 import type { ThemeStudio } from '@snapshop/theme-contract';
 import { CommerceSlot, nativePagePresentation, type CommerceLayouts } from '@/components/storefront/commerce-slot';
@@ -8,7 +9,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import type { Metadata } from 'next';
-import { ProductDetailClient, type StorefrontProductImage, type StorefrontVariant } from '@/components/storefront/product-detail-client';
+import { ProductDetailClient, type StorefrontProductImage, type StorefrontVariant } from '@/themes/shared/product/product-detail-client';
 import { ShoppingBagProvider, ShoppingBagToggle } from '@/components/theme-demo/shopping-bag';
 import { defaultStorefrontCartSettings, type StorefrontCartSettings } from '@/lib/storefront-cart';
 import { defaultStorefrontAppearance, storefrontThemeClass, type StorefrontAppearance, type StorefrontDesign } from '@/lib/hyperion';
@@ -64,10 +65,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return <ShoppingBagProvider storeSlug={slug} products={cartProducts} currency={store.currency.trim()} settings={{ ...defaultStorefrontCartSettings, ...store.theme.cartSettings }} themeClass={storefrontThemeClass(theme)}>
       <SharedStoreHeader sharedGroups={store.theme.sharedThemeGroups} sections={store.theme.sections} storeName={store.name} pages={store.pages} menuItems={store.navigation} base={base} theme={theme} themeLayout={store.theme.design?.theme === 'fashion-snapshop' ? store.theme.design.layout : undefined} appearance={{ ...defaultStorefrontAppearance, ...store.theme.appearance }} />
     <CommerceSlot store={store} slug={slug} handle={handle} page="product" sourceValues={{ 'product.title': product.title, 'product.image': product.image_id ? base + '/products/' + encodeURIComponent(handle) + '/image/' + encodeURIComponent(product.image_id) : '', 'product.price': product.price_cents === null ? '' : Number(product.price_cents) }} position="before"/>
-    <PagePresentationFrame value={presentation} appearance={store.theme.appearance}>
+    <PagePresentationFrame value={productPresentationForRender(presentation)} appearance={store.theme.appearance}>
       <main className={`ssc-product-detail ssc-product-detail-${theme} min-h-screen bg-white`}>
       <div className="ssc-pdp-wrap"><ProductDetailClient translations={store.theme.themeStudio?.translations} slug={slug} handle={handle} currency={store.currency.trim()} theme={theme}
-        blocks={presentation?.productBlocks} blockStyles={presentation?.productStyles} media={presentation?.productMedia} wishlistAvailable={store.theme.wishlistAvailable} sourceValues={storefrontMetafieldValues(store.theme.themeStudio, { product: handle })} reviews={reviews} related={related}
+        presentation={presentation} wishlistAvailable={store.theme.wishlistAvailable} sourceValues={storefrontMetafieldValues(store.theme.themeStudio, { product: handle })} reviews={reviews} related={related}
         product={{ title: product.title, description: product.description, vendor: product.vendor, product_type: product.product_type, price_cents: product.price_cents, image_id: product.image_id, image_alt: product.image_alt, images: product.images ?? [], video_url: product.video_asset_id ? `/api/storefront/${encodeURIComponent(slug)}/products/${encodeURIComponent(handle)}/assets/${encodeURIComponent(product.video_asset_id)}` : typeof product.seo?.videoUrl === 'string' ? product.seo.videoUrl : null, model_url: product.model_asset_id ? `/api/storefront/${encodeURIComponent(slug)}/products/${encodeURIComponent(handle)}/assets/${encodeURIComponent(product.model_asset_id)}` : typeof product.seo?.modelUrl === 'string' ? product.seo.modelUrl : null, tags: product.tags ?? [], variants: product.variants ?? [] }} ratings={ratingsSection ? { rating: String(ratingsSection.settings.rating ?? '4.9'), reviewCount: Number(ratingsSection.settings.reviewCount ?? 0), heading: String(ratingsSection.settings.heading ?? 'Product reviews'), items: String(ratingsSection.settings.items ?? '') } : undefined} /></div>
       </main>
     </PagePresentationFrame>

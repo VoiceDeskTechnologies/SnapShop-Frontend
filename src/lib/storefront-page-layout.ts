@@ -1,6 +1,7 @@
 import { getStorefrontInfoPage } from './storefront-info';
 import { commerceTemplateKey } from './theme-studio';
 import type { ThemeStudio } from '@snapshop/theme-contract';
+import type { ThemeTemplate } from './theme-template';
 import type { ProductBlockStyles, ProductMediaLayout, ProductTemplateBlock } from './product-template';
 import type { StorefrontSection } from './storefront-sections';
 
@@ -15,6 +16,7 @@ export type PagePresentation = {
   gallery?: 'right' | 'stacked';
   productBlocks?: ProductTemplateBlock[];
   productStyles?: ProductBlockStyles;
+  productTemplate?: ThemeTemplate;
   productMedia?: ProductMediaLayout;
   cards?: 'standard' | 'editorial' | 'compact' | '3d';
 };

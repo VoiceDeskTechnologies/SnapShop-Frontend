@@ -1,6 +1,11 @@
 import type { StorefrontTheme } from './hyperion';
 import type { StorefrontSectionType } from './storefront-sections';
 import { getLegacyThemeContract } from './storefront-sections';
+import { productTemplateSchema } from '@/themes/shared/product/schema';
+import { productTemplateFor, saveProductTemplate } from '@/themes/shared/product/template';
+import type { PagePresentation } from './storefront-page-layout';
+import type { ThemeTemplate, ThemeTemplateSchema } from './theme-template';
+import { legacySectionLabels, legacySectionSettings } from '@/themes/shared/section-settings';
 import { ThemeManifestSchema } from '@snapshop/theme-contract';
 
 export interface ThemeManifest {
@@ -16,6 +21,13 @@ export interface ThemeManifest {
   features: readonly string[];
   commerce: 'shared-snapshop-cart';
   contract: ReturnType<typeof ThemeManifestSchema.parse>;
+  sectionSettings: typeof legacySectionSettings;
+  sectionLabels: typeof legacySectionLabels;
+  nativeTemplates?: Record<string, {
+    schema: ThemeTemplateSchema;
+    read: (value?: PagePresentation) => ThemeTemplate;
+    write: (tree: ThemeTemplate, value?: PagePresentation) => PagePresentation;
+  }>;
 }
 
 const fashionSections: StorefrontSectionType[] = [
@@ -36,6 +48,9 @@ const fashionManifest: ThemeManifest = {
   editorSettings: ['Fashion layout', 'Logo and hero imagery', 'Section content and order', 'Footer social profiles and payment methods', 'Mobile preview', 'Shared cart and checkout settings'],
   features: ['Responsive storefront', 'Live products and collections', 'Product pages and shared cart', 'Editable campaign sections', 'Footer social and payment icons', 'Shared checkout'],
   commerce: 'shared-snapshop-cart',
+  sectionSettings: legacySectionSettings,
+  sectionLabels: legacySectionLabels,
+  nativeTemplates: { product: { schema: productTemplateSchema, read: productTemplateFor, write: saveProductTemplate } },
   contract: ThemeManifestSchema.parse(getLegacyThemeContract('fashion-snapshop', 'Pretty N’ Pink', '1.0.0', fashionSections)),
 };
 

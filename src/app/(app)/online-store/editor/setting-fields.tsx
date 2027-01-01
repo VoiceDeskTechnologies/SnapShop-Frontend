@@ -6,27 +6,11 @@ import { AlignCenter, AlignLeft, AlignRight, Database, Pipette } from 'lucide-re
 import { RichTextField } from '@/components/storefront/rich-text-field';
 import { StorefrontMediaField } from '@/components/storefront/storefront-media-field';
 import { storefrontVideoEmbed } from '@/lib/storefront-video';
+import type { SettingSchema } from '@/lib/theme-setting-schema';
 import { bindingKey, type ThemeSource } from '@/lib/theme-sources';
 
 export type SettingValue = string | number | boolean;
-export type EditorSetting = {
-  id: string;
-  label: string;
-  type: string;
-  default?: unknown;
-  helpText?: string;
-  placeholder?: string;
-  options?: { label: string; value: unknown; group?: string }[];
-  validation?: { min?: number; max?: number; maxLength?: number };
-  min?: number;
-  max?: number;
-  step?: number;
-  unit?: string;
-  limit?: number;
-  visibleWhen?: { setting: string; equals?: unknown };
-  visible_if?: { setting: string; equals?: unknown };
-  dynamicSources?: string[];
-};
+export type EditorSetting = SettingSchema;
 export type SettingChoice = { label: string; value: string; group?: string; swatches?: string[] };
 export type SettingResources = Record<string, SettingChoice[]>;
 
@@ -98,13 +82,14 @@ const resourceType: Record<string, string> = { product_list: 'product', collecti
 const fontChoices = [{ value: 'sans', label: 'Sans serif' }, { value: 'serif', label: 'Serif' }, { value: 'display', label: 'Condensed display' }, { value: 'grotesk', label: 'Heavy grotesk' }, { value: 'rounded', label: 'Rounded' }, { value: 'mono', label: 'Monospace' }];
 const fontFamilies: Record<string, string> = { sans: 'Arial, sans-serif', serif: 'Georgia, serif', display: 'Impact, sans-serif', grotesk: 'Arial Black, sans-serif', rounded: 'Trebuchet MS, sans-serif', mono: 'Courier New, monospace' };
 
-export function ContractSettingFields({ definitions, values, labelOverrides, resources = {}, sources = [], onChange }: {
+export function ContractSettingFields({ definitions, values, labelOverrides, resources = {}, sources = [], onChange, onReset }: {
   definitions: EditorSetting[];
   values: Record<string, SettingValue | undefined>;
   labelOverrides?: Map<string, Override>;
   resources?: SettingResources;
   sources?: ThemeSource[];
   onChange: (id: string, value: SettingValue) => void;
+  onReset?: (id: string) => void;
 }) {
   const formId = useId();
   return <div className="space-y-3">{definitions.map(definition => {
@@ -122,7 +107,7 @@ export function ContractSettingFields({ definitions, values, labelOverrides, res
     const max = validation?.max ?? definition.max;
     const step = definition.step;
     const isFont = type === 'font' || type === 'font_picker';
-    const choices: SettingChoice[] = choice ?? (isFont ? fontChoices : resources[type] ?? []);
+    const choices: SettingChoice[] = definition.resource ? [...(choice ?? []), ...(resources[definition.resource] ?? [])] : choice ?? (isFont ? fontChoices : resources[type] ?? []);
     const grouped = new Map<string, SettingChoice[]>();
     for (const option of choices) {
       const group = 'group' in option && typeof option.group === 'string' ? option.group : '';
@@ -132,15 +117,18 @@ export function ContractSettingFields({ definitions, values, labelOverrides, res
     if (type === 'paragraph') return <p key={id} className="text-xs text-gray-600">{definition.helpText ?? label}</p>;
     let control;
     switch (type) {
-      case 'checkbox':
+      case 'toggle': case 'checkbox':
         control = <label className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium">{label}<input type="checkbox" role="switch" checked={value === true} onChange={event => change(event.target.checked)} className="accent-[#ef8a6c]"/></label>;
         break;
-      case 'radio':
+      case 'segmented': case 'radio':
         control = <div className="mt-1 grid gap-1">{choices.map(option => <label key={option.value} className="flex items-center gap-2"><input name={formId + id} type="radio" checked={text === option.value} onChange={() => change(option.value)}/>{option.label}</label>)}</div>;
         break;
       case 'select': case 'font': case 'font_picker': case 'color_scheme': {
         const swatches = type === 'color_scheme' ? choices.find(option => option.value === text)?.swatches : undefined;
-        control = <><select aria-label={label} className={inputClass} style={isFont ? { fontFamily: fontFamilies[text] } : undefined} value={text} onChange={event => change(event.target.value)}>
+        control = <><select aria-label={label} className={inputClass} style={isFont ? { fontFamily: fontFamilies[text] } : undefined} value={text} onChange={event => {
+            const selected = definition.options?.find(option => String(option.value) === event.target.value)?.value;
+            change(typeof selected === 'number' || typeof selected === 'boolean' ? selected : event.target.value);
+          }}>
           {!choices.some(option => option.value === text) && <option value={text}>{text || 'Select'}</option>}
           {[...grouped].map(([group, options]) => group ? <optgroup key={group} label={group}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup> : options.map(option => <option key={option.value} value={option.value}>{option.label}</option>))}
         </select>
@@ -156,7 +144,7 @@ export function ContractSettingFields({ definitions, values, labelOverrides, res
         control = <div className="flex items-center gap-2">
           {type === 'range' && <input aria-label={label + ' slider'} className="min-w-0 flex-1 accent-[#ef8a6c]" type="range" value={text} min={min} max={max} step={step} onChange={event => change(Number(event.target.value))}/>}
           <input aria-label={label} className={inputClass + (type === 'range' ? ' max-w-20' : '')} type="number" min={min} max={max} step={step ?? 'any'} value={text}
-            onChange={event => { const number = event.target.valueAsNumber; if (Number.isFinite(number)) change(number); }}
+            onChange={event => { const number = event.target.valueAsNumber; if (Number.isFinite(number)) change(Math.min(max ?? Infinity, Math.max(min ?? -Infinity, number))); }}
             onBlur={event => { const number = event.target.valueAsNumber; if (Number.isFinite(number)) change(Math.min(max ?? Infinity, Math.max(min ?? -Infinity, number))); }}/>
           {definition.unit && <span>{definition.unit}</span>}
         </div>;
@@ -195,8 +183,8 @@ export function ContractSettingFields({ definitions, values, labelOverrides, res
         </button>;
         break;
       }
-      case 'image_picker': case 'video':
-        control = <StorefrontMediaField label={label} mediaType={type === 'video' ? 'video' : 'image'} value={text} onChange={change}/>;
+      case 'image': case 'image_picker': case 'video':
+        control = <StorefrontMediaField label={label} multiple={definition.multiple} mediaType={type === 'video' ? 'video' : 'image'} value={text} onChange={change}/>;
         break;
       case 'url':
         control = <><input aria-label={label} className={inputClass} value={text} placeholder={definition.placeholder ?? 'Paste a URL'} onChange={event => change(event.target.value)}/>{resources.url?.length ? <ResourcePicker label="Internal link" value={text} options={resources.url} limit={1} change={change}/> : null}</>;
@@ -204,6 +192,15 @@ export function ContractSettingFields({ definitions, values, labelOverrides, res
       case 'video_url':
         control = <><input aria-label={label} type="url" className={inputClass} value={text} placeholder="YouTube or Vimeo URL" onChange={event => change(event.target.value)}/>{text && !storefrontVideoEmbed(text) && <p role="alert" className="mt-1 text-red-700">Enter an HTTPS YouTube or Vimeo URL.</p>}</>;
         break;
+      case 'dynamic_source': {
+        const compatible = sources.filter(source => definition.dynamicSources?.includes(source.group) && (!definition.sourcePrefix || source.id.startsWith(definition.sourcePrefix)) && source.types.includes('text'));
+        control = <select aria-label={label} className={inputClass} value={text} onChange={event => change(event.target.value)}>
+          <option value="">Use fallback content</option>
+          {text && !compatible.some(source => source.id === text) && <option value={text}>Unavailable source</option>}
+          {compatible.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}
+        </select>;
+        break;
+      }
       case 'richtext': case 'inline_richtext':
         control = <RichTextField label={label} value={text} inline={type === 'inline_richtext'} change={change}/>;
         break;
@@ -218,7 +215,7 @@ export function ContractSettingFields({ definitions, values, labelOverrides, res
     }
     const sourcesForField = sources.filter(source => definition.dynamicSources?.includes(source.group) && source.types.includes(type));
     return <div key={id} className="text-xs font-medium">
-      {type !== 'image_picker' && type !== 'video' && type !== 'checkbox' && <span>{label}</span>}
+      {!['image', 'image_picker', 'video', 'checkbox', 'toggle'].includes(type) && <span>{label}</span>}
       {(sourcesForField.length > 0 || values[bindingKey(id)]) && <details className="my-1 rounded border border-gray-200 bg-white p-2">
         <summary className="cursor-pointer"><Database className="mr-1 inline" size={13}/>{values[bindingKey(id)] ? 'Dynamic source connected' : 'Connect dynamic source'}</summary>
         <select aria-label={label + ' dynamic source'} className={inputClass} value={String(values[bindingKey(id)] ?? '')} onChange={event => onChange(bindingKey(id), event.target.value)}>
@@ -229,6 +226,7 @@ export function ContractSettingFields({ definitions, values, labelOverrides, res
         {values[bindingKey(id)] && <p className="mt-1 text-gray-600">The field below is used as the fallback.</p>}
       </details>}
       {control}
+      {definition.resettable && values[id] !== undefined && onReset && <button type="button" className={smallButton} onClick={() => onReset(id)}>Reset {label.toLowerCase()}</button>}
       {definition.helpText && <p className="mt-1 text-[11px] font-normal text-gray-600">{definition.helpText}</p>}
     </div>;
   })}</div>;

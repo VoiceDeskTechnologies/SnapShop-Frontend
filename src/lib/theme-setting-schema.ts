@@ -1,0 +1,22 @@
+export type SettingSchema = {
+  id: string;
+  label: string;
+  type: string;
+  default?: unknown;
+  helpText?: string;
+  placeholder?: string;
+  options?: { label: string; value: unknown; group?: string }[];
+  validation?: { min?: number; max?: number; maxLength?: number };
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  limit?: number;
+  visibleWhen?: { setting: string; equals?: unknown };
+  visible_if?: { setting: string; equals?: unknown };
+  dynamicSources?: string[];
+  resource?: string;
+  sourcePrefix?: string;
+  resettable?: boolean;
+  multiple?: boolean;
+};

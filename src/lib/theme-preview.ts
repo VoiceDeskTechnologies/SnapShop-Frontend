@@ -7,7 +7,7 @@ export const previewChannel = 'snapshop-theme-preview';
 export type PreviewProductDetail = {
   handle: string;
   reviews?: import('./product-template').ProductReviews | null;
-  product: import('react').ComponentProps<typeof import('@/components/storefront/product-detail-client').ProductDetailClient>['product'];
+  product: import('react').ComponentProps<typeof import('@/themes/shared/product/product-detail-client').ProductDetailClient>['product'];
 };
 
 export type DraftPage = {

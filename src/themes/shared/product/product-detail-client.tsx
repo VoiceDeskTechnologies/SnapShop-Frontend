@@ -7,15 +7,16 @@ import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 
 import { Maximize2, Minus, Plus, Star, X } from 'lucide-react';
 import { useShoppingBag } from '@/components/theme-demo/shopping-bag';
 import { formatMoney } from '@/lib/format';
-import { productInformationBlocks, productTemplateBlocks, type ProductBlockId, type ProductBlockStyles, type ProductInspectorTarget, type ProductMediaLayout, type ProductReviews, type ProductTemplateBlock, type RelatedProduct } from '@/lib/product-template';
+import { productInformationBlocks, productTemplateBlocks, type ProductBlockId, type ProductBlockStyles, type ProductInspectorTarget, type ProductReviews, type RelatedProduct } from '@/lib/product-template';
+import type { PagePresentation } from '@/lib/storefront-page-layout';
+import { productPresentationForRender } from './template';
 import { ProductReviewForm } from './product-review-form';
-import { WishlistProductButton } from './storefront-wishlist';
-import { isProductColorOption, productColorSwatch } from '@/lib/product-colors';
-import { ProductSwatchButton } from './product-color-swatches';
+import { WishlistProductButton } from '@/components/storefront/storefront-wishlist';
+import { VariantPicker } from './variant-picker';
 import { ProductBackLink } from './product-back-link';
-import { ProductBlockToolbar } from './product-block-toolbar';
+import { ProductBlockToolbar } from '@/components/storefront/product-block-toolbar';
 import { ProductCards, ProductContentIcon, ProductDescription, ProductMarkup, useRecentlyViewedProducts } from './product-content-blocks';
-import { ProductModelViewer } from './product-model-viewer';
+import { ProductModelViewer } from '@/components/storefront/product-model-viewer';
 
 export interface StorefrontVariant {
   id: string; title: string; sku: string | null; barcode?: string | null; price_cents: string;
@@ -23,16 +24,17 @@ export interface StorefrontVariant {
 }
 export interface StorefrontProductImage { id: string; alt: string; position: number }
 
-export function ProductDetailClient({ slug, handle, currency, product, theme, ratings, reviews: appReviews, related, blocks, blockStyles, media, sourceValues, preview, wishlistAvailable, inspecting, selectedProduct, translations, locale, imageBase }: {
+export function ProductDetailClient({ slug, handle, currency, product, theme, ratings, reviews: appReviews, related, presentation, sourceValues, preview, wishlistAvailable, inspecting, selectedProduct, translations, locale, imageBase }: {
   slug: string; handle: string; currency: string; theme: string;
   translations?: ThemeStudio['translations']; locale?: string;
   imageBase?: string;
-  media?: ProductMediaLayout; sourceValues?: Record<string, string | number | boolean>; preview?: boolean; wishlistAvailable?: boolean;
-  blockStyles?: ProductBlockStyles; inspecting?: boolean; selectedProduct?: ProductInspectorTarget;
-  blocks?: ProductTemplateBlock[]; reviews?: ProductReviews | null; related?: RelatedProduct[];
+  presentation?: PagePresentation; sourceValues?: Record<string, string | number | boolean>; preview?: boolean; wishlistAvailable?: boolean;
+  inspecting?: boolean; selectedProduct?: string;
+  reviews?: ProductReviews | null; related?: RelatedProduct[];
   ratings?: { rating: string; reviewCount: number; heading: string; items: string };
   product: { title: string; description: string; vendor: string | null; product_type: 'physical' | 'digital'; price_cents: string | null; image_id: string | null; image_alt: string | null; images?: StorefrontProductImage[]; video_url?: string | null; model_url?: string | null; tags: string[]; variants: StorefrontVariant[] };
 }) {
+  const { productBlocks: blocks, productStyles: blockStyles, productMedia: media } = productPresentationForRender(presentation) ?? {};
   const strings = useStorefrontThemeStrings(translations, locale);
   const bag = useShoppingBag();
   const variants: StorefrontVariant[] = product.variants.length ? product.variants : product.price_cents === null ? [] : [{ id: '', title: 'Default', sku: null, price_cents: product.price_cents, compare_at_price_cents: null, options: {}, available: 1 }];
@@ -65,10 +67,6 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
   const activeGalleryImage = product.images?.find((item) => item.id === activeImageId);
   const productImages = imageBase ?? `${base}/products/${encodeURIComponent(handle)}/image`;
   const imageUrl = activeImageId ? `${productImages}/${encodeURIComponent(activeImageId)}` : null;
-
-  function isOptionAvailable(name: string, value: string) {
-    return variants.some((variant) => variant.available > 0 && optionValue(variant, name) === value);
-  }
 
   function selectOption(name: string, value: string) {
     const matchesCurrent = variants.find((variant) => variant.available > 0 && optionValue(variant, name) === value
@@ -134,30 +132,8 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
       <span>{appReviews.count ? (config.rating?.mode === 'detailed' ? (appReviews.average ?? 0).toFixed(1) + ' · ' + appReviews.count + (appReviews.count === 1 ? ' review' : ' reviews') : appReviews.average + ' (' + appReviews.count + ')') : 'No reviews yet'}</span>
     </a>,
     price: <><div className="ssc-pdp-price">{price === null ? 'Price unavailable' : formatMoney(price, currency)}{compareAt !== null && compareAt > (price ?? 0) && <><del style={{ color: config.price?.accent }}>{formatMoney(compareAt, currency)}</del><span className="ssc-pdp-sale">{config.price?.mode === 'savings' ? 'Save ' + Math.round((1 - (price ?? 0) / compareAt) * 100) + '%' : 'Sale'}</span></>}</div>{config.price?.enabled && product.product_type !== 'digital' && <p className="ssc-pdp-digital">Shipping options and taxes calculated at checkout</p>}{product.product_type === 'digital' && <p className="ssc-pdp-digital">Digital product · no shipping required</p>}</>,
-    options: optionNames.map((name) => {
-        const values = Array.from(new Set(variants.map((variant) => optionValue(variant, name)).filter((value): value is string => Boolean(value))));
-        const choices = config.options?.unavailable === 'hide' ? values.filter(value => isOptionAvailable(name, value)) : values;
-        if (!choices.length) return null;
-        const showSwatches = config.options?.swatches === 'color' && isProductColorOption(name);
-        const selectedValue = selectedOptions[name];
-        const selectedLabel = showSwatches && selectedValue ? productColorSwatch(selectedValue)?.label ?? selectedValue : selectedValue;
-        const dropdown = config.options?.mode === 'select' && !(showSwatches && choices.some(productColorSwatch));
-        return <fieldset key={name} className="ssc-pdp-options" data-picker-style={config.options?.mode}><legend>{name}<span>{selectedLabel ? ': ' + selectedLabel : ''}</span></legend>
-          {dropdown ? <select aria-label={name} value={selectedOptions[name] ?? ''} className="rounded-lg border border-current/25 bg-transparent px-3 py-2" onChange={event => selectOption(name, event.target.value)}>
-            {choices.map(value => <option key={value} value={value} disabled={!isOptionAvailable(name, value)}>{value}{!isOptionAvailable(name, value) ? ' (sold out)' : ''}</option>)}
-          </select> : <div>{choices.map(value => {
-            const image = config.options?.swatches === 'image' && variants.find(variant => optionValue(variant, name) === value && variant.image_id)?.image_id;
-            const swatch = showSwatches && productColorSwatch(value);
-            const disabled = !isOptionAvailable(name, value);
-            const choose = () => selectOption(name, value);
-            if (swatch) return <ProductSwatchButton key={value} swatch={swatch} selected={selectedValue === value} disabled={disabled} choose={choose}/>;
-            return <button key={value} type="button" data-sold-out={disabled || undefined} disabled={disabled} aria-label={value} title={value} aria-pressed={selectedValue === value} onClick={choose}>
-              {image ? <Image src={productImages + '/' + encodeURIComponent(image)} alt="" width={28} height={28} unoptimized className="inline-block size-7 rounded-full object-cover"/>
-                : value}
-            </button>;
-          })}</div>}
-        </fieldset>;
-      }),
+    options: optionNames.length > 0 && <VariantPicker variants={variants} optionNames={optionNames}
+      selectedOptions={selectedOptions} onSelect={selectOption} productImages={productImages} style={config.options}/>,
     sku: identifier && <p className="ssc-pdp-sku">{config.sku?.label ?? (skuMode ? 'Barcode' : 'SKU')} {identifier}</p>,
     inventory: <p className={'ssc-pdp-stock ' + (maxQuantity ? '' : 'is-out')}>
       {config.inventory?.enabled && <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-current"/>}
@@ -175,6 +151,13 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
     </>,
     delivery: product.product_type === 'digital' && <p className="ssc-pdp-digital">Digital product · no shipping required</p>,
   };
+  const mainEntry = Object.entries(presentation?.productTemplate?.sections ?? {}).find(([, section]) => section.type === 'product-information');
+  const nodeIds = Object.fromEntries([
+    ...Object.entries(presentation?.productTemplate?.sections ?? {}),
+    ...Object.entries(mainEntry?.[1].blocks ?? {}),
+  ].map(([id, node]) => [node.type, id]));
+  const previewId = (type: string) => nodeIds[type] ?? type;
+
   function blockAttributes(id: Exclude<ProductInspectorTarget, 'layout'>) {
     const design = blockStyles?.[id];
     const style = design && {
@@ -191,8 +174,9 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
       marginInlineEnd: design.alignment === 'center' || design.alignment === 'start' ? 'auto' : undefined,
     } as CSSProperties;
     return {
-      'data-product-preview-block': inspecting ? id : undefined,
-      'data-product-selected': (inspecting && selectedProduct === id) || undefined,
+      'data-product-preview-block': inspecting ? previewId(id) : undefined,
+      'data-theme-movable': inspecting && id !== 'browse' && id !== 'gallery' || undefined,
+      'data-product-selected': (inspecting && selectedProduct === previewId(id)) || undefined,
       'data-product-styled': design ? id : undefined,
       'data-product-font': design?.fontSize !== undefined || undefined,
       'data-product-color': Boolean(design?.color) || undefined,
@@ -212,7 +196,7 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
         items: reviews.map(([title, body, author], index) => ({ id: String(index), title: title!, body: body!, rating: 5, author })),
       };
       return <ProductReviewSection key={block.id} reviews={reviewData} attributes={blockAttributes(block.id)}
-        toolbar={inspecting && <ProductBlockToolbar id={block.id}/>} style={config.reviews}
+        toolbar={inspecting && <ProductBlockToolbar id={block.id} nodeId={previewId(block.id)}/>} style={config.reviews}
         heading={appReviews ? undefined : ratings?.heading}
         form={appReviews && !preview && <ProductReviewForm slug={slug} handle={handle}/>}/>;
     }
@@ -221,7 +205,7 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
       const items = style?.body?.split('\n').filter(Boolean).slice(0, 4) ?? [];
       if (!items.length) return null;
       return <section key={block.id} className="ssc-product-panel ssc-product-card-section" {...blockAttributes(block.id)}>
-        {inspecting && <ProductBlockToolbar id={block.id}/>}
+        {inspecting && <ProductBlockToolbar id={block.id} nodeId={previewId(block.id)}/>}
         <h2>{style?.label || 'Product highlights'}</h2>
         <div className="ssc-product-template-cards" style={{ '--product-columns': style?.columns ?? 3 } as CSSProperties}>
           {items.map((line, index) => {
@@ -239,7 +223,7 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
       const items = block.id === 'recent' ? recentlyViewed : related?.slice(0, Math.max(4, Math.min(10, style?.count ?? 4)));
       if (!items?.length) return null;
       return <section key={block.id} className="ssc-product-panel ssc-product-card-section" {...blockAttributes(block.id)}>
-        {inspecting && <ProductBlockToolbar id={block.id}/>}
+        {inspecting && <ProductBlockToolbar id={block.id} nodeId={previewId(block.id)}/>}
         <h2>{style?.label || (block.id === 'recent' ? 'Recently viewed' : 'You may also like')}</h2>
         <ProductCards items={items} style={style} carousel={block.id === 'recent'}
           onAdd={block.id === 'recommendations' && style?.enabled ? id => bag.update(id, 1) : undefined}/>
@@ -251,10 +235,10 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
   return <div className="ssc-product-template">
     <div className="ssc-product-main"
       style={{ paddingTop: media?.paddingTop, paddingBottom: media?.paddingBottom }}
-      data-product-preview-block={inspecting ? 'layout' : undefined}
-      data-product-selected={(inspecting && selectedProduct === 'layout') || undefined}>
+      data-product-preview-block={inspecting ? mainEntry?.[0] ?? 'layout' : undefined}
+      data-product-selected={(inspecting && selectedProduct === (mainEntry?.[0] ?? 'layout')) || undefined}>
       {showBackLink && <div className="ssc-product-back-row" {...blockAttributes('browse')}>
-        {inspecting && <ProductBlockToolbar id="browse"/>}
+        {inspecting && <ProductBlockToolbar id="browse" nodeId={previewId('browse')}/>}
         <ProductBackLink base={base} collections={config.browse?.mode === 'collection'} preview={preview}/>
       </div>}
       <div className={'ssc-pdp ssc-pdp-' + theme}
@@ -275,7 +259,7 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
             if (empty || !Object.hasOwn(productInformationBlocks, block.id)) return null;
             const inline = inlineQuantity && (block.id === 'quantity' || block.id === 'purchase');
             return inspecting || blockStyles?.[block.id] || inline
-              ? <div key={block.id} {...blockAttributes(block.id)} data-product-inline={inline ? block.id : undefined}>{inspecting && <ProductBlockToolbar id={block.id}/>}
+              ? <div key={block.id} {...blockAttributes(block.id)} data-product-inline={inline ? block.id : undefined}>{inspecting && <ProductBlockToolbar id={block.id} nodeId={previewId(block.id)}/>}
                 {content}</div>
               : <Fragment key={block.id}>{content}</Fragment>;
           })}
