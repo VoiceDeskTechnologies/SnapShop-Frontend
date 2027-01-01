@@ -41,7 +41,7 @@ export function PageAppearanceFields({ value = {}, schemes = [], catalog, produc
         <option value="">Theme default</option><option value="standard">Standard</option><option value="editorial">Editorial</option><option value="compact">Compact</option><option value="3d">3D preview</option>
       </select></label>}
       <label className="block">Page introduction<textarea className={field} value={value.intro ?? ''} maxLength={500} rows={3} onChange={event => onChange({ ...value, intro: event.target.value })}/></label>
-      <button type="button" className="text-xs underline underline-offset-4" onClick={() => onChange({ productBlocks: value.productBlocks, productStyles: value.productStyles })}>Reset page design</button>
+      <button type="button" className="text-xs underline underline-offset-4" onClick={() => onChange({ productBlocks: value.productBlocks, productStyles: value.productStyles, productMedia: value.productMedia })}>Reset page design</button>
     </div>;
   return expanded ? fields : <details className="rounded-lg border border-[#e5e1de] bg-white p-3">
     <summary className="cursor-pointer text-sm font-semibold">Page design</summary>

@@ -17,7 +17,7 @@ interface BagContextValue {
   quantities: Quantities | null; products: BagProduct[]; currency: string; storeSlug: string;
   settings: StorefrontCartSettings; open: boolean; setOpen: (open: boolean) => void;
   previewViewport?: 'desktop' | 'tablet' | 'mobile';
-  update: (id: string, delta: number) => void; clear: () => void; message: string | null;
+  update: (id: string, delta: number, afterSave?: () => void) => void; clear: () => void; message: string | null;
 }
 
 const BagContext = createContext<BagContextValue | null>(null);
@@ -131,7 +131,7 @@ export function ShoppingBagProvider({ storeSlug, products, currency, settings = 
     try { window.localStorage.setItem(key, JSON.stringify(next)); window.dispatchEvent(new Event(eventName)); changedBeforeSync.current = true; syncServer(next); setMessage(null); return true; }
     catch { setMessage('Your browser could not save the shopping bag. Check your storage settings.'); setOpen(true); return false; }
   }
-  function update(id: string, delta: number) {
+  function update(id: string, delta: number, afterSave?: () => void) {
     if (!quantities) { setMessage('The saved bag is unavailable. Check browser storage settings or clear the bag.'); setOpen(true); return; }
     const product = products.find((item) => item.id === id);
     if (delta > 0 && (!product || product.priceCents === null || (product.available ?? 999) <= 0)) { setMessage('This product or variant is unavailable.'); setOpen(true); return; }
@@ -142,7 +142,8 @@ export function ShoppingBagProvider({ storeSlug, products, currency, settings = 
     if (write(next) && delta > 0) {
       const handle = product?.href.split('/products/')[1]?.split(/[?#]/)[0];
       if (serverCartEnabled) trackStorefrontEvent(storeSlug, 'add_to_cart', { productHandle: handle?.replace(/[^a-z0-9-]/g, '').slice(0, 120), quantity: amount });
-      if (settings.autoOpenAfterAdd) setOpen(true);
+      if (afterSave) void (pendingSync.current ?? Promise.resolve()).then(afterSave);
+      else if (settings.autoOpenAfterAdd) setOpen(true);
     }
   }
   function clear() { if (write({})) { try { sessionStorage.removeItem(cartNoteKey(storeSlug, Boolean(previewViewport))); } catch {} setOpen(false); } }

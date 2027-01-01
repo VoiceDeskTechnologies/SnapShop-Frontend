@@ -3,7 +3,7 @@
 import { useMenuDismiss } from '@/components/ui/dropdown';
 import { ProductTemplateEditor } from '@/components/products/product-template-editor';
 import { isPageLayoutKey, pageLayoutForPath, presentationKey, type PagePosition, type PagePresentation, type PagePresentations } from '@/lib/storefront-page-layout';
-import { isProductInspectorTarget, type ProductInspectorTarget } from '@/lib/product-template';
+import { isProductInspectorTarget, isProductBlockId, moveProductBlock, productTemplateBlocks, type ProductInspectorTarget } from '@/lib/product-template';
 import { ProductAppearanceFields } from './product-appearance-fields';
 import { PageAppearanceFields } from './page-appearance-fields';
 import { resolveCommerceSlot, type ThemeStudio, type ThemeConfiguration } from '@snapshop/theme-contract';
@@ -149,6 +149,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   const [inspectorEnabled, setInspectorEnabled] = useState(true);
   const [fullPreview, setFullPreview] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [productSample, setProductSample] = useState<{ template: string; id: string }>();
   const [previewPath, setPreviewPath] = useState<string | null>(null);
   const [pagePresentation, setPagePresentation] = useState(initialPagePresentation);
   const [previewQuery, setPreviewQuery] = useState<Record<string, string>>({});
@@ -558,7 +559,8 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     setToolsOpen(true);
   }
   const contextProduct = commerceSlot?.type === 'product' ? products.find(product => product.id === contextId) ?? products[0] : undefined;
-  const draftProductItem = previewPath?.startsWith('/products/') ? products.find(product => previewPath === `/products/${product.id}`) : undefined;
+  const draftProductItem = previewPath?.startsWith('/products/') ? products.find(product =>
+    productSample?.template === currentPageHandle ? productSample.id === product.id : previewPath === '/products/' + product.id) : undefined;
   const draftCollection = previewPath?.startsWith('/collections/') ? collections.find(collection => previewPath === `/collections/${collection.handle}`) : undefined;
   const previewProductId = previewPath ? draftProductItem?.merchantId : contextProduct?.merchantId;
   const [previewProduct, setPreviewProduct] = useState<{ id: string; detail: PreviewProductDetail | null }>();
@@ -614,7 +616,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     sections: previewPath ? withSharedSections([...beforePage, ...afterPage], sections) : sections,
     nativePageSplit: previewPath ? sections.filter(section => sectionZone(section) === 'header').length + beforePage.length : undefined,
     presentation: activePresentation,
-    draftPage: previewPath ? { path: previewPath, title: currentPageTitle, query: previewQuery } : undefined,
+    draftPage: previewPath ? { path: draftProductItem ? '/products/' + draftProductItem.id : previewPath, title: draftProductItem?.title ?? currentPageTitle, query: previewQuery } : undefined,
     draftProduct: draftProductItem ? (previewProductId ? (previewProduct?.id === previewProductId ? previewProduct.detail : undefined) : null) : null,
     merchantProductId: previewProductId,
     collectionProducts: draftCollection && !previewCollectionId ? [] : collectionPreview?.id === previewCollectionId ? collectionPreview?.handles : undefined,
@@ -680,6 +682,18 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     if (event.data.type === 'select-product' && inspectorEnabled && !fullPreview &&
         commerceSlot?.type === 'product' && activePresentationKey && isProductInspectorTarget(event.data.target)) {
       selectProduct(event.data.target);
+    }
+    if (event.data.type === 'product-block-action' && inspectorEnabled && !fullPreview &&
+        commerceSlot?.type === 'product' && activePresentationKey && isProductBlockId(event.data.id)) {
+      const blocks = productTemplateBlocks(activePresentation?.productBlocks);
+      const id = event.data.id;
+      const action = event.data.action;
+      const next = action === 'move' && isProductBlockId(event.data.to) && typeof event.data.after === 'boolean'
+        ? moveProductBlock(blocks, id, event.data.to, event.data.after)
+        : action === 'hide' || action === 'remove'
+          ? blocks.map(block => block.id === id ? { ...block, ...(action === 'hide' ? { enabled: false } : { removed: true }) } : block)
+          : blocks;
+      if (next !== blocks) changePagePresentation(activePresentationKey, { ...activePresentation, productBlocks: next });
     }
     if (event.data.type === 'select' && inspectorEnabled && !fullPreview) {
       const section = sections.find(item => item.id === event.data.id);
@@ -831,7 +845,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   }
   const settingLabelOverrides = new Map((selected ? propertyFields[selected.type] ?? [] : []).map((field) => [field.key, field]));
   const productProperties = selectedProduct && activePresentationKey && commerceSlot?.type === 'product' && (
-    <ProductAppearanceFields target={selectedProduct} value={activePresentation} schemes={appearance.colorSchemes}
+    <ProductAppearanceFields target={selectedProduct} value={activePresentation} schemes={appearance.colorSchemes} sources={storefrontMetafieldSources(studio)} products={resources.product ?? []}
       onChange={value => changePagePresentation(activePresentationKey, value)} onClose={() => setSelectedProduct(undefined)}/>
   );
   const propertyPanel = productProperties || (selected && element && editableElements(selected.type).includes(element)
@@ -948,6 +962,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     {(['header', 'template', 'footer'] as const).filter(zone => !checkoutPage || zone === 'template').map(zone => <section key={zone} className="space-y-2">
       <h3 className="text-xs font-semibold text-[#595653]">{zone === 'header' ? 'Header' : zone === 'footer' ? 'Footer' : 'Template'}</h3>
       {zone === 'template' && editingAfterPage && otherPageSections('before', beforePage)}
+      {zone === 'template' && productLayout}
       <ol className="space-y-1.5">{sections.map((section, index) => {
       if (sectionZone(section) !== zone) return null;
       const title = storefrontSectionCatalog.find((item) => item.type === section.type)?.name ?? section.type;
@@ -978,7 +993,12 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
           </li>)}
         </ol>}
       </li>;
-    })}</ol>{zone === 'template' && !editingAfterPage && previewPath && otherPageSections('after', afterPage)}</section>)}
+    })}</ol>{zone === 'template' && !editingAfterPage && previewPath && otherPageSections('after', afterPage)}
+      {zone === 'template' && productLayout && <button type="button" className="w-full rounded-md border border-[#e7e3e0] bg-white py-2 text-xs font-semibold" onClick={() => {
+        selectPagePosition('after');
+        setPanel('add');
+      }}>+ Add section below product</button>}
+    </section>)}
   </div>;
 
   const showProperties = panel === 'sections' && Boolean(selected || productProperties);
@@ -1047,7 +1067,6 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
           <PageAppearanceFields key={activePresentationKey} value={activePresentation} schemes={appearance.colorSchemes} product={commerceSlot?.type === 'product'}
             catalog={Boolean(previewPath && /^\/(products$|collections\/|search$)/.test(previewPath)) || commerceSlot?.type === 'collection'}
             onChange={value => changePagePresentation(activePresentationKey, value)}/>
-          {productLayout}
         </div>}
         {panel === 'sections' && <>
           <div className={showProperties ? 'hidden xl:block' : undefined}>{sectionTree}</div>
@@ -1118,7 +1137,11 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
         {panel === 'settings' && <div className="space-y-2">{[['', 'Store details'], ['brand', 'Brand'], ['domains', 'Domains'], ['policies', 'Policies'], ['locations', 'Locations']].map(([slug, label]) => <Link key={label} href={slug ? `/settings/${slug}` : '/settings'} className="block rounded-lg border border-[#e5e1de] bg-white px-3 py-2.5 text-sm font-medium">{label}</Link>)}</div>}
       </aside>
       {paidWidgetPrompt && <div className="fixed inset-0 z-[130] grid place-items-center bg-[#201713]/45 p-4 backdrop-blur-[3px]" role="presentation" onClick={() => setPaidWidgetPrompt(false)}><section role="dialog" aria-modal="true" aria-labelledby="ratings-plan-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-md rounded-2xl border border-white bg-white p-6 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-[#a94a2e]">Paid plan feature</p><h2 id="ratings-plan-title" className="mt-2 text-xl font-semibold">Add product ratings</h2></div><button type="button" aria-label="Close" onClick={() => setPaidWidgetPrompt(false)} className="rounded-full p-2 text-gray-500 hover:bg-gray-100"><X size={17}/></button></div><p className="mt-3 text-sm leading-6 text-gray-600">The product ratings widget is available on a paid plan. Once enabled, you can edit the rating, review count, and customer review text for product pages.</p><Link href="/billing-plan" className="mt-5 flex justify-center rounded-lg bg-[#FFA07A] px-4 py-3 text-sm font-semibold text-[#3b251d] hover:bg-[#f28d68]">View paid plans</Link><button type="button" onClick={() => setPaidWidgetPrompt(false)} className="mt-2 w-full rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">Got it</button></section></div>}
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#e9e7e5] p-3 md:p-4"><div className="mb-2 flex items-center justify-between px-1 text-xs text-[#66696d]"><span role="status" className="inline-flex min-w-0 items-center gap-1.5"><span className={`size-1.5 rounded-full ${saved ? 'bg-emerald-500' : 'bg-amber-500'}`} />{notice || (saved ? `Draft v${editorVersion} saved` : 'Previewing unsaved changes')}</span><span className="hidden sm:inline">{viewport[0]!.toUpperCase() + viewport.slice(1)} preview</span></div>{currentPageHandle?.startsWith('article:') && blogArticles.length > 0 && !previewPath && <label className="mb-2 flex items-center gap-2 rounded border border-gray-200 bg-white px-2 text-xs">Preview article<select className="p-2" value={articlePreview?.handle ?? ''} onChange={event => setContextId(event.target.value)}>{blogArticles.map(page => <option key={page.handle} value={page.handle}>{page.title}</option>)}</select></label>}{commerceSlot && !previewPath && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs">
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#e9e7e5] p-3 md:p-4"><div className="mb-2 flex items-center justify-between px-1 text-xs text-[#66696d]"><span role="status" className="inline-flex min-w-0 items-center gap-1.5"><span className={`size-1.5 rounded-full ${saved ? 'bg-emerald-500' : 'bg-amber-500'}`} />{notice || (saved ? `Draft v${editorVersion} saved` : 'Previewing unsaved changes')}</span><span className="hidden sm:inline">{viewport[0]!.toUpperCase() + viewport.slice(1)} preview</span></div>{commerceSlot?.type === 'product' && previewPath && currentPageHandle && <label className="mb-2 flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs">Preview product
+        <select className="max-w-52 rounded border border-gray-200 bg-white p-1" value={draftProductItem?.id ?? ''} onChange={event => setProductSample({ template: currentPageHandle, id: event.target.value })}>
+          {products.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+        </select>
+      </label>}{currentPageHandle?.startsWith('article:') && blogArticles.length > 0 && !previewPath && <label className="mb-2 flex items-center gap-2 rounded border border-gray-200 bg-white px-2 text-xs">Preview article<select className="p-2" value={articlePreview?.handle ?? ''} onChange={event => setContextId(event.target.value)}>{blogArticles.map(page => <option key={page.handle} value={page.handle}>{page.title}</option>)}</select></label>}{commerceSlot && !previewPath && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs">
         {(commerceSlot.type === 'product' || commerceSlot.type === 'collection') && <label className="flex items-center gap-2">Preview with
           <select className="max-w-52 rounded border border-gray-200 bg-white p-1" value={contextProduct?.id ?? contextCollection?.handle ?? ''} onChange={event => setContextId(event.target.value)}>
             {(commerceSlot.type === 'product' ? resources.product : resources.collection)?.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}

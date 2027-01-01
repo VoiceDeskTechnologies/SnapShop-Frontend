@@ -1036,8 +1036,8 @@ export async function getThemePreviewProduct(productId: string) {
       model_url: result.data.assets?.find(asset => asset.asset_type === 'model')?.preview_url,
       price_cents: variants[0]?.price_cents ?? null,
       image_id: images[0]?.id ?? null, image_alt: images[0]?.alt ?? null,
-      variants: variants.map(({ id, title, sku, price_cents, compare_at_price_cents, options, quantity, image_id, image_alt }) => ({
-        id, title, sku, price_cents, compare_at_price_cents, options, available: product_type === 'digital' ? 999 : Number(quantity), image_id, image_alt,
+      variants: variants.map(({ id, title, sku, barcode, price_cents, compare_at_price_cents, options, quantity, image_id, image_alt }) => ({
+        id, title, sku, barcode, price_cents, compare_at_price_cents, options, available: product_type === 'digital' ? 999 : Number(quantity), image_id, image_alt,
       })),
     },
   } satisfies Detail;

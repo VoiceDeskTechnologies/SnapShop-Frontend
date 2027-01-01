@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ComponentProps, type DragEvent } from 'react';
 import { WishlistLauncher } from '@/components/storefront/storefront-wishlist';
 import { PagePresentationFrame } from '@/components/storefront/page-presentation';
-import { isProductInspectorTarget, type ProductInspectorTarget } from '@/lib/product-template';
+import { isProductInspectorTarget, isProductBlockId, productBlockDragType, type ProductInspectorTarget } from '@/lib/product-template';
 import type { PagePresentation } from '@/lib/storefront-page-layout';
 import { StorefrontCanvas } from '@/components/storefront/storefront-canvas';
 import { CartPageView, ShoppingBagProvider } from '@/components/theme-demo/shopping-bag';
@@ -80,6 +80,17 @@ export function ThemePreview() {
   }
 
   function dragOver(event: DragEvent<HTMLDivElement>) {
+    if (state?.interactive && event.dataTransfer.types.includes(productBlockDragType)) {
+      const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-product-preview-block]') : null;
+      if (!target || !isProductBlockId(target.dataset.productPreviewBlock)) { clearMarker(); return; }
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      clearMarker();
+      const bounds = target.getBoundingClientRect();
+      target.dataset.insert = event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
+      marker.current = target;
+      return;
+    }
     if (!event.dataTransfer.types.includes(designDragType)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
@@ -115,7 +126,9 @@ export function ThemePreview() {
       if (isProductInspectorTarget(target)) {
         event.preventDefault();
         event.stopPropagation();
-        send('select-product', { target });
+        const action = event.target.closest<HTMLElement>('[data-product-action]')?.dataset.productAction;
+        if (action) send('product-block-action', { id: target, action });
+        else send('select-product', { target });
         return;
       }
     }
@@ -142,6 +155,16 @@ export function ThemePreview() {
   }} onDragOver={dragOver} onDragLeave={event => {
     if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) clearMarker();
   }} onDrop={event => {
+    const block = event.dataTransfer.getData(productBlockDragType);
+    if (block) {
+      const target = marker.current;
+      clearMarker();
+      if (!canvas.interactive || !isProductBlockId(block) || !isProductBlockId(target?.dataset.productPreviewBlock)) return;
+      event.preventDefault();
+      const bounds = target!.getBoundingClientRect();
+      send('product-block-action', { action: 'move', id: block, to: target!.dataset.productPreviewBlock, after: event.clientY >= bounds.top + bounds.height / 2 });
+      return;
+    }
     const id = event.dataTransfer.getData(designDragType);
     const target = marker.current;
     const position = target ? Number(target.dataset.slot) + Number(target.dataset.insert === 'after') : canvas.sections.length;
@@ -164,7 +187,7 @@ export function ThemePreview() {
       </> : commerce ? <>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(0, splitAt)} onSelect={onSelect}/>
         <PagePresentationFrame value={presentation} appearance={canvas.appearance}>{commerce.type === 'cart' ? <CartPageView/> : commerce.type === 'product' && detail
-          ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} reviews={detail.reviews} blocks={presentation?.productBlocks} blockStyles={presentation?.productStyles} inspecting={canvas.interactive} selectedProduct={selectedProduct} related={canvas.products.filter(item => item.id !== detail.handle).slice(0, 4)} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'} translations={canvas.translations} locale={canvas.locale} imageBase={merchantProductId ? `/products/${encodeURIComponent(merchantProductId)}/images` : undefined}/></div>
+          ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} reviews={detail.reviews} blocks={presentation?.productBlocks} blockStyles={presentation?.productStyles} media={presentation?.productMedia} sourceValues={canvas.sourceValues} wishlistAvailable={wishlistEmbed} preview inspecting={canvas.interactive} selectedProduct={selectedProduct} related={canvas.products.filter(item => item.id !== detail.handle).map(item => ({ ...item, cartId: item.variants?.length === 1 && item.variants[0]!.available > 0 ? item.id + '::' + item.variants[0]!.id : undefined }))} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'} translations={canvas.translations} locale={canvas.locale} imageBase={merchantProductId ? `/products/${encodeURIComponent(merchantProductId)}/images` : undefined}/></div>
           : <div className="border-y border-gray-200 bg-white p-6"><h1 className="text-2xl font-semibold">{commerce.contextName ?? (commerce.type === 'collection' ? 'Collection' : 'Product')}</h1>
             {commerce.type === 'product' && commerce.contextName && <p className="mt-2 text-sm text-gray-600">{commerce.product === null ? 'Product details are unavailable.' : 'Loading product details...'}</p>}
           </div>}</PagePresentationFrame>

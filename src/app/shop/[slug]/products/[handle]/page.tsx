@@ -1,3 +1,4 @@
+import { storefrontMetafieldValues } from '@/lib/theme-studio';
 import { formatMoney } from '@/lib/format';
 import type { ProductReviews } from '@/lib/product-template';
 import { PagePresentationFrame } from '@/components/storefront/page-presentation';
@@ -53,9 +54,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     ? await fetch(`${apiUrl}/public/stores/${encodeURIComponent(slug)}/products/${encodeURIComponent(handle)}/reviews`, { cache: 'no-store' }).catch(() => null)
     : null;
   const reviews = reviewResponse?.ok ? (await reviewResponse.json() as { reviews: ProductReviews | null }).reviews : null;
-  const related = store.products.filter(item => item.id !== product.id).slice(0, 4).map(item => {
+  const related = store.products.filter(item => item.id !== product.id).map(item => {
     const href = base + '/products/' + encodeURIComponent(item.handle);
-    return { title: item.title, href, image: item.image_id ? href + '/image/' + encodeURIComponent(item.image_id) : undefined,
+    const variant = item.variants?.length === 1 ? item.variants[0] : undefined;
+    const cartId = variant && variant.available > 0 ? item.handle + '::' + variant.id : undefined;
+    return { title: item.title, href, cartId, image: item.image_id ? href + '/image/' + encodeURIComponent(item.image_id) : undefined,
       price: item.price_cents === null ? 'Price unavailable' : formatMoney(Number(item.price_cents), store.currency.trim()) };
   });
   return <ShoppingBagProvider storeSlug={slug} products={cartProducts} currency={store.currency.trim()} settings={{ ...defaultStorefrontCartSettings, ...store.theme.cartSettings }} themeClass={storefrontThemeClass(theme)}>
@@ -64,7 +67,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     <PagePresentationFrame value={presentation} appearance={store.theme.appearance}>
       <main className={`ssc-product-detail ssc-product-detail-${theme} min-h-screen bg-white`}>
       <div className="ssc-pdp-wrap"><ProductDetailClient translations={store.theme.themeStudio?.translations} slug={slug} handle={handle} currency={store.currency.trim()} theme={theme}
-        blocks={presentation?.productBlocks} blockStyles={presentation?.productStyles} reviews={reviews} related={related}
+        blocks={presentation?.productBlocks} blockStyles={presentation?.productStyles} media={presentation?.productMedia} wishlistAvailable={store.theme.wishlistAvailable} sourceValues={storefrontMetafieldValues(store.theme.themeStudio, { product: handle })} reviews={reviews} related={related}
         product={{ title: product.title, description: product.description, vendor: product.vendor, product_type: product.product_type, price_cents: product.price_cents, image_id: product.image_id, image_alt: product.image_alt, images: product.images ?? [], video_url: product.video_asset_id ? `/api/storefront/${encodeURIComponent(slug)}/products/${encodeURIComponent(handle)}/assets/${encodeURIComponent(product.video_asset_id)}` : typeof product.seo?.videoUrl === 'string' ? product.seo.videoUrl : null, model_url: product.model_asset_id ? `/api/storefront/${encodeURIComponent(slug)}/products/${encodeURIComponent(handle)}/assets/${encodeURIComponent(product.model_asset_id)}` : typeof product.seo?.modelUrl === 'string' ? product.seo.modelUrl : null, tags: product.tags ?? [], variants: product.variants ?? [] }} ratings={ratingsSection ? { rating: String(ratingsSection.settings.rating ?? '4.9'), reviewCount: Number(ratingsSection.settings.reviewCount ?? 0), heading: String(ratingsSection.settings.heading ?? 'Product reviews'), items: String(ratingsSection.settings.items ?? '') } : undefined} /></div>
       </main>
     </PagePresentationFrame>

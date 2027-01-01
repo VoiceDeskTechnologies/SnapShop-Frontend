@@ -2,14 +2,18 @@ import { X } from 'lucide-react';
 import { productInspectorLabels, type ProductBlockStyle, type ProductInspectorTarget } from '@/lib/product-template';
 import type { StorefrontColorScheme } from '@/lib/hyperion';
 import type { PagePresentation } from '@/lib/storefront-page-layout';
+import type { ThemeSource } from '@/lib/theme-sources';
+import { ProductContentFields, ProductMediaFields } from './product-content-fields';
 import { PageAppearanceFields } from './page-appearance-fields';
 
 const field = 'mt-1 block w-full rounded-md border border-[#e5e1de] bg-white px-2 py-2 text-sm';
 
-export function ProductAppearanceFields({ target, value = {}, schemes, onChange, onClose }: {
+export function ProductAppearanceFields({ target, value = {}, schemes, sources, products, onChange, onClose }: {
   target: ProductInspectorTarget;
   value?: PagePresentation;
   schemes?: StorefrontColorScheme[];
+  sources: ThemeSource[];
+  products: { value: string; label: string }[];
   onChange: (value: PagePresentation) => void;
   onClose: () => void;
 }) {
@@ -46,7 +50,11 @@ export function ProductAppearanceFields({ target, value = {}, schemes, onChange,
       <div><p className="text-stone-500">Product template</p><h2 className="mt-1 text-base font-semibold">{productInspectorLabels[target]}</h2></div>
       <button type="button" className="rounded-md p-1 hover:bg-stone-100" aria-label="Back to sections" onClick={onClose}><X size={17}/></button>
     </div>
-    {target === 'layout' ? <PageAppearanceFields value={value} schemes={schemes} catalog={false} product expanded onChange={onChange}/> : <>
+    {target === 'layout' ? <>
+      <ProductMediaFields value={value.productMedia} change={productMedia => onChange({ ...value, productMedia })}/>
+      <PageAppearanceFields value={value} schemes={schemes} catalog={false} product expanded onChange={onChange}/>
+    </> : <>
+      <ProductContentFields target={target} value={style} sources={sources} products={products} change={changeStyle}/>
       {gallery ? <>
         <label className="block">Image shape<select className={field} value={style.imageRatio ?? ''} onChange={event => changeStyle({ imageRatio: (event.target.value || undefined) as ProductBlockStyle['imageRatio'] })}>
           <option value="">Theme default</option><option value="square">Square</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option>
