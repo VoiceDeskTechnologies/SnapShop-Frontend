@@ -55,17 +55,18 @@ export async function setStorePayPalEnabled(data: FormData) {
 
 export async function setSnapPaymentsEnabled(data: FormData) {
   const enabled = z.enum(['true', 'false']).safeParse(data.get('enabled'));
-  if (!enabled.success) redirect('/settings/payments?snapError=invalid_value');
+  if (!enabled.success) redirect('/settings/payments/kwikpay?snapError=invalid_value');
   const { store } = await getContext();
   const current = await api<{ values: Record<string, unknown> }>(`/stores/${encodeURIComponent(store.id)}/settings/payments`);
-  if (!current.ok) redirect(`/settings/payments?snapError=${encodeURIComponent(current.error)}`);
+  if (!current.ok) redirect(`/settings/payments/kwikpay?snapError=${encodeURIComponent(current.error)}`);
   const values = { ...current.data.values, payment_snap_enabled: enabled.data === 'true' };
   const saved = await api(`/stores/${encodeURIComponent(store.id)}/settings/payments`, { method: 'PUT', body: { values } });
-  if (!saved.ok) redirect(`/settings/payments?snapError=${encodeURIComponent(saved.error)}`);
+  if (!saved.ok) redirect(`/settings/payments/kwikpay?snapError=${encodeURIComponent(saved.error)}`);
   revalidatePath('/settings/payments');
+  revalidatePath('/settings/payments/kwikpay');
   revalidatePath('/payouts');
   revalidatePath('/dashboard');
-  redirect('/settings/payments?snapSaved=1');
+  redirect('/settings/payments/kwikpay?snapSaved=1');
 }
 
 export async function connectStoreStripe() {

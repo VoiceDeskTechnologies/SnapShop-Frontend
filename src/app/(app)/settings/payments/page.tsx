@@ -1,68 +1,99 @@
 import Link from 'next/link';
+import { ArrowUpRight, Building2, ChevronRight, ShieldCheck } from 'lucide-react';
 import { KwikPagesLogo } from '@/components/brand/kwikpages-logo';
-import { ArrowRight, BadgeCheck, Building2, Check, ChevronRight, CircleHelp, CreditCard, LockKeyhole, Settings2, ShieldCheck, WalletCards } from 'lucide-react';
 import { api } from '@/lib/api';
 import { getContext } from '@/lib/session';
-import { Badge, Card, ErrorState, PageHeader } from '@/components/ui/ui';
-import { connectStorePayPal, connectStoreStripe, setSnapPaymentsEnabled, setStorePayPalEnabled, setStoreStripeEnabled } from '@/app/actions';
+import { Button, Card, ErrorState, PageHeader } from '@/components/ui/ui';
+import { connectStorePayPal, connectStoreStripe, setStorePayPalEnabled, setStoreStripeEnabled } from '@/app/actions';
 import { ManualPaymentSettings } from '@/components/settings/manual-payment-settings';
+import { PaymentProviders } from '@/components/settings/payment-providers';
 import type { ManualPaymentMethod } from '@/lib/manual-payment-banks';
 import { PlanRequiredDialog } from '@/components/billing/plan-required-dialog';
 
-interface PayPalAccount { connected: boolean; enabled: boolean; merchantId: string | null; merchantEmail: string | null; status: string; platformReady: boolean }
-interface StripeAccount { configured: boolean; connected: boolean; accountId: string | null; ready: boolean; enabled: boolean; detailsSubmitted: boolean; chargesEnabled: boolean; payoutsEnabled: boolean; publishableKey: string | null }
+interface PayPalAccount { connected: boolean; enabled: boolean; merchantEmail: string | null; status: string; platformReady: boolean }
+interface StripeAccount { configured: boolean; connected: boolean; accountId: string | null; ready: boolean; enabled: boolean; detailsSubmitted: boolean; chargesEnabled: boolean; payoutsEnabled: boolean }
 
-function KwikPayMark() { return <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#fff0e9]" aria-hidden="true"><KwikPagesLogo showWordmark={false} /></span>; }
-function ProviderStatus({ active, label }: { active: boolean; label: string }) { return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${active ? 'bg-emerald-50 text-emerald-800' : 'bg-gray-100 text-gray-600'}`}><span className={`size-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-gray-400'}`}/>{label}</span> }
+const markClass = 'grid size-8 shrink-0 place-items-center rounded-lg';
+const buttonClass = 'whitespace-nowrap px-2.5 text-xs sm:px-3 sm:text-sm';
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ store }, query] = await Promise.all([getContext(), searchParams]);
+  const storePath = '/stores/' + encodeURIComponent(store.id);
   const [paypal, stripe, paymentSettings, billingAccess] = await Promise.all([
-    api<PayPalAccount>(`/stores/${encodeURIComponent(store.id)}/paypal`),
-    api<StripeAccount>(`/stores/${encodeURIComponent(store.id)}/stripe`),
-    api<{ values: Record<string, unknown> }>(`/stores/${encodeURIComponent(store.id)}/settings/payments`),
-    api<{ hasPaidPlan: boolean }>(`/stores/${encodeURIComponent(store.id)}/billing/access`),
+    api<PayPalAccount>(storePath + '/paypal'),
+    api<StripeAccount>(storePath + '/stripe'),
+    api<{ values: Record<string, unknown> }>(storePath + '/settings/payments'),
+    api<{ hasPaidPlan: boolean }>(storePath + '/billing/access'),
   ]);
   const paymentMethodsNeedPlan = !billingAccess.ok || !billingAccess.data.hasPaidPlan;
   const configuredManualMethods = paymentSettings.ok && Array.isArray(paymentSettings.data.values.manualPaymentMethods)
     ? paymentSettings.data.values.manualPaymentMethods as ManualPaymentMethod[] : [];
-  const snapEnabled = paymentSettings.ok && (paymentSettings.data.values.payment_snap_enabled === true || paymentSettings.data.values.payment_snap_enabled === 'true');
-  return <div className="space-y-6">
-    <PlanRequiredDialog open={query.planRequired === '1'} />
-    <PageHeader title="Payments" description="Choose how customers pay at checkout and manage where your store receives its funds." actions={<Badge value={stripe.ok && stripe.data.enabled || paypal.ok && paypal.data.connected && paypal.data.enabled ? 'active' : 'setup required'}/>}/>
-    {(typeof query.paypalError === 'string' || typeof query.stripeError === 'string') && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Payment setup could not be completed ({String(query.stripeError ?? query.paypalError)}). Review the integration settings and try again.</p>}
-    {(typeof query.snapError === 'string') && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">KwikPay settings could not be saved ({query.snapError}).</p>}
-    {query.snapSaved && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">KwikPay preference saved. The finance section is {snapEnabled ? 'now visible' : 'hidden'} for this store.</p>}
-    {(query.paypalSaved || query.stripeSaved) && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Checkout payment settings saved.</p>}
-    {query.stripe === 'return' && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">Stripe returned you to KwikPages. Account requirements are refreshed below.</p>}
+  const workspaceValue = paymentSettings.ok ? paymentSettings.data.values.payment_snap_enabled : undefined;
+  const workspaceEnabled = workspaceValue === true || workspaceValue === 'true';
+  const stripeAccount = stripe.ok ? stripe.data : undefined;
+  const paypalAccount = paypal.ok ? paypal.data : undefined;
+  const stripeCanToggle = Boolean(stripeAccount?.connected && (stripeAccount.ready || stripeAccount.enabled));
+  const stripeStatus = !stripeAccount ? 'Status unavailable' : stripeAccount.enabled ? 'At checkout' : stripeAccount.ready ? 'Connected' : stripeAccount.connected ? 'Setup incomplete' : 'Disconnected';
+  const paypalStatus = !paypalAccount ? 'Status unavailable' : paypalAccount.connected ? (paypalAccount.enabled ? 'At checkout' : 'Connected') : paypalAccount.status === 'pending' ? 'Setup incomplete' : 'Disconnected';
 
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
-      <div className="space-y-5">
-        <Card className="overflow-hidden !p-0"><div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 px-5 py-4 sm:px-6"><div><h2 className="font-semibold">Payment providers</h2><p className="mt-1 text-sm text-gray-500">Connect a provider to accept payments through your storefront.</p></div><span className="inline-flex items-center gap-2 text-xs text-gray-500"><LockKeyhole className="size-3.5"/>Secure account connection</span></div>
-          <div className="divide-y divide-gray-100">
-            <section className="p-5 sm:p-6"><div className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2 sm:flex"><div className="row-span-2"><KwikPayMark/></div><div className="min-w-0 sm:flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-base font-semibold">KwikPay</h3><span className="rounded-full bg-[#fff0eb] px-2.5 py-1 text-[11px] font-semibold text-[#b84d32]">Built for KwikPages</span></div><p className="mt-1.5 max-w-2xl text-sm leading-6 text-gray-600">A native debit and credit card experience for your checkout. The payment service interface is prepared; connect your chosen card processor when its credentials and merchant onboarding are available.</p></div><div className="col-start-2 sm:ml-auto"><ProviderStatus active={false} label="Processor setup needed"/></div></div>
-              <div className="mt-4 ml-0 rounded-xl border border-dashed border-[#f2c7b9] bg-[#fff9f6] p-4 sm:ml-16"><div className="flex gap-3"><CircleHelp className="mt-0.5 size-4 shrink-0 text-[#c5694d]"/><div><p className="text-sm font-semibold text-gray-800">Card acceptance is not active yet</p><p className="mt-1 text-xs leading-5 text-gray-600">KwikPay will become available when a processor is selected and its server credentials, webhook signing secret, and merchant onboarding are configured. Enabling the workspace below does not enable card acceptance or move funds.</p></div></div></div>
-              <div className="mt-4 ml-0 sm:ml-16"><form action={setSnapPaymentsEnabled} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 p-4"><div><p className="text-sm font-semibold text-gray-900">{snapEnabled ? 'KwikPay workspace enabled' : 'Enable KwikPay'}</p><p className="mt-1 max-w-xl text-xs leading-5 text-gray-500">{snapEnabled ? 'Payouts and Finance is visible for this store. Payouts remain unavailable until an approved processor is connected.' : 'Enables the KwikPay finance workspace for this store. It does not activate card processing.'}</p></div><input type="hidden" name="enabled" value={snapEnabled ? 'false' : 'true'}/><button className={`rounded-lg px-4 py-2.5 text-sm font-semibold ${snapEnabled ? 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50' : 'bg-[#FFA07A] text-[#32211b] hover:bg-[#f28d68]'}`}>{snapEnabled ? 'Disable KwikPay' : 'Enable KwikPay'}</button></form>{snapEnabled && <Link href="/payouts" className="mt-3 inline-flex text-sm font-semibold text-brand-700 hover:underline">Open Payouts &amp; Finance <ChevronRight className="ml-1 size-4"/></Link>}</div>
-            </section>
-            <section className="p-5 sm:p-6"><div className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2 sm:flex"><span className="row-span-2 grid size-12 shrink-0 place-items-center rounded-xl border border-gray-100 bg-white shadow-sm"><svg viewBox="0 0 32 32" className="size-8" aria-label="Stripe"><path fill="#635BFF" d="M15.5 12.2c0-1.1.9-1.5 2.4-1.5 2.2 0 5 .7 7.2 1.9V5.8a18.5 18.5 0 0 0-7.2-1.4c-5.9 0-9.8 3.1-9.8 8.3 0 8.1 11.1 6.8 11.1 10.3 0 1.4-1.2 1.8-2.8 1.8-2.4 0-5.5-1-7.9-2.4v6.9a19 19 0 0 0 7.9 1.8c6.1 0 10.2-3 10.2-8.3 0-8.7-11.1-7.1-11.1-10.6Z"/></svg></span><div className="min-w-0 sm:flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-base font-semibold">Stripe</h3><span className="rounded-full bg-[#f1efff] px-2.5 py-1 text-[11px] font-semibold text-[#5147bd]">Connect</span></div><p className="mt-1.5 text-sm leading-6 text-gray-600">Connect your Stripe account to accept debit and credit cards. Customers enter card details in Stripe’s secure payment form; funds are processed for your connected account.</p></div><div className="col-start-2 sm:ml-auto"><ProviderStatus active={stripe.ok && stripe.data.ready && stripe.data.enabled} label={stripe.ok && stripe.data.enabled ? 'Enabled' : stripe.ok && stripe.data.connected ? 'Finish setup' : 'Not connected'}/></div></div>
-              {!stripe.ok ? <div className="mt-4 ml-0 sm:ml-16"><ErrorState message="Stripe account status could not be loaded."/></div> : <div className="mt-4 ml-0 rounded-xl border border-gray-200 bg-gray-50/70 p-4 sm:ml-16">
-                {stripe.data.connected ? <><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wide text-gray-500">Connected account</p><p className="mt-1 font-semibold">{stripe.data.accountId}</p><p className="mt-1 text-xs text-gray-500">{stripe.data.detailsSubmitted ? 'Business details submitted' : 'Business details still required'} · {stripe.data.chargesEnabled ? 'Card payments enabled' : 'Card payments not enabled yet'} · {stripe.data.payoutsEnabled ? 'Payouts enabled' : 'Payout setup incomplete'}</p></div><ProviderStatus active={stripe.data.ready} label={stripe.data.ready ? 'Ready' : 'Needs information'}/></div>
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4"><div><p className="text-sm font-semibold">Show Stripe at checkout</p><p className="mt-1 text-xs text-gray-500">Customers can pay by card through your connected account.</p></div><form action={setStoreStripeEnabled}><input type="hidden" name="enabled" value={stripe.data.enabled ? 'false' : 'true'}/><button disabled={!stripe.data.ready && !stripe.data.enabled} className={`rounded-lg px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${stripe.data.enabled ? 'border border-gray-300 bg-white text-gray-700' : 'bg-[#df7257] text-white hover:bg-[#ca654d]'}`}>{stripe.data.enabled ? 'Disable Stripe' : 'Enable Stripe checkout'}</button></form></div>
-                  {!stripe.data.ready && <form action={connectStoreStripe} className="mt-3"><button className="text-sm font-semibold text-[#a84a32] hover:underline">Continue Stripe onboarding <ArrowRight className="ml-1 inline size-4"/></button></form>}</> : <><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold">{stripe.data.configured ? 'Ready to connect your Stripe account' : 'Stripe platform connection needs setup'}</p><p className="mt-1 max-w-xl text-xs leading-5 text-gray-600">{stripe.data.configured ? 'Stripe will guide you through account creation or connection. KwikPages stores the connected account reference, not your Stripe password or card details.' : 'Add STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY to the API environment to enable secure Stripe Connect onboarding.'}</p></div><form action={connectStoreStripe}><button disabled={!stripe.data.configured && !paymentMethodsNeedPlan} className="rounded-lg bg-[#635bff] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5147df] disabled:cursor-not-allowed disabled:opacity-50">Connect Stripe <ArrowRight className="ml-1 inline size-4"/></button></form></div></>}
-              </div>}
-            </section>
-            <section className="p-5 sm:p-6"><div className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2 sm:flex"><span className="row-span-2 grid size-12 shrink-0 place-items-center rounded-xl bg-[#eaf5ff] text-[#0875c9]"><svg viewBox="0 0 24 24" className="size-7" fill="#0875c9" aria-label="PayPal"><path d="M7.2 2.5h7.4c4.2 0 6.4 2.1 5.7 6.3-.7 4.4-3.1 6.6-7.3 6.6h-2.3l-1.2 5.6H4.8L7.2 2.5Zm4.5 9.4h1.5c1.5 0 2.3-.8 2.6-2.7.3-1.7-.4-2.5-1.8-2.5h-1.4l-.9 5.2Z"/></svg></span><div className="min-w-0 sm:flex-1"><h3 className="text-base font-semibold">PayPal</h3><p className="mt-1.5 text-sm leading-6 text-gray-600">Offer PayPal checkout alongside card payments.</p></div><div className="col-start-2 sm:ml-auto"><ProviderStatus active={paypal.ok && paypal.data.connected && paypal.data.enabled} label={paypal.ok && paypal.data.connected ? (paypal.data.enabled ? 'Enabled' : 'Connected') : 'Not connected'}/></div></div>
-              {!paypal.ok ? <div className="mt-4 ml-0 sm:ml-16"><ErrorState message="PayPal account status could not be loaded."/></div> : <div className="mt-4 ml-0 rounded-xl border border-gray-200 bg-gray-50/70 p-4 sm:ml-16">{paypal.data.connected ? <><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wide text-gray-500">Connected PayPal account</p><p className="mt-1 font-semibold">{paypal.data.merchantEmail ?? 'PayPal merchant account'}</p></div><ProviderStatus active label="Ready to receive"/></div><form action={setStorePayPalEnabled} className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4"><div><p className="text-sm font-semibold">Show PayPal at checkout</p><p className="mt-1 text-xs text-gray-500">You can offer PayPal and Stripe together.</p></div><input type="hidden" name="enabled" value={paypal.data.enabled ? 'false' : 'true'}/><button className={`rounded-lg px-4 py-2.5 text-sm font-semibold ${paypal.data.enabled ? 'border border-gray-300 bg-white text-gray-700' : 'bg-[#0070ba] text-white'}`}>{paypal.data.enabled ? 'Disable PayPal' : 'Enable PayPal'}</button></form></> : <><p className="text-sm font-semibold">{paypal.data.status === 'pending' ? 'Finish connecting PayPal' : 'Connect a PayPal merchant account'}</p><p className="mt-1 text-xs leading-5 text-gray-600">Buyers pay directly to your merchant account. PayPal credentials and card data stay with PayPal.</p><form action={connectStorePayPal} className="mt-3"><button disabled={!paypal.data.platformReady && !paymentMethodsNeedPlan} className="rounded-lg bg-[#0070ba] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#005ea6] disabled:opacity-50">Connect PayPal <ArrowRight className="ml-1 inline size-4"/></button></form>{!paypal.data.platformReady && <p className="mt-2 text-xs text-amber-800">KwikPages PayPal partner credentials and approval must be configured first.</p>}</>}</div>}
-            </section>
-          </div>
-        </Card>
-        <ManualPaymentSettings country={store.country} currency={store.currency} initialMethods={configuredManualMethods}/>
-        <Card><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-lg bg-gray-100 text-gray-600"><Building2 className="size-5"/></span><div><h2 className="font-semibold">Payouts and settlement</h2><p className="text-sm text-gray-500">Payout schedules and bank details are managed by your payment provider.</p></div></div><p className="mt-4 text-sm leading-6 text-gray-600">KwikPages does not hold customer funds. Stripe and PayPal send payouts to the accounts you connect with them. Your provider’s onboarding and processing terms apply.</p></Card>
-      </div>
-      <aside className="space-y-4"><Card><span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><WalletCards className="size-5"/></span><h2 className="mt-3 font-semibold">Checkout methods</h2><p className="mt-2 text-sm leading-5 text-gray-600">Enable each connected provider when its account is ready. Available methods appear in the storefront checkout.</p><div className="mt-4 space-y-3 border-t border-gray-100 pt-4 text-sm"><div className="flex items-center justify-between"><span className="text-gray-600">Stripe card payments</span><ProviderStatus active={stripe.ok && stripe.data.enabled} label={stripe.ok && stripe.data.enabled ? 'On' : 'Off'}/></div><div className="flex items-center justify-between"><span className="text-gray-600">PayPal</span><ProviderStatus active={paypal.ok && paypal.data.connected && paypal.data.enabled} label={paypal.ok && paypal.data.connected && paypal.data.enabled ? 'On' : 'Off'}/></div></div></Card>
-        <Card><span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><ShieldCheck className="size-5"/></span><h2 className="mt-3 font-semibold">Secure payments</h2><p className="mt-2 text-sm leading-5 text-gray-600">Stripe Elements and PayPal-hosted fields keep card data with the processor. KwikPages verifies payment status before marking an order paid.</p><div className="mt-4 flex items-center gap-2 text-xs text-emerald-800"><BadgeCheck className="size-4"/>Provider-verified transaction status</div></Card>
-        <Card><span className="grid size-10 place-items-center rounded-xl bg-gray-100 text-gray-600"><Settings2 className="size-5"/></span><h2 className="mt-3 font-semibold">Checkout configuration</h2><p className="mt-2 text-sm leading-5 text-gray-600">Manage customer details, policies, and checkout behavior.</p><Link className="mt-3 inline-flex items-center text-sm font-semibold text-brand-700 hover:underline" href="/settings/checkout">Checkout settings <ChevronRight className="ml-1 size-4"/></Link></Card></aside>
+  return <div className="space-y-5">
+    <PlanRequiredDialog open={query.planRequired === '1'} />
+    <PageHeader title="Payments" description="Manage how customers pay at checkout." />
+    {(typeof query.paypalError === 'string' || typeof query.stripeError === 'string') && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Payment setup could not be completed ({String(query.stripeError ?? query.paypalError)}).</p>}
+    {(query.paypalSaved || query.stripeSaved) && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Checkout payment settings saved.</p>}
+    {query.stripe === 'return' && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">Stripe account status refreshed.</p>}
+    <PaymentProviders providers={[
+      {
+        name: 'KwikPay', description: 'Card processing setup and the KwikPay finance workspace.', keywords: 'kwik pages debit credit cards payouts',
+        status: 'Processor pending',
+        mark: <span className={markClass + ' bg-[#fff0e9]'} aria-hidden="true"><KwikPagesLogo showWordmark={false} /></span>,
+        action: <Link href="/settings/payments/kwikpay" className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-[#252229] px-2.5 text-xs font-semibold text-white hover:bg-[#413943] sm:px-3 sm:text-sm">{workspaceEnabled ? 'Manage' : 'Set up'}<ArrowUpRight size={14} aria-hidden="true" /></Link>,
+      },
+      {
+        name: 'Stripe', description: stripeAccount && !stripeAccount.configured ? 'Card payments. Stripe setup is required at the platform level.' : 'Accept debit and credit cards through Stripe Connect.',
+        keywords: 'debit credit cards', status: stripeStatus, active: Boolean(stripeAccount?.ready),
+        mark: <span className={markClass + ' bg-[#f1efff]'}><svg viewBox="0 0 32 32" className="size-5" aria-hidden="true"><path fill="#635BFF" d="M15.5 12.2c0-1.1.9-1.5 2.4-1.5 2.2 0 5 .7 7.2 1.9V5.8a18.5 18.5 0 0 0-7.2-1.4c-5.9 0-9.8 3.1-9.8 8.3 0 8.1 11.1 6.8 11.1 10.3 0 1.4-1.2 1.8-2.8 1.8-2.4 0-5.5-1-7.9-2.4v6.9a19 19 0 0 0 7.9 1.8c6.1 0 10.2-3 10.2-8.3 0-8.7-11.1-7.1-11.1-10.6Z"/></svg></span>,
+        accountDetails: stripeAccount?.connected ? [
+          stripeAccount.accountId,
+          stripeAccount.detailsSubmitted ? 'Business details submitted' : 'Business details required',
+          stripeAccount.chargesEnabled ? 'Card payments enabled' : 'Card payments pending',
+          stripeAccount.payoutsEnabled ? 'Payouts enabled' : 'Payout setup incomplete',
+        ].filter(Boolean).join(' · ') : undefined,
+        action: stripeCanToggle ? <form action={setStoreStripeEnabled}>
+          <input type="hidden" name="enabled" value={stripeAccount?.enabled ? 'false' : 'true'} />
+          <Button variant="secondary" className={buttonClass}>{stripeAccount?.enabled ? 'Disable Stripe' : 'Enable Stripe'}</Button>
+        </form> : <form action={connectStoreStripe}>
+          <Button variant="secondary" className={buttonClass} disabled={!stripeAccount || (!stripeAccount.configured && !paymentMethodsNeedPlan)}>{stripeAccount?.connected ? 'Finish setup' : 'Connect Stripe'}</Button>
+        </form>,
+      },
+      {
+        name: 'PayPal', description: paypalAccount && !paypalAccount.platformReady && !paypalAccount.connected ? 'PayPal checkout. Partner approval is required at the platform level.' : 'Let customers pay with PayPal at checkout.',
+        keywords: 'wallet express checkout', status: paypalStatus, active: Boolean(paypalAccount?.connected),
+        mark: <span className={markClass + ' bg-[#eaf5ff]'}><svg viewBox="0 0 24 24" className="size-5" fill="#0875c9" aria-hidden="true"><path d="M7.2 2.5h7.4c4.2 0 6.4 2.1 5.7 6.3-.7 4.4-3.1 6.6-7.3 6.6h-2.3l-1.2 5.6H4.8L7.2 2.5Zm4.5 9.4h1.5c1.5 0 2.3-.8 2.6-2.7.3-1.7-.4-2.5-1.8-2.5h-1.4l-.9 5.2Z"/></svg></span>,
+        accountDetails: paypalAccount?.connected ? paypalAccount.merchantEmail ?? 'Connected PayPal merchant account' : undefined,
+        action: paypalAccount?.connected ? <form action={setStorePayPalEnabled}>
+          <input type="hidden" name="enabled" value={paypalAccount.enabled ? 'false' : 'true'} />
+          <Button variant="secondary" className={buttonClass}>{paypalAccount.enabled ? 'Disable PayPal' : 'Enable PayPal'}</Button>
+        </form> : <form action={connectStorePayPal}>
+          <Button variant="secondary" className={buttonClass} disabled={!paypalAccount || (!paypalAccount.platformReady && !paymentMethodsNeedPlan)}>{paypalAccount?.status === 'pending' ? 'Finish setup' : 'Connect PayPal'}</Button>
+        </form>,
+      },
+    ]} />
+    {paymentSettings.ok ? <ManualPaymentSettings country={store.country} currency={store.currency} initialMethods={configuredManualMethods} />
+      : <ErrorState message="Manual payment settings could not be loaded." />}
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Card>
+        <h2 className="flex items-center gap-2 text-sm font-semibold"><Building2 size={16} aria-hidden="true" />Payouts and settlement</h2>
+        <p className="mt-2 text-sm text-stone-600">Stripe and PayPal manage payouts and bank details for their connected accounts.</p>
+      </Card>
+      <Card>
+        <h2 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck size={16} aria-hidden="true" />Checkout settings</h2>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-brand-700">
+          <Link href="/settings/checkout" className="inline-flex items-center hover:underline">Manage checkout <ChevronRight size={15} aria-hidden="true" /></Link>
+          <Link href="/marketing/discounts" className="hover:underline">Discounts</Link>
+          <Link href="/settings/taxes" className="hover:underline">Taxes</Link>
+        </div>
+      </Card>
     </div>
-    <Card><h2 className="font-semibold">Discounts and tax</h2><p className="mt-1 text-sm text-gray-600">Discount codes and tax rates are applied to the order before the processor confirms its payment.</p><div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold"><Link href="/marketing/discounts" className="text-brand-700 hover:underline">Manage discount codes</Link><Link href="/settings/taxes" className="text-brand-700 hover:underline">Configure taxes</Link></div></Card>
   </div>;
 }
