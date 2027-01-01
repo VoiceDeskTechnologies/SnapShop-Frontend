@@ -1,0 +1,28 @@
+@media (max-width: 760px) {
+  .ssc-footer .ssc-footer-payments {
+    max-inline-size: 100%;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .ssc-footer .ssc-footer-payments li {
+    box-sizing: border-box;
+    inline-size: clamp(32px, 10vw, 38px);
+    min-inline-size: 0;
+    block-size: 26px;
+    flex: 0 0 auto;
+    padding: 2px 4px;
+    border-radius: 4px;
+  }
+
+  .ssc-footer .ssc-footer-payments li svg {
+    width: 100%;
+    height: 100%;
+    max-width: 26px;
+    max-height: 19px;
+  }
+
+  .ssc-footer .ssc-footer-payments-center { justify-content: center; }
+  .ssc-footer .ssc-footer-payments-left { justify-content: flex-start; }
+  .ssc-footer .ssc-footer-payments-right { justify-content: flex-end; }
+}

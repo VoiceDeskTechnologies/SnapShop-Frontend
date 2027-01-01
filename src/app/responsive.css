@@ -93,7 +93,7 @@ html:has(.ssc-theme-preview) { overscroll-behavior: none; }
 html[data-editor-hide-scrollbar], .ssc-editor-preview-stage { scrollbar-width: none; }
 html[data-editor-hide-scrollbar]::-webkit-scrollbar, .ssc-editor-preview-stage::-webkit-scrollbar { display: none; }
 .ssc-page-picker button { min-width: 0; }
-.ssc-editor-topbar > a, .ssc-editor-topbar > button { flex-shrink: 0; }
+.ssc-editor-topbar > a, .ssc-editor-topbar > button, .ssc-editor-open-store { flex-shrink: 0; }
 
 @media (min-width: 1024px) {
   .ssc-editor-shell[data-collapsed=true] .ssc-editor-sidebar { display: none; }
@@ -121,18 +121,25 @@ html[data-editor-hide-scrollbar]::-webkit-scrollbar, .ssc-editor-preview-stage::
   .ssc-page-picker { position: static; }
   .ssc-page-picker > button { width: 100%; padding-inline: 6px; }
   .ssc-page-picker [role=listbox] { position: fixed; top: 54px; width: min(92vw, 24rem); }
-  .ssc-viewport-buttons, .ssc-history-buttons {
+  .ssc-editor-tools-row {
+    display: grid;
+    grid-column: 1 / -1;
     grid-row: 2;
-    border: 0;
-    padding: 0;
-    margin: 0;
-    gap: 0;
+    grid-template-rows: var(--tap-size);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 2px;
   }
-  .ssc-viewport-buttons { grid-column: 1 / 3; }
-  .ssc-history-buttons { grid-column: 2 / 4; justify-self: end; }
-  .ssc-editor-topbar > .ssc-editor-open-store { grid-column: 4; grid-row: 2; justify-self: end; }
-  .ssc-editor-topbar :is(.ssc-viewport-buttons, .ssc-history-buttons) button,
-  .ssc-editor-topbar > .ssc-editor-open-store { width: var(--tap-size); }
+  .ssc-editor-tools-row :is(.ssc-viewport-buttons, .ssc-history-buttons, .ssc-preview-tools) { display: contents; }
+  .ssc-editor-tools-row :is(.ssc-viewport-buttons, .ssc-history-buttons, .ssc-preview-tools) > button,
+  .ssc-editor-tools-row .ssc-preview-tools > details > summary,
+  .ssc-editor-tools-row > .ssc-editor-open-store {
+    width: 100%;
+    height: var(--tap-size);
+    min-width: 0;
+    padding: 0;
+  }
   .ssc-workbench { position: relative; flex-direction: column-reverse; }
   .ssc-editor-rail {
     width: 100%;
@@ -338,7 +345,4 @@ button:disabled[aria-busy="true"] {
     animation: snap-saving 1s ease-in-out infinite alternate;
   }
   @keyframes snap-saving { to { opacity: .45; } }
-}
-@media (max-width: 1023px) {
-  .ssc-editor-topbar .ssc-preview-tools { grid-row: 3; grid-column: 1 / -1; justify-content: center; }
 }
