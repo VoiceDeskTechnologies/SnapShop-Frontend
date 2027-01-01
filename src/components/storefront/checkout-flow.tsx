@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { countries } from 'countries-list';
 import { cartNoteKey, readCartNote } from '@/lib/storefront-cart';
 import { formatMoney } from '@/lib/format';
@@ -62,7 +62,13 @@ export function CheckoutHeader({ slug, storeName, step, checkout, previewLogo }:
       <span className="shrink-0 text-xs text-gray-500"><LockKeyhole className="mr-1 inline size-3.5"/>Secure checkout</span>
     </div>
     <nav aria-label="Checkout progress" className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      <Link href={`/shop/${encodeURIComponent(slug)}/cart`} className="text-gray-500 hover:underline">Cart</Link><span className="text-gray-300">?</span><span className="text-gray-500">Information</span><span className="text-gray-300">?</span><span aria-current={!done ? 'step' : undefined} style={!done ? { color: checkout.appearance.accent } : undefined} className={!done ? 'font-semibold' : 'text-gray-500'}>Shipping</span><span className="text-gray-300">?</span><span aria-current={done ? 'step' : undefined} style={done ? { color: checkout.appearance.accent } : undefined} className={done ? 'font-semibold' : 'text-gray-500'}>Payment</span>
+      <Link href={`/shop/${encodeURIComponent(slug)}/cart`} className="text-gray-500 hover:underline">Cart</Link>
+      <ChevronRight aria-hidden="true" className="size-3 shrink-0 text-gray-400"/>
+      <span className="text-gray-500">Information</span>
+      <ChevronRight aria-hidden="true" className="size-3 shrink-0 text-gray-400"/>
+      <span aria-current={!done ? 'step' : undefined} style={!done ? { color: checkout.appearance.accent } : undefined} className={!done ? 'font-semibold' : 'text-gray-500'}>Shipping</span>
+      <ChevronRight aria-hidden="true" className="size-3 shrink-0 text-gray-400"/>
+      <span aria-current={done ? 'step' : undefined} style={done ? { color: checkout.appearance.accent } : undefined} className={done ? 'font-semibold' : 'text-gray-500'}>Payment</span>
     </nav>
   </header>;
 }
