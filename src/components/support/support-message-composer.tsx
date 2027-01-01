@@ -1,13 +1,15 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Paperclip, Send, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowUp, LockKeyhole, MessageCircle, Paperclip, X } from 'lucide-react';
 
 type UploadedFile = { id: string; name: string; size: number };
 const allowed = ['application/pdf','image/jpeg','image/png','image/webp','text/plain','text/csv'];
 const maxSize = 10 * 1024 * 1024;
 
-export function SupportMessageComposer({ ticketId, storeId, admin = false, returnTo, compact = false }: { ticketId: string; storeId?: string; admin?: boolean; returnTo?: string; compact?: boolean }) {
+export function SupportMessageComposer({ ticketId, storeId, admin = false }: { ticketId: string; storeId?: string; admin?: boolean }) {
+  const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -34,7 +36,11 @@ export function SupportMessageComposer({ ticketId, storeId, admin = false, retur
         ids.push(signed.attachmentId);
       }
       await post('/messages', { body: body.trim(), attachmentIds: ids, ...(admin ? { visibility: internal ? 'internal' : 'public' } : {}) });
-      if (returnTo) window.location.assign(returnTo); else window.location.reload();
+      setBody('');
+      setFiles([]);
+      setBusy(false);
+      router.refresh();
+      window.dispatchEvent(new Event('support:activity'));
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not send your message.'); setBusy(false); }
   }
   function addFiles(list: FileList | null) {
@@ -46,13 +52,34 @@ export function SupportMessageComposer({ ticketId, storeId, admin = false, retur
     setError(''); setFiles((current) => [...current, ...incoming]);
   }
   return <form onSubmit={submit} className="space-y-2">
-    <textarea name="body" rows={compact ? 3 : 4} maxLength={10000} value={body} onChange={(event) => setBody(event.target.value)} placeholder="Write a message…" className="block w-full resize-y rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-brand-400"/>
-    {files.length > 0 && <ul className="flex flex-wrap gap-2">{files.map((file,index)=><li key={`${file.name}-${index}`} className="flex items-center gap-2 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs"><Paperclip size={13}/><span className="max-w-48 truncate">{file.name}</span><button type="button" aria-label={`Remove ${file.name}`} onClick={()=>setFiles((current)=>current.filter((_,i)=>i!==index))}><X size={13}/></button></li>)}</ul>}
-    {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      {admin && <label className="flex items-center gap-1.5 text-[10px] text-gray-600"><input type="checkbox" checked={internal} onChange={(event)=>setInternal(event.target.checked)}/>Internal note (only visible to support staff)</label>}
-      <div className="ml-auto flex items-center gap-2"><label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium hover:bg-gray-50"><Paperclip size={14}/>Attach files<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.csv" className="sr-only" onChange={(event)=>{addFiles(event.target.files);event.currentTarget.value='';}}/></label><button disabled={busy} className="flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"><Send size={14}/>{busy?'Sending…':'Send reply'}</button></div>
+    {admin && <div role="group" aria-label="Message type" className="inline-flex gap-1 rounded-lg bg-stone-100 p-1">
+      <button type="button" aria-pressed={!internal} disabled={busy} onClick={() => setInternal(false)}
+        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${!internal ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}`}><MessageCircle size={13}/>Reply to merchant</button>
+      <button type="button" aria-pressed={internal} disabled={busy} onClick={() => setInternal(true)}
+        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${internal ? 'bg-amber-100 text-amber-900 shadow-sm' : 'text-stone-600'}`}><LockKeyhole size={13}/>Internal note</button>
+    </div>}
+    <div className={`rounded-2xl border p-2 focus-within:border-brand-500 ${internal ? 'border-amber-200 bg-amber-50' : 'border-stone-200 bg-white'}`}>
+      {files.length > 0 && <ul className="flex flex-wrap gap-2 px-1 pt-1">{files.map((file, index) => <li key={`${file.name}-${index}`} className="flex items-center gap-2 rounded-lg bg-stone-100 px-2.5 py-1 text-xs">
+        <Paperclip size={12}/><span className="max-w-40 truncate">{file.name}</span>
+        <button type="button" disabled={busy} aria-label={`Remove ${file.name}`} onClick={() => setFiles(current => current.filter((_, i) => i !== index))}><X size={14}/></button>
+      </li>)}</ul>}
+      <div className="flex items-end gap-1">
+        <label title="Attach files" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-stone-600 hover:bg-stone-100 focus-within:ring-2 focus-within:ring-brand-500">
+          <Paperclip size={19} aria-hidden="true"/>
+          <input type="file" aria-label="Attach files" multiple disabled={busy} accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.csv" className="sr-only"
+            onChange={event => { addFiles(event.target.files); event.currentTarget.value = ''; }}/>
+        </label>
+        <textarea name="body" aria-label={internal ? 'Write an internal note' : 'Write a message'} rows={2} maxLength={10000} value={body} disabled={busy}
+          onChange={event => setBody(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}
+          placeholder={internal ? 'Write an internal note...' : 'Write a message...'}
+          className="max-h-40 min-h-11 min-w-0 flex-1 resize-y bg-transparent px-1.5 py-2 text-sm text-stone-900 outline-none"/>
+        <button type="submit" disabled={busy || (!body.trim() && !files.length)} aria-label={internal ? 'Send internal note' : 'Send reply'} title={internal ? 'Send internal note' : 'Send reply'}
+          className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#2b252a] text-white hover:bg-[#4b3746] disabled:opacity-40"><ArrowUp size={20}/></button>
+      </div>
     </div>
+    {busy && <p role="status" className="text-xs text-stone-600">Sending message...</p>}
+    {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
   </form>;
 }
 

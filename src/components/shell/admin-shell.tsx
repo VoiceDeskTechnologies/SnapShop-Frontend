@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Dropdown } from '@/components/ui/dropdown';
 import { redirect } from 'next/navigation';
-import { ArrowLeft, LogOut, Shield, Store } from 'lucide-react';
+import { LifeBuoy, ArrowLeft, LogOut, Shield, Store } from 'lucide-react';
 import { signOut } from '@/app/actions';
 import { switchAdminStore } from '@/app/admin/actions';
 import { platformAppearanceKey, readPlatformAppearance } from '@/lib/platform-presentation';
@@ -13,6 +13,7 @@ import { seasonPresets } from '@/lib/platform-presentation';
 import { KwikPagesLogo } from '@/components/brand/kwikpages-logo';
 import { api } from '@/lib/api';
 import { getIdentity } from '@/lib/session';
+import { SupportLiveProvider, SupportUnreadBadge } from '@/components/support/support-live';
 import { AdminNavigation, type AdminNavItem } from './admin-navigation';
 
 const items: (AdminNavItem & { permission: string })[] = [
@@ -38,18 +39,15 @@ export async function AdminShell({ children }: { children: ReactNode }) {
   ]);
   if (!access.ok || !access.data.authorized) redirect('/dashboard');
   const permissions = new Set(access.data.permissions);
-  const [supportSummary, errorSummary, publicSettings] = await Promise.all([
-    permissions.has('platform.support.view') ? api<{ new: number }>('/platform/support/summary') : null,
+  const [errorSummary, publicSettings] = await Promise.all([
     permissions.has('platform.errors.view') ? api<{ count: number }>('/platform/error-logs/unread-count') : null,
     api<{ settings: { setting_key: string; value: unknown }[] }>('/platform/public-settings'),
   ]);
-  const navItems = items.filter((item) => permissions.has(item.permission)).map((item) => item.icon === 'support'
-    ? { ...item, badge: supportSummary?.ok ? supportSummary.data.new : 0 }
-    : item.icon==='security' ? {...item,badge:errorSummary?.ok?errorSummary.data.count:0} : item);
+  const navItems = items.filter((item) => permissions.has(item.permission)).map((item) => item.icon==='security' ? {...item,badge:errorSummary?.ok?errorSummary.data.count:0} : item);
   const initials = (user.name ?? user.email ?? '?').slice(0, 2).toUpperCase();
   const stores = me.ok ? me.data.stores : [];
   const appearance = readPlatformAppearance(publicSettings.ok ? publicSettings.data.settings?.find(item => item.setting_key === platformAppearanceKey)?.value : undefined);
-  return <div {...platformSeasonAttributes(appearance)} className="snap-workspace snap-admin flex min-h-screen bg-gray-50">
+  return <SupportLiveProvider scope={permissions.has('platform.support.view') ? 'admin' : ''}><div {...platformSeasonAttributes(appearance)} className="snap-workspace snap-admin flex min-h-screen bg-gray-50">
     <aside className="hidden w-60 shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
       <div className="flex h-14 items-center px-4"><Link href="/dashboard" aria-label="KwikPages" className="flex items-center gap-2"><KwikPagesLogo /></Link></div>
       <div className="px-3 py-2"><span className="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700">Admin View · {access.data.role}</span></div>
@@ -62,6 +60,7 @@ export async function AdminShell({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-2 md:hidden"><AdminNavigation items={navItems} mobile/><KwikPagesLogo /></div>
         <WorkspaceSearch admin pages={navItems.map(({ label, href }) => ({ label, href }))}/>
         <span className="ml-auto hidden items-center gap-2 text-xs font-semibold text-stone-600 lg:flex"><Shield size={15}/>Platform administration</span>
+        {permissions.has('platform.support.view') && <Link href="/admin/support" className="relative grid size-8 shrink-0 place-items-center rounded-lg text-stone-700 hover:bg-stone-100 md:hidden"><LifeBuoy size={17} aria-hidden="true"/><span className="sr-only">Support inbox</span><span className="absolute -right-1 -top-1"><SupportUnreadBadge /></span></Link>}
         <Dropdown className="relative lg:ml-0 ml-auto"><summary aria-label="Account menu" className="grid size-9 cursor-pointer list-none place-items-center rounded-full bg-brand-500 text-sm font-semibold text-brand-foreground">{initials}</summary>
           <div className="absolute right-0 z-20 mt-2 max-h-[75dvh] max-w-[calc(100vw-2rem)] overflow-y-auto w-64 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
             <p className="truncate px-2 py-1 text-sm font-medium">{user.name ?? 'Account'}</p><p className="truncate px-2 pb-2 text-xs text-gray-500">{user.email}</p>
@@ -75,5 +74,5 @@ export async function AdminShell({ children }: { children: ReactNode }) {
       </header>
       <main className="flex-1 p-4 md:p-8">{children}</main>
     </div>
-  </div>;
+  </div></SupportLiveProvider>;
 }

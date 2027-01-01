@@ -1,10 +1,11 @@
 import { NAV, SETTINGS_NAV, SETTINGS_PAGES } from './nav';
 import { WorkspaceSearch } from './workspace-search';
-import { Check, ChevronDown, LogOut, Plus, Settings2, Shield } from 'lucide-react';
+import { Check, ChevronDown, LifeBuoy, LogOut, Plus, Settings2, Shield } from 'lucide-react';
 import { NavigationLink as Link } from '@/components/ui/navigation-link';
 import { Dropdown } from '@/components/ui/dropdown';
 import { signOut, switchStore } from '@/app/actions';
 import type { AppContext } from '@/lib/session';
+import { SupportUnreadBadge } from '@/components/support/support-live';
 import { MobileNav } from './sidebar';
 
 export function Topbar({ ctx, openOrders, storefrontPublished, snapPaymentsEnabled }: { ctx: AppContext; openOrders: number; storefrontPublished: boolean; snapPaymentsEnabled: boolean }) {
@@ -21,6 +22,9 @@ export function Topbar({ ctx, openOrders, storefrontPublished, snapPaymentsEnabl
         { href: '/collections', label: 'Collections' },
       ]}/>
 
+      <Link href="/help-support" className="relative grid size-8 shrink-0 place-items-center rounded-lg text-stone-600 hover:bg-stone-100 md:hidden">
+        <LifeBuoy size={17} aria-hidden="true"/><span className="sr-only">Help &amp; Support</span><span className="absolute -right-1 -top-1"><SupportUnreadBadge /></span>
+      </Link>
       <Dropdown className="relative ml-auto">
         <summary aria-label={`Store menu for ${ctx.store.name}`} className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium hover:bg-gray-50">
           <span className="max-w-16 truncate sm:max-w-32">{ctx.store.name}</span>

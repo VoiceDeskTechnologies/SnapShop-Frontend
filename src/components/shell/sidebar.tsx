@@ -5,6 +5,7 @@ import { NavigationLink as Link } from '@/components/ui/navigation-link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/format';
+import { SupportUnreadBadge } from '@/components/support/support-live';
 import { MobileMenu } from '@/components/ui/mobile-menu';
 import { KwikPagesLogo } from '@/components/brand/kwikpages-logo';
 import { PlatformIcon } from '@/components/icons/icon-system';
@@ -74,6 +75,7 @@ export function Sidebar({ openOrders, storefrontPublished, storeSlug, snapPaymen
         >
           <PlatformIcon glyph={item.icon} size="sm" className="shrink-0" />
           {!collapsed && <span className="flex-1">{item.label}</span>}
+          {item.href === '/help-support' && <SupportUnreadBadge />}
           {!collapsed && item.slug === 'orders' && openOrders > 0 && (
             <span className="rounded-full bg-gray-200 px-2 text-xs">{openOrders}</span>
           )}
@@ -155,6 +157,7 @@ export function MobileNav({ openOrders, storefrontPublished, storeSlug, snapPaym
                 active ? 'bg-brand-100 text-brand-700' : 'text-gray-700 hover:bg-gray-100')}>
               <PlatformIcon glyph={item.icon} size="sm" className="shrink-0" />
               <span className="flex-1">{item.label}</span>
+              {item.href === '/help-support' && <SupportUnreadBadge />}
               {item.slug === 'orders' && openOrders > 0 && <span className="rounded-full bg-gray-200 px-2 text-xs">{openOrders}</span>}
             </Link>}
             {item.slug === 'online-store' && (storefrontPublished

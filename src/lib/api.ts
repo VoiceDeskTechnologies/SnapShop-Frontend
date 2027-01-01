@@ -13,7 +13,7 @@ const accessToken = cache(async () => {
 });
 
 /** Calls the KwikPages REST API with the signed-in user's access token. Server-side only. */
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<ApiResult<T>> {
+export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<ApiResult<T>> {
   const token = await accessToken();
   if (!token) return { ok: false, status: 401, error: 'unauthenticated' };
   try {
@@ -22,6 +22,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       headers: { authorization: `Bearer ${token}`, ...(init.body === undefined ? {} : { 'content-type': 'application/json' }) },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: 'no-store',
+      signal: init.signal,
     });
     if (res.status === 204) return { ok: true, data: undefined as T };
     const json = await res.json().catch(() => ({}));
