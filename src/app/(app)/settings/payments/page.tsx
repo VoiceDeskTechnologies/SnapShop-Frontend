@@ -41,6 +41,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     <PageHeader title="Payments" description="Manage how customers pay at checkout." />
     {(typeof query.paypalError === 'string' || typeof query.stripeError === 'string') && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Payment setup could not be completed ({String(query.stripeError ?? query.paypalError)}).</p>}
     {(query.paypalSaved || query.stripeSaved) && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Checkout payment settings saved.</p>}
+    {query.stripe === 'refresh' && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Your Stripe setup link expired. Choose Finish setup to get a new link.</p>}
     {query.stripe === 'return' && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">Stripe account status refreshed.</p>}
     <PaymentProviders providers={[
       {
@@ -79,6 +80,9 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         </form>,
       },
     ]} />
+    {paypalAccount?.connected && paypalAccount.enabled && <p className="px-1 text-xs leading-5 text-stone-600">
+      In the <Link href="/online-store/editor" className="font-medium text-brand-700 hover:underline">theme editor</Link>, turn on <strong>Show PayPal at checkout</strong> under Cart and publish the theme to display PayPal to customers.
+    </p>}
     {paymentSettings.ok ? <ManualPaymentSettings country={store.country} currency={store.currency} initialMethods={configuredManualMethods} />
       : <ErrorState message="Manual payment settings could not be loaded." />}
     <div className="grid gap-3 sm:grid-cols-2">

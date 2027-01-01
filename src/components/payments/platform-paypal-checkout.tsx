@@ -30,7 +30,14 @@ export function PlatformPayPalCheckout({ purchase, preview = false }: { purchase
     try{
       const response=await fetch('/api/billing/stripe/checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({planId:purchase.itemId,interval:purchase.billingInterval})});
       const result=await response.json().catch(()=>({}));
-      if(!response.ok||typeof result.url!=='string')throw new Error('Recurring billing is not configured yet. Please contact KwikPages support.');
+      if (!response.ok) {
+        const missingStripe = result.error === 'stripe_not_configured';
+        const missingWebhook = result.error === 'stripe_billing_webhook_not_configured';
+        if (missingStripe || missingWebhook) throw new Error('Stripe plan payments are waiting for platform setup.');
+        if (response.status === 403) throw new Error('Your account needs billing permissions to start this subscription.');
+        throw new Error('Stripe could not start your subscription. Try again.');
+      }
+      if (typeof result.url !== 'string') throw new Error('Stripe did not return a checkout link. Try again.');
       window.location.assign(result.url);
     }catch(reason){setStatus('unavailable');setError(reason instanceof Error?reason.message:'Subscription checkout could not start.');}
   }
