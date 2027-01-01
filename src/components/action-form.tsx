@@ -15,6 +15,7 @@ export function ActionForm({
   action,
   submitLabel,
   confirmMessage,
+  submitVariant,
   resetOnSuccess = true,
   disabled = false,
   hideSubmit = false,
@@ -24,6 +25,7 @@ export function ActionForm({
   action: (state: FormState, data: FormData) => Promise<FormState>;
   submitLabel: string;
   confirmMessage?: string;
+  submitVariant?: 'primary' | 'secondary' | 'danger' | 'dark';
   resetOnSuccess?: boolean;
   disabled?: boolean;
   hideSubmit?: boolean;
@@ -85,7 +87,7 @@ export function ActionForm({
           {state.success}
         </p>
       )}
-      {!hideSubmit && <Button type="submit" disabled={pending || disabled}>
+      {!hideSubmit && <Button type="submit" variant={submitVariant} disabled={pending || disabled}>
         {pending ? 'Saving…' : submitLabel}
       </Button>}
     </form>

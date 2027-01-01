@@ -13,6 +13,8 @@ import { applyLayoutStyles, copySection, savedDesigns, insertDesign, moveItem, r
 import { ElementInspector, ElementPicker } from './element-inspector';
 import { editableElements, type ElementKey } from '@/lib/storefront-elements';
 import Link from 'next/link';
+import type { EditorInstalledApp } from '@/lib/editor-apps';
+import { EditorAppsPanel } from './editor-apps-panel';
 import { useEffect, useEffectEvent, useRef, useState, useTransition, type ReactNode } from 'react';
 import { AppWindow, ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Code2, Copy, Eye, EyeOff, FileText, History, LayoutTemplate, Maximize, Minimize, Monitor, MoreHorizontal, MousePointer2, Pencil, Plus, Redo2, Settings2, ShoppingCart, Smartphone, Tablet, Trash2, Undo2, X } from 'lucide-react';
 import { getThemePreviewCollection, getThemePreviewProduct, getThemeEditorConfig, getThemeEditorRevisions, publishEditorDraft, restoreThemeEditorRevision, saveEditorNavigationMenu, saveStorefrontDesign, saveThemeEditorConfig, setPolicyFooterVisibility } from '@/app/actions';
@@ -91,8 +93,9 @@ function MenuLinkFields({ settings, destinations, onChange }: {
   </div>;
 }
 
-export function VisualEditor({ initialLibrary = [], initialStudio = defaultThemeStudio, initialPagePresentation = {}, initialAppEmbeds = [], activeStorefrontApps = [], storeName, storeSlug, storeUrl, currency, countryCode, checkoutValues, initialPreviewPath, customCodeActive, canRemoveBranding = false, canUsePaidWidgets = false, catalogFilterSettings, initialAppearance = defaultStorefrontAppearance, design, cartSettings, initialSections, homeLayoutSaved, pageSectionLayouts, uploadedHeroImageId, uploadedLogoImageId, uploadedLogoImageAlt, initialMenuItems = [], collections = [], initialEditorVersion = 0, initialPublishedVersion, headline, description, products, pages, contentPages, policies, contact, imageUpload, logoUpload }: {
+export function VisualEditor({ initialLibrary = [], initialStudio = defaultThemeStudio, initialPagePresentation = {}, initialAppEmbeds = [], activeStorefrontApps = [], installedApps, initialAppsPanel = false, focusedAppSlug, showInstallConfirmation, storeName, storeSlug, storeUrl, currency, countryCode, checkoutValues, initialPreviewPath, customCodeActive, canRemoveBranding = false, canUsePaidWidgets = false, catalogFilterSettings, initialAppearance = defaultStorefrontAppearance, design, cartSettings, initialSections, homeLayoutSaved, pageSectionLayouts, uploadedHeroImageId, uploadedLogoImageId, uploadedLogoImageAlt, initialMenuItems = [], collections = [], initialEditorVersion = 0, initialPublishedVersion, headline, description, products, pages, contentPages, policies, contact, imageUpload, logoUpload }: {
   initialLibrary?: StorefrontSection[]; initialStudio?: ThemeStudio; initialPagePresentation?: PagePresentations; initialAppEmbeds?: unknown[]; activeStorefrontApps?: string[]; storeName: string; storeSlug: string; storeUrl: string; currency: string; customCodeActive: boolean; canRemoveBranding?: boolean; canUsePaidWidgets?: boolean; design: StorefrontDesign | undefined; initialSections: StorefrontSection[] | undefined; homeLayoutSaved: boolean; pageSectionLayouts: Record<string, StorefrontSection[]>; uploadedHeroImageId?: string; uploadedLogoImageId?: string; uploadedLogoImageAlt?: string;
+  installedApps?: EditorInstalledApp[]; initialAppsPanel?: boolean; focusedAppSlug?: string; showInstallConfirmation?: boolean;
   initialMenuItems?: HeaderMenuItem[]; collections?: CanvasCollection[];
   countryCode?: string; checkoutValues?: Record<string, string | boolean>; initialPreviewPath?: string;
   initialEditorVersion?: number; initialPublishedVersion?: number | null;
@@ -103,6 +106,7 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
   const [studio, setStudio] = useState(initialStudio);
   const [appEmbeds, setAppEmbeds] = useState(initialAppEmbeds as ThemeConfiguration['appEmbeds']);
   const [studioPanel, setStudioPanel] = useState<'templates' | 'metafields' | 'translations' | 'blogs'>('templates');
+  const reviewPreviewProduct = products[0];
   const hasReviews = activeStorefrontApps.includes('snap-reviews');
   const hasWishlist = activeStorefrontApps.includes('wishlist');
   const wishlistEmbed = hasWishlist && appEmbeds.some(embed => embed.appId === 'wishlist' && embed.enabled);
@@ -157,11 +161,11 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
     setStyleDevice(width <= 760 ? 'mobile' : width <= 1024 ? 'tablet' : 'desktop');
     setElement(key);
   }
-  const [panel, setPanel] = useState<'sections' | 'add' | 'theme' | 'pages' | 'apps' | 'settings' | 'cart' | 'filters' | 'history' | 'studio'>('sections');
+  const [panel, setPanel] = useState<'sections' | 'add' | 'theme' | 'pages' | 'apps' | 'settings' | 'cart' | 'filters' | 'history' | 'studio'>(initialAppsPanel ? 'apps' : 'sections');
   const [puckOpen, setPuckOpen] = useState(false);
   const [catalogFilters, setCatalogFilters] = useState<CatalogFilterSettings>(catalogFilterSettings);
   const [revisions, setRevisions] = useState<{ id: string; revision_number: number; revision_type: 'draft'|'published'|'restored'; description: string; created_at: string }[]>([]);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(initialAppsPanel);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [viewport, setViewport] = usePreviewSize(previewRef, toolsOpen);
   const [library, setLibrary] = useState(initialLibrary);
@@ -1078,12 +1082,13 @@ export function VisualEditor({ initialLibrary = [], initialStudio = defaultTheme
           <p className="rounded-lg bg-[#f1efed] p-3 text-xs leading-5 text-[#686868]">Checkout applies discount codes and the shipping and tax rates configured for your store.</p>
         </div>}
         {panel === 'history' && <div className="space-y-3"><div><h2 className="text-sm font-semibold">Version history</h2><p className="mt-1 text-xs leading-5 text-[#777]">Saved drafts, published versions, and restored snapshots for this theme.</p></div>{isPending && revisions.length === 0 ? <p className="rounded-lg border border-[#e5e1de] bg-white p-3 text-xs text-[#777]">Loading versions…</p> : revisions.length === 0 ? <p className="rounded-lg border border-[#e5e1de] bg-white p-3 text-xs text-[#777]">No saved versions yet. Save a draft to start version history.</p> : revisions.map((revision) => <article key={revision.id} className="rounded-xl border border-[#e5e1de] bg-white p-3"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">Version {revision.revision_number}</span><span className="rounded-full bg-[#f3f1ef] px-2 py-1 text-[10px] capitalize text-[#666]">{revision.revision_type}</span></div><p className="mt-1 text-xs text-[#555]">{revision.description}</p><p className="mt-1 text-[10px] text-[#888]">{new Date(revision.created_at).toLocaleString()}</p><button type="button" onClick={() => restoreRevision(revision.id)} disabled={!saved || isPending} className="mt-3 w-full rounded-lg border border-[#e5e1de] px-3 py-2 text-xs font-medium hover:bg-[#faf8f6] disabled:cursor-not-allowed disabled:opacity-50">Restore as draft</button></article>)}</div>}
-        {panel === 'apps' && <div className="space-y-3 rounded-xl border border-gray-200 bg-white p-4">
-          <h2 className="text-sm font-semibold">App embeds</h2>
-          {hasWishlist ? <><label className="flex items-center justify-between gap-2 text-xs">Wishlist launcher<input type="checkbox" checked={wishlistEmbed} onChange={event => changeWishlistEmbed(event.target.checked)}/></label><p className="text-xs text-gray-600">Add the Wishlist app block to a featured products section so shoppers can save products.</p></>
-            : <p className="text-xs text-gray-600">Install Wishlist to enable its storefront launcher and product block.</p>}
-          <Link href="/apps/installed" className="inline-block text-xs font-medium text-[#b75539]">Manage installed apps</Link>
-        </div>}
+        {panel === 'apps' && <EditorAppsPanel apps={installedApps} focusedSlug={focusedAppSlug} showInstallConfirmation={showInstallConfirmation}
+          wishlistEnabled={wishlistEmbed} onWishlistChange={changeWishlistEmbed}
+          onEditReviews={reviewPreviewProduct ? () => {
+            previewStorePage('/products/' + reviewPreviewProduct.id, reviewPreviewProduct.title);
+            setToolsOpen(true);
+            setSidebarCollapsed(false);
+          } : undefined} />}
         {panel === 'studio' && <div className="space-y-4">
           <label className="block text-xs font-medium">Theme content<select className={fieldClass} value={studioPanel} onChange={event => setStudioPanel(event.target.value as typeof studioPanel)}>
             <option value="templates">Template assignments</option><option value="metafields">Metafields</option><option value="translations">Translations</option><option value="blogs">Blogs</option>

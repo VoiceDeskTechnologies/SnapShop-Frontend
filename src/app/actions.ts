@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { editorAppsHref } from '@/lib/editor-apps';
 import { z } from 'zod';
 import { api } from '@/lib/api';
 import { toCents } from '@/lib/format';
@@ -624,7 +625,8 @@ export async function installPlatformApp(_: FormState, formData: FormData): Prom
   const result=await api(`/stores/${store.id}/apps/${encodeURIComponent(parsed.data.slug)}/install`,{method:'POST',body:{permissions,permissionApproval:true}});
   if (!result.ok) return {error:result.status===409?'This app is already installed.':result.status===402?'This app requires a paid plan before it can be installed.':`Could not install this app (${result.error}).`};
   revalidatePath('/apps'); revalidatePath('/apps/installed'); revalidatePath(`/apps/${parsed.data.slug}`);
-  return {success:'App installed. Open its workspace to configure it.'};
+  revalidatePath('/online-store/editor');
+  redirect(editorAppsHref(parsed.data.slug, true));
 }
 
 export async function saveAppSettings(_: FormState, formData: FormData): Promise<FormState> {
@@ -715,7 +717,7 @@ export async function setInstalledAppStatus(_:FormState,formData:FormData):Promi
   if(!parsed.success)return{error:'Invalid app status change.'};
   const {store}=await getContext();const result=await api(`/stores/${store.id}/apps/installations/${parsed.data.installationId}/status`,{method:'POST',body:{status:parsed.data.status}});
   if(!result.ok)return{error:`Could not update app status (${result.error}).`};
-  revalidatePath('/apps/installed');revalidatePath(`/apps/${parsed.data.slug}/settings`);return{success:parsed.data.status==='paused'?'App paused.':'App resumed.'};
+  revalidatePath('/apps/installed');revalidatePath(`/apps/${parsed.data.slug}/settings`);revalidatePath('/online-store/editor');return{success:parsed.data.status==='paused'?'App paused.':'App resumed.'};
 }
 
 export async function uninstallPlatformApp(_:FormState,formData:FormData):Promise<FormState>{
@@ -723,7 +725,7 @@ export async function uninstallPlatformApp(_:FormState,formData:FormData):Promis
   if(!parsed.success)return{error:'Invalid app installation.'};
   const {store}=await getContext();const result=await api(`/stores/${store.id}/apps/installations/${parsed.data.installationId}`,{method:'DELETE'});
   if(!result.ok)return{error:`Could not uninstall app (${result.error}).`};
-  revalidatePath('/apps');revalidatePath('/apps/installed');revalidatePath(`/apps/${parsed.data.slug}`);return{success:'App uninstalled.'};
+  revalidatePath('/apps');revalidatePath('/apps/installed');revalidatePath(`/apps/${parsed.data.slug}`);revalidatePath('/online-store/editor');return{success:'App uninstalled.'};
 }
 
 export async function saveAppIntegration(_:FormState,formData:FormData):Promise<FormState>{
@@ -736,11 +738,11 @@ export async function saveAppIntegration(_:FormState,formData:FormData):Promise<
     const parsed=z.object({apiKey:z.string().trim().min(12).max(500)}).safeParse({apiKey:formData.get('apiKey')});if(!parsed.success)return{error:'Enter a valid AfterShip Tracking API key.'};body=parsed.data;
   }else return{error:'This application has no external provider connection.'};
   const result=await api<{integration:{status:string}}>(`/stores/${store.id}/apps/${slug}/integration`,{method:'PUT',body});if(!result.ok)return{error:result.status===422?'The provider could not verify these credentials. Check the key, permissions and sender setup.':`Could not connect provider (${result.error}).`};
-  revalidatePath(`/apps/${slug}/settings`);revalidatePath('/apps/installed');return{success:'Provider verified and connected. The app is ready to use.'};
+  revalidatePath(`/apps/${slug}/settings`);revalidatePath('/apps/installed');revalidatePath('/online-store/editor');return{success:'Provider verified and connected. The app is ready to use.'};
 }
 
 export async function disconnectAppIntegration(_:FormState,formData:FormData):Promise<FormState>{
-  const parsed=z.object({slug:z.enum(['snap-email-marketing','whatsapp-notifications','snap-order-tracking'])}).safeParse({slug:formData.get('slug')});if(!parsed.success)return{error:'Invalid provider connection.'};const {store}=await getContext();const result=await api(`/stores/${store.id}/apps/${parsed.data.slug}/integration`,{method:'DELETE'});if(!result.ok)return{error:`Could not disconnect provider (${result.error}).`};revalidatePath(`/apps/${parsed.data.slug}/settings`);revalidatePath('/apps/installed');return{success:'Provider credentials removed.'};
+  const parsed=z.object({slug:z.enum(['snap-email-marketing','whatsapp-notifications','snap-order-tracking'])}).safeParse({slug:formData.get('slug')});if(!parsed.success)return{error:'Invalid provider connection.'};const {store}=await getContext();const result=await api(`/stores/${store.id}/apps/${parsed.data.slug}/integration`,{method:'DELETE'});if(!result.ok)return{error:`Could not disconnect provider (${result.error}).`};revalidatePath(`/apps/${parsed.data.slug}/settings`);revalidatePath('/apps/installed');revalidatePath('/online-store/editor');return{success:'Provider credentials removed.'};
 }
 
 export async function sendAppCampaign(_:FormState,formData:FormData):Promise<FormState>{

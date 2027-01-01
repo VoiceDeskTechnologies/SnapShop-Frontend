@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, Download, ExternalLink, ShieldCheck, Star } from 'lucide-react';
-import { installPlatformApp } from '@/app/actions';
+import { installPlatformApp, uninstallPlatformApp } from '@/app/actions';
 import { ActionForm } from '@/components/action-form';
 import { AppIcon, type AppListing } from '@/components/apps/app-store-ui';
 import { Card, ErrorState } from '@/components/ui/ui';
 import { api } from '@/lib/api';
 import { getContext } from '@/lib/session';
+import { editorAppsHref } from '@/lib/editor-apps';
 
-type AppDetails={app:AppListing;records:{id:string;record_type:string;title:string;status:string;data:Record<string,unknown>;created_at:string}[];recentEvents:{event_type:string;created_at:string}[]};
+type AppDetails={app:AppListing;installation:{id:string;status:string}|null;records:{id:string;record_type:string;title:string;status:string;data:Record<string,unknown>;created_at:string}[];recentEvents:{event_type:string;created_at:string}[]};
 const supportBySlug:Record<string,string>={
   'snap-reviews':'Moderate customer reviews and manage review requests from one workspace.',
   wishlist:'Review saved product interest as customer wishlist activity is collected.',
@@ -27,7 +28,7 @@ const supportBySlug:Record<string,string>={
 export default async function AppDetailsPage({params}:{params:Promise<{appSlug:string}>}){
   const {appSlug}=await params;const ctx=await getContext();const result=await api<AppDetails>(`/stores/${ctx.store.id}/apps/${encodeURIComponent(appSlug)}`);
   if(!result.ok){if(result.status===404)notFound();return <ErrorState message="Application details could not be loaded."/>;}
-  const {app}=result.data;const requirements=app.requirements??{};const integration=typeof requirements.integration==='string'?requirements.integration:null;
+  const {app, installation}=result.data;const requirements=app.requirements??{};const integration=typeof requirements.integration==='string'?requirements.integration:null;
   return <div className="mx-auto max-w-6xl">
     <Link href="/apps" className="mb-5 inline-flex items-center gap-2 text-xs font-medium text-[#746d75] hover:text-[#9f492e]"><ArrowLeft size={14}/>Back to App Store</Link>
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -41,7 +42,24 @@ export default async function AppDetailsPage({params}:{params:Promise<{appSlug:s
           <section id="support" className="mt-7 border-t border-[#f1edeb] pt-5"><h2 className="text-sm font-semibold">Developer and support</h2><div className="mt-3 flex flex-wrap justify-between gap-3 text-xs text-[#706971]"><span>{app.developer} · {app.version??'Version not provided'}</span><Link href="/help-support" className="inline-flex items-center gap-1 font-medium text-[#a94f32]">Contact KwikPages support <ExternalLink size={12}/></Link></div></section>
         </Card>
       </main>
-      <aside className="space-y-4"><Card className="h-fit"><h2 className="text-sm font-semibold">Install this app</h2><p className="mt-2 text-xs leading-5 text-[#77717a]">Add the app to {ctx.store.name}. You can configure it and pause or uninstall it later.</p>{app.own_status?<div className="mt-4 space-y-2"><Link href={`/apps/${app.slug}/settings`} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#ffa07a] px-4 py-2.5 text-sm font-semibold text-[#30241f]">Open App <ArrowRight size={15}/></Link><p className="text-center text-[10px] capitalize text-[#827a82]">{app.own_status.replaceAll('_',' ')}</p></div>:<ActionForm action={installPlatformApp} submitLabel={app.pricing_type==='free'?'Install App':'View pricing'}><input type="hidden" name="slug" value={app.slug}/><input type="hidden" name="permissions" value={JSON.stringify(app.permissions??[])}/><label className="mt-4 flex items-start gap-2 text-xs leading-5 text-[#625b63]"><input required type="checkbox" name="permissionApproval" className="mt-1 accent-[#ed8965]"/><span>I approve the listed permissions for this store.</span></label></ActionForm>}
+      <aside className="space-y-4"><Card className="h-fit">
+          <h2 className="text-sm font-semibold">{installation ? 'Manage installation' : 'Install this app'}</h2>
+          {installation ? <div className="mt-3 space-y-3">
+            <p className="text-xs text-[#6f6870]"><span className="capitalize">{installation.status.replaceAll('_',' ')}</span> in {ctx.store.name}</p>
+            <Link href={`/apps/${app.slug}/settings`} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#ffa07a] px-4 py-2.5 text-sm font-semibold text-[#30241f]">Open app <ArrowRight size={15}/></Link>
+            <Link href={editorAppsHref(app.slug)} className="flex min-h-11 items-center justify-center rounded-lg border border-[#e5dfdc] px-4 py-2 text-sm font-medium hover:bg-[#faf7f5]">View in website editor</Link>
+            <ActionForm action={uninstallPlatformApp} submitLabel="Uninstall app" submitVariant="danger" confirmMessage={`Uninstall ${app.name} from ${ctx.store.name}? Its storefront features will stop appearing.`}>
+              <input type="hidden" name="installationId" value={installation.id}/>
+              <input type="hidden" name="slug" value={app.slug}/>
+            </ActionForm>
+          </div> : <>
+            <p className="my-3 text-xs leading-5 text-[#77717a]">Approve the permissions to install this app in {ctx.store.name}. After installation, the website editor will open so you can review setup.</p>
+            <ActionForm action={installPlatformApp} submitLabel={app.pricing_type==='free'?'Install App':'View pricing'}>
+              <input type="hidden" name="slug" value={app.slug}/>
+              <input type="hidden" name="permissions" value={JSON.stringify(app.permissions??[])}/>
+              <label className="flex items-start gap-2 text-xs leading-5 text-[#625b63]"><input required type="checkbox" name="permissionApproval" className="mt-1 accent-[#ed8965]"/><span>I approve the listed permissions for this store.</span></label>
+            </ActionForm>
+          </>}
           <div className="mt-4 space-y-2 border-t border-[#f1edeb] pt-4 text-xs text-[#6f6870]"><p className="flex items-center gap-2"><Check size={13} className="text-emerald-600"/>Installed only in this store</p><p className="flex items-center gap-2"><Check size={13} className="text-emerald-600"/>You can pause or uninstall any time</p>{integration&&<p className="rounded-lg bg-amber-50 p-2 text-[10px] leading-4 text-amber-900">Requires a connected {integration.replaceAll('_',' ')} provider to send.</p>}</div>
         </Card></aside>
     </div>
