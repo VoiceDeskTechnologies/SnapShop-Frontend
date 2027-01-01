@@ -138,6 +138,20 @@ export async function toggleAnnouncement(data:FormData){
  await finish(data,'/admin/announcements',{ok:result.ok,error:result.ok?undefined:result.error});
 }
 
+export async function setPlanPaymentProvider(data: FormData) {
+  const provider = text(data, 'provider');
+  const enabled = text(data, 'enabled');
+  const path = '/admin/settings?tab=subscriptions';
+  if ((provider !== 'paypal' && provider !== 'stripe') || (enabled !== 'true' && enabled !== 'false')) {
+    redirect(path + '&error=invalid_payment_option');
+  }
+  const key = provider === 'paypal' ? 'billing.plan_paypal_enabled' : 'billing.plan_stripe_enabled';
+  const result = await api('/platform/settings', { method: 'PUT', body: { values: { [key]: enabled === 'true' } } });
+  revalidatePath('/platform-checkout');
+  revalidatePath('/admin/settings');
+  await finish(data, path, { ok: result.ok, error: result.ok ? undefined : result.error });
+}
+
 export async function savePlatformSettings(data: FormData) {
   const values: Record<string, unknown> = {};
   values['general.supportEmail'] = text(data,'supportEmail');
