@@ -6,7 +6,7 @@ import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type Col
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays } from 'lucide-react';
 import { Badge } from '@/components/ui/ui';
 import { formatMoney } from '@/lib/format';
-import { MarkPaidButton } from '@/components/orders/mark-paid-button';
+import { OrderActions } from '@/components/orders/order-actions';
 
 export interface OrdersTableRow {
   id: string;
@@ -20,6 +20,7 @@ export interface OrdersTableRow {
   fulfilment_status: string;
   status: string;
   placed_at: string;
+  can_delete: boolean;
 }
 
 function SortButton({ label, sorted, toggle }: { label: string; sorted: false | 'asc' | 'desc'; toggle: () => void }) {
@@ -27,7 +28,7 @@ function SortButton({ label, sorted, toggle }: { label: string; sorted: false | 
   return <button type="button" onClick={toggle} className="inline-flex items-center gap-1.5 font-medium hover:text-gray-950">{label}<Icon aria-hidden="true" size={13} className="text-gray-400"/></button>;
 }
 
-export function OrdersTable({ rows }: { rows: OrdersTableRow[] }) {
+export function OrdersTable({ rows, canManage }: { rows: OrdersTableRow[]; canManage: boolean }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const columns = useMemo<ColumnDef<OrdersTableRow>[]>(() => [
     { accessorKey: 'order_number', header: ({ column }) => <SortButton label="Order" sorted={column.getIsSorted()} toggle={() => column.toggleSorting()}/>, cell: ({ row }) => <Link href={`/orders/${encodeURIComponent(row.original.id)}`} className="font-semibold text-gray-900 hover:text-brand-700 hover:underline">#{row.original.order_number}</Link> },
@@ -38,8 +39,8 @@ export function OrdersTable({ rows }: { rows: OrdersTableRow[] }) {
     { accessorKey: 'payment_status', header: 'Payment', cell: ({ getValue }) => <Badge value={getValue<string>()}/> },
     { accessorKey: 'fulfilment_status', header: 'Fulfillment', cell: ({ getValue }) => <Badge value={getValue<string>()}/> },
     { accessorKey: 'status', header: 'Order status', cell: ({ getValue }) => <Badge value={getValue<string>()}/> },
-    { id: 'action', header: 'Action', enableSorting: false, cell: ({ row }) => row.original.payment_method && row.original.payment_status === 'pending' ? <MarkPaidButton order={row.original}/> : <span className="text-xs text-gray-400">—</span> },
-  ], []);
-  const table = useReactTable({ data: rows, columns, state: { sorting }, onSortingChange: setSorting, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
+    { id: 'action', header: 'Actions', enableSorting: false, cell: ({ row }) => <OrderActions order={row.original} canManage={canManage}/> },
+  ], [canManage]);
+  const table = useReactTable({ data: rows, columns, getRowId: row => row.id, state: { sorting }, onSortingChange: setSorting, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
   return <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[980px] text-left text-sm"><thead className="bg-gray-50 text-xs text-gray-500">{table.getHeaderGroups().map((group) => <tr key={group.id}>{group.headers.map((header) => <th key={header.id} className="px-3 py-3">{header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}</th>)}</tr>)}</thead><tbody className="divide-y divide-gray-100">{table.getRowModel().rows.map((row) => <tr key={row.id} className="hover:bg-[#fffaf7]">{row.getVisibleCells().map((cell) => <td key={cell.id} className="px-3 py-3">{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>)}</tr>)}</tbody></table></div>;
 }

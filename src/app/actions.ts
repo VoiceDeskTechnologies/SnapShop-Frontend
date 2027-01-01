@@ -143,6 +143,22 @@ export async function cancelManualOrder(data: FormData) {
   redirect(`/orders/${encodeURIComponent(orderId.data)}?${result.ok ? 'cancelled=1' : `cancellationError=${encodeURIComponent(result.error)}`}`);
 }
 
+export async function deleteOrder(_: FormState, data: FormData): Promise<FormState> {
+  const orderId = z.string().uuid().safeParse(data.get('orderId'));
+  if (!orderId.success) return { error: 'Choose a valid order.' };
+  const { store } = await getContext();
+  const detail = '/orders/' + encodeURIComponent(orderId.data);
+  const result = await api(`/stores/${encodeURIComponent(store.id)}${detail}`, { method: 'DELETE' });
+  if (!result.ok) {
+    if (result.status === 409) return { error: 'Only cancelled, unpaid orders added in the dashboard can be deleted.' };
+    if (result.status === 404) return { error: 'This order is no longer available. Refresh the list.' };
+    return { error: 'Could not delete the order. Check your access and try again.' };
+  }
+  revalidatePath('/orders');
+  revalidatePath(detail);
+  return { success: 'Order deleted.' };
+}
+
 export async function retryFulfillmentEmail(data: FormData) {
   const parsed = z.object({ orderId: z.string().uuid(), fulfillmentId: z.string().uuid() }).safeParse({ orderId: data.get('orderId'), fulfillmentId: data.get('fulfillmentId') });
   if (!parsed.success) redirect('/orders');
