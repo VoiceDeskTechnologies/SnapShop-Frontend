@@ -51,7 +51,37 @@
 .ssc-pdp .ssc-pdp-title:is(h2) { margin: .65rem 0 0; font-size: clamp(2rem, 4vw, 3.35rem); line-height: 1.03; letter-spacing: -.04em; }
 .ssc-pdp-vendor[data-vendor-style="subtitle"] { text-transform: none; font-size: 1rem; letter-spacing: .02em; }
 .ssc-pdp-vendor[data-vendor-style="body"] { text-transform: none; font-size: .875rem; letter-spacing: normal; font-weight: 400; }
-.ssc-product-color-swatch { display: inline-block; width: 1em; height: 1em; margin-inline-end: 6px; border: 1px solid #aaa; border-radius: 50%; vertical-align: middle; }
+.ssc-catalog-swatches { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; margin-block: .5rem; }
+.ssc-products[data-alignment="center"] .ssc-catalog-swatches { justify-content: center; }
+.ssc-products[data-alignment="right"] .ssc-catalog-swatches { justify-content: flex-end; }
+.ssc-catalog-swatches > .ssc-swatch-circle { margin: .25rem; }
+.ssc-swatch-circle {
+  display: block; flex: none; width: var(--swatch-size, 1.125rem); height: var(--swatch-size, 1.125rem);
+  border: 1px solid #0c12242e; border-radius: 50%;
+}
+.ssc-swatch-control, .ssc-pdp .ssc-pdp-options button.ssc-swatch-control {
+  position: relative; display: inline-grid; place-items: center; min-width: 0; min-height: 0;
+  width: var(--swatch-target, 2.5rem); height: var(--swatch-target, 2.5rem);
+  padding: 0; margin: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; box-shadow: none;
+}
+.ssc-pdp-options .ssc-swatch-control, .ssc-quick-view-colors .ssc-swatch-control { --swatch-size: 1.875rem; }
+.ssc-catalog-swatches .ssc-swatch-control { --swatch-target: 1.75rem; }
+.ssc-swatch-control:is(:hover, :focus-visible, [aria-pressed="true"]):not(:disabled),
+.ssc-pdp .ssc-pdp-options button.ssc-swatch-control:is(:hover, :focus-visible, [aria-pressed="true"]):not(:disabled) {
+  border-color: currentColor; box-shadow: none; background: transparent;
+}
+.ssc-swatch-control:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.ssc-swatch-control:disabled { opacity: .45; cursor: not-allowed; }
+.ssc-swatch-control:disabled::after {
+  position: absolute; content: ''; width: 72%; height: 2px; border-radius: 1px;
+  background: currentColor; box-shadow: 0 0 0 1px #fff8; transform: rotate(-45deg); pointer-events: none;
+}
+.ssc-quick-view-colors { min-width: 0; padding: 0; border: 0; }
+.ssc-quick-view-colors legend { margin-bottom: .4rem; }
+.ssc-quick-view-colors > div { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+.ssc-color-text-option { min-height: 2.5rem; padding: .375rem .65rem; border: 1px solid #d8d5d0; border-radius: .45rem; }
+.ssc-color-text-option[aria-pressed="true"] { border-color: currentColor; }
+.ssc-color-text-option:disabled { opacity: .45; text-decoration: line-through; cursor: not-allowed; }
 .ssc-pdp-options[data-picker-style="square"] button {
   min-width: 2.6rem;
   border-radius: .3125rem;

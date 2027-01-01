@@ -22,6 +22,8 @@ import { ScrollingAnnouncement } from './scrolling-announcement';
 import { resolveStorefrontHref, starterMenuLinks } from '@/lib/store-navigation';
 import { defaultStorefrontAppearance, type StorefrontAppearance } from '@/lib/hyperion';
 import { useStorefrontOverlay } from './use-storefront-overlay';
+import { isProductColorOption, productColorSwatch } from '@/lib/product-colors';
+import { CatalogColorSwatches, ProductSwatchButton } from './product-color-swatches';
 import { ProductModelViewer } from './product-model-viewer';
 
 function safeHref(value: unknown, fallback: string) {
@@ -77,12 +79,15 @@ const EDITOR_MOCK_COLLECTIONS: CanvasCollection[] = [
 ];
 export interface CanvasMenuItem { id: string; label: string; href: string; type?: string; children?: CanvasMenuItem[] }
 
-export function ProductQuickView({ product, base, onClose }: { product: CanvasProduct; base: string; onClose: () => void }) {
+export type QuickViewSelection = { product: CanvasProduct; variantId?: string };
+
+export function ProductQuickView({ product, base, variantId, onClose }: { product: CanvasProduct; base: string; variantId?: string; onClose: () => void }) {
   const bag = useShoppingBag();
   const overlay = useRef<HTMLDivElement>(null);
   useStorefrontOverlay(overlay);
   const variants = product.variants ?? [];
-  const initialVariant = variants.find((variant) => variant.available > 0) ?? variants[0];
+  const initialVariant = variants.find(variant => variant.id === variantId && variant.available > 0)
+    ?? variants.find(variant => variant.available > 0) ?? variants[0];
   const [selectedId, setSelectedId] = useState(initialVariant?.id ?? '');
   const [quantity, setQuantity] = useState(1);
   const [notice, setNotice] = useState('');
@@ -98,6 +103,31 @@ export function ProductQuickView({ product, base, onClose }: { product: CanvasPr
       && optionNames.every((option) => option === name || variant.options?.[option] === selectedOptionValues[option]));
     const next = match ?? variants.find((variant) => variant.available > 0 && variant.options?.[name] === value);
     if (next) { setSelectedId(next.id); setQuantity(1); setNotice(''); }
+  }
+
+  function renderOption(name: string) {
+    const values = [...new Set(variants.map(variant => variant.options?.[name]).filter((value): value is string => Boolean(value)))];
+    const current = selectedOptionValues[name];
+    const availableValues = new Set(variants.filter(variant => variant.available > 0).map(variant => variant.options?.[name]));
+    if (isProductColorOption(name) && values.some(productColorSwatch)) {
+      return <fieldset key={name} className="ssc-quick-view-option ssc-quick-view-colors">
+        <legend>{name}{current ? ': ' + (productColorSwatch(current)?.label ?? current) : ''}</legend>
+        <div>{values.map(value => {
+          const swatch = productColorSwatch(value);
+          const disabled = !availableValues.has(value);
+          const choose = () => selectOption(name, value);
+          return swatch
+            ? <ProductSwatchButton key={value} swatch={swatch} selected={current === value} disabled={disabled} choose={choose}/>
+            : <button type="button" key={value} className="ssc-color-text-option" aria-pressed={current === value} disabled={disabled} onClick={choose}>{value}</button>;
+        })}</div>
+      </fieldset>;
+    }
+
+    return <label className="ssc-quick-view-option" key={name}>{name}
+      <select value={current ?? ''} onChange={event => selectOption(name, event.target.value)}>
+        {values.map(value => <option key={value} value={value} disabled={!availableValues.has(value)}>{value}</option>)}
+      </select>
+    </label>;
   }
 
   function addSelected(thenCheckout = false) {
@@ -116,7 +146,7 @@ export function ProductQuickView({ product, base, onClose }: { product: CanvasPr
     else setNotice(`${quantity} ${quantity === 1 ? 'item' : 'items'} added to your bag.`);
   }
 
-  return <div ref={overlay} className="ssc-quick-view-backdrop" role="presentation" onClick={onClose}><section className="ssc-quick-view-modal" role="dialog" aria-modal="true" aria-label={`Quick view ${product.title}`} onClick={(event) => event.stopPropagation()}><button type="button" className="ssc-quick-view-close" aria-label="Close quick view" onClick={onClose}><X size={20} /></button><div className="ssc-quick-view-modal-image">{product.image && <Image src={product.image} alt={product.imageAlt || product.title} fill unoptimized sizes="(max-width: 700px) 90vw, 40vw" />}</div><div className="ssc-quick-view-modal-copy"><p className="ssc-quick-view-eyebrow">Quick view</p><h2>{product.title}</h2><strong>{selected ? formatMoney(selected.priceCents, bag?.currency ?? 'USD') : product.price}</strong>{hasOptionGroups ? optionNames.map((name) => <label className="ssc-quick-view-option" key={name}>{name}<select value={selectedOptionValues[name] ?? ''} onChange={(event) => selectOption(name, event.target.value)}>{Array.from(new Set(variants.map((variant) => variant.options?.[name]).filter((value): value is string => Boolean(value)))).map((value) => <option key={value} value={value}>{value}</option>)}</select></label>) : variants.length > 1 ? <label className="ssc-quick-view-option">Option<select value={selected?.id ?? ''} onChange={(event) => { setSelectedId(event.target.value); setQuantity(1); }}>{variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.title}</option>)}</select></label> : null}<label className="ssc-quick-view-option">Quantity<span className="ssc-quick-view-quantity"><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button><output>{quantity}</output><button type="button" aria-label="Increase quantity" disabled={quantity >= Math.min(99, available)} onClick={() => setQuantity((value) => Math.min(99, available, value + 1))}>+</button></span></label><p className="ssc-quick-view-stock">{available > 0 ? (available <= 5 ? `Only ${available} available` : 'In stock') : 'Sold out'}</p><div className="ssc-quick-view-actions"><button type="button" className="ssc-quick-add" disabled={!bag || product.priceCents == null || available < 1} onClick={() => addSelected()}><ShoppingBag size={16} /><span>Add to cart</span></button><button type="button" className="ssc-quick-view-checkout" disabled={!bag || product.priceCents == null || available < 1} onClick={() => addSelected(true)}>Checkout</button></div>{notice && <p className="ssc-quick-view-notice" role="status">{notice}</p>}<Link className="ssc-quick-view-details" href={product.href} onClick={onClose}>View product details</Link></div></section></div>;
+  return <div ref={overlay} className="ssc-quick-view-backdrop" role="presentation" onClick={onClose}><section className="ssc-quick-view-modal" role="dialog" aria-modal="true" aria-label={`Quick view ${product.title}`} onClick={(event) => event.stopPropagation()}><button type="button" className="ssc-quick-view-close" aria-label="Close quick view" onClick={onClose}><X size={20} /></button><div className="ssc-quick-view-modal-image">{product.image && <Image src={product.image} alt={product.imageAlt || product.title} fill unoptimized sizes="(max-width: 700px) 90vw, 40vw" />}</div><div className="ssc-quick-view-modal-copy"><p className="ssc-quick-view-eyebrow">Quick view</p><h2>{product.title}</h2><strong>{selected ? formatMoney(selected.priceCents, bag?.currency ?? 'USD') : product.price}</strong>{hasOptionGroups ? optionNames.map(renderOption) : variants.length > 1 ? <label className="ssc-quick-view-option">Option<select value={selected?.id ?? ''} onChange={(event) => { setSelectedId(event.target.value); setQuantity(1); }}>{variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.title}</option>)}</select></label> : null}<label className="ssc-quick-view-option">Quantity<span className="ssc-quick-view-quantity"><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button><output>{quantity}</output><button type="button" aria-label="Increase quantity" disabled={quantity >= Math.min(99, available)} onClick={() => setQuantity((value) => Math.min(99, available, value + 1))}>+</button></span></label><p className="ssc-quick-view-stock">{available > 0 ? (available <= 5 ? `Only ${available} available` : 'In stock') : 'Sold out'}</p><div className="ssc-quick-view-actions"><button type="button" className="ssc-quick-add" disabled={!bag || product.priceCents == null || available < 1} onClick={() => addSelected()}><ShoppingBag size={16} /><span>Add to cart</span></button><button type="button" className="ssc-quick-view-checkout" disabled={!bag || product.priceCents == null || available < 1} onClick={() => addSelected(true)}>Checkout</button></div>{notice && <p className="ssc-quick-view-notice" role="status">{notice}</p>}<Link className="ssc-quick-view-details" href={product.href} onClick={onClose}>View product details</Link></div></section></div>;
 }
 
 export function StorefrontCanvas({
@@ -152,7 +182,7 @@ export function StorefrontCanvas({
   const suggestions = query && appearance.predictiveSearch ? products.filter(product => product.title.toLowerCase().includes(query)).slice(0, 5) : [];
   const [newsletterMessage, setNewsletterMessage] = useState('');
   const [slideIndices, setSlideIndices] = useState<Record<string, number>>({});
-  const [quickViewProduct, setQuickViewProduct] = useState<CanvasProduct | null>(null);
+  const [quickView, setQuickView] = useState<QuickViewSelection | null>(null);
   const previewProducts = preview && products.length === 0 ? EDITOR_MOCK_PRODUCTS : products;
   const previewCollections = preview && collections.length === 0 ? EDITOR_MOCK_COLLECTIONS : collections;
   const bag = useShoppingBag();
@@ -317,7 +347,7 @@ export function StorefrontCanvas({
         const chosen = String(s.productHandles ?? '').split('\n').filter(Boolean);
         const ordered = chosen.length ? chosen.flatMap(handle => inCollection.find(product => product.id === handle) ?? []) : inCollection;
         const matchingProducts = ordered.filter((product) => product.title.toLowerCase().includes(searchText.toLowerCase()));
-        return <section id="products" className={`ssc-products ssc-products-${cardLayout}`} data-alignment={alignment} data-preview-mock={preview && products.length === 0 ? 'true' : undefined} style={style}><div className="ssc-section-heading"><h2 {...part('heading')}>{String(s.heading || 'Products')}</h2><a href={`${base}#products`}>{strings.viewAll} <span aria-hidden="true">→</span></a></div>{matchingProducts.length === 0 ? <p className="ssc-empty">{products.length === 0 ? 'Products you activate in your catalog will appear here.' : tag ? `No active products use the “${tag}” tag yet.` : 'No products match your search.'}</p> : <div className="ssc-product-grid" role="region" aria-label={String(s.heading || "Products")} tabIndex={0} style={{ ['--ssc-columns' as string]: columns }}>{matchingProducts.slice(0, count).map((product) => <article key={product.id}><div className={`ssc-product-image${cardLayout === '3d' && product.modelUrl ? ' ssc-product-image-3d' : ''}`}>{cardLayout === '3d' && product.modelUrl ? <ProductModelViewer src={product.modelUrl} alt={`Interactive 3D model of ${product.title}`} /> : product.image ? <Image src={product.image} alt={product.imageAlt || product.title} fill unoptimized sizes="(max-width: 700px) 65vw, 24vw" /> : <span aria-hidden="true">◇</span>}{theme === 'paperform' && product.productType === 'digital' && <span className="ssc-digital-badge">Digital</span>}{!(cardLayout === '3d' && product.modelUrl) && <Link className="ssc-product-image-link" href={product.href} aria-label={`View ${product.title}`} />}{!interactive && <button type="button" className="ssc-quick-view" aria-label={`Quick view ${product.title}`} onClick={() => setQuickViewProduct(product)}><Eye size={19} /></button>}</div><div className="ssc-product-meta"><Link href={product.href}>{product.title}</Link><span>{appearance.showCurrencyCode && bag && product.priceCents != null ? new Intl.NumberFormat('en', { style: 'currency', currency: bag.currency, currencyDisplay: 'code' }).format(product.priceCents / 100) : product.price}</span></div>{bag && !interactive && appearance.quickAdd !== false && <button type="button" className="ssc-quick-add" disabled={product.priceCents == null} onClick={() => bag.update(product.id, 1)}><ShoppingBag size={16} aria-hidden="true" /><span>{strings.quickAdd}</span></button>}{wishlist && <WishlistProductButton base={base} preview={preview} product={product} label={String(wishlist.settings.label || 'Save to wishlist')}/>} {quickViewProduct?.id === product.id && <ProductQuickView product={quickViewProduct} base={base} onClose={() => setQuickViewProduct(null)} />}</article>)}</div>}</section>;
+        return <section id="products" className={`ssc-products ssc-products-${cardLayout}`} data-alignment={alignment} data-preview-mock={preview && products.length === 0 ? 'true' : undefined} style={style}><div className="ssc-section-heading"><h2 {...part('heading')}>{String(s.heading || 'Products')}</h2><a href={`${base}#products`}>{strings.viewAll} <span aria-hidden="true">→</span></a></div>{matchingProducts.length === 0 ? <p className="ssc-empty">{products.length === 0 ? 'Products you activate in your catalog will appear here.' : tag ? `No active products use the “${tag}” tag yet.` : 'No products match your search.'}</p> : <div className="ssc-product-grid" role="region" aria-label={String(s.heading || "Products")} tabIndex={0} style={{ ['--ssc-columns' as string]: columns }}>{matchingProducts.slice(0, count).map((product) => <article key={product.id}><div className={`ssc-product-image${cardLayout === '3d' && product.modelUrl ? ' ssc-product-image-3d' : ''}`}>{cardLayout === '3d' && product.modelUrl ? <ProductModelViewer src={product.modelUrl} alt={`Interactive 3D model of ${product.title}`} /> : product.image ? <Image src={product.image} alt={product.imageAlt || product.title} fill unoptimized sizes="(max-width: 700px) 65vw, 24vw" /> : <span aria-hidden="true">◇</span>}{theme === 'paperform' && product.productType === 'digital' && <span className="ssc-digital-badge">Digital</span>}{!(cardLayout === '3d' && product.modelUrl) && <Link className="ssc-product-image-link" href={product.href} aria-label={`View ${product.title}`} />}{!interactive && <button type="button" className="ssc-quick-view" aria-label={`Quick view ${product.title}`} onClick={() => setQuickView({ product })}><Eye size={19} /></button>}</div><div className="ssc-product-meta"><Link href={product.href}>{product.title}</Link><span>{appearance.showCurrencyCode && bag && product.priceCents != null ? new Intl.NumberFormat('en', { style: 'currency', currency: bag.currency, currencyDisplay: 'code' }).format(product.priceCents / 100) : product.price}</span></div><CatalogColorSwatches title={product.title} variants={product.variants} choose={interactive ? undefined : variantId => setQuickView({ product, variantId })}/>{bag && !interactive && appearance.quickAdd !== false && <button type="button" className="ssc-quick-add" disabled={product.priceCents == null} onClick={() => bag.update(product.id, 1)}><ShoppingBag size={16} aria-hidden="true" /><span>{strings.quickAdd}</span></button>}{wishlist && <WishlistProductButton base={base} preview={preview} product={product} label={String(wishlist.settings.label || 'Save to wishlist')}/>} {quickView?.product.id === product.id && <ProductQuickView key={quickView.variantId ?? product.id} product={quickView.product} variantId={quickView.variantId} base={base} onClose={() => setQuickView(null)} />}</article>)}</div>}</section>;
       }
       case 'collection-list': {
         const tags = Array.from(new Map(previewProducts.flatMap((product) => (product.tags ?? []).map((tag) => [tag.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100), tag] as const)).filter(([handle]) => handle)).entries()).slice(0, Math.min(12, Math.max(1, Number(s.count) || 6)));

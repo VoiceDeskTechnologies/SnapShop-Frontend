@@ -10,6 +10,8 @@ import { formatMoney } from '@/lib/format';
 import { productInformationBlocks, productTemplateBlocks, type ProductBlockId, type ProductBlockStyles, type ProductInspectorTarget, type ProductMediaLayout, type ProductReviews, type ProductTemplateBlock, type RelatedProduct } from '@/lib/product-template';
 import { ProductReviewForm } from './product-review-form';
 import { WishlistProductButton } from './storefront-wishlist';
+import { isProductColorOption, productColorSwatch } from '@/lib/product-colors';
+import { ProductSwatchButton } from './product-color-swatches';
 import { ProductBackLink } from './product-back-link';
 import { ProductBlockToolbar } from './product-block-toolbar';
 import { ProductCards, ProductContentIcon, ProductDescription, ProductMarkup, useRecentlyViewedProducts } from './product-content-blocks';
@@ -136,15 +138,22 @@ export function ProductDetailClient({ slug, handle, currency, product, theme, ra
         const values = Array.from(new Set(variants.map((variant) => optionValue(variant, name)).filter((value): value is string => Boolean(value))));
         const choices = config.options?.unavailable === 'hide' ? values.filter(value => isOptionAvailable(name, value)) : values;
         if (!choices.length) return null;
-        return <fieldset key={name} className="ssc-pdp-options" data-picker-style={config.options?.mode}><legend>{name}<span>{selectedOptions[name] ? ': ' + selectedOptions[name] : ''}</span></legend>
-          {config.options?.mode === 'select' ? <select aria-label={name} value={selectedOptions[name] ?? ''} className="rounded-lg border border-current/25 bg-transparent px-3 py-2" onChange={event => selectOption(name, event.target.value)}>
+        const showSwatches = config.options?.swatches === 'color' && isProductColorOption(name);
+        const selectedValue = selectedOptions[name];
+        const selectedLabel = showSwatches && selectedValue ? productColorSwatch(selectedValue)?.label ?? selectedValue : selectedValue;
+        const dropdown = config.options?.mode === 'select' && !(showSwatches && choices.some(productColorSwatch));
+        return <fieldset key={name} className="ssc-pdp-options" data-picker-style={config.options?.mode}><legend>{name}<span>{selectedLabel ? ': ' + selectedLabel : ''}</span></legend>
+          {dropdown ? <select aria-label={name} value={selectedOptions[name] ?? ''} className="rounded-lg border border-current/25 bg-transparent px-3 py-2" onChange={event => selectOption(name, event.target.value)}>
             {choices.map(value => <option key={value} value={value} disabled={!isOptionAvailable(name, value)}>{value}{!isOptionAvailable(name, value) ? ' (sold out)' : ''}</option>)}
           </select> : <div>{choices.map(value => {
             const image = config.options?.swatches === 'image' && variants.find(variant => optionValue(variant, name) === value && variant.image_id)?.image_id;
-            const color = config.options?.swatches === 'color' && /^(color|colour)$/i.test(name) && /^(#[0-9a-f]{3,8}|[a-z]{3,20})$/i.test(value);
-            return <button key={value} type="button" data-sold-out={!isOptionAvailable(name, value) || undefined} disabled={!isOptionAvailable(name, value)} aria-label={value} title={value} aria-pressed={selectedOptions[name] === value} onClick={() => selectOption(name, value)}>
+            const swatch = showSwatches && productColorSwatch(value);
+            const disabled = !isOptionAvailable(name, value);
+            const choose = () => selectOption(name, value);
+            if (swatch) return <ProductSwatchButton key={value} swatch={swatch} selected={selectedValue === value} disabled={disabled} choose={choose}/>;
+            return <button key={value} type="button" data-sold-out={disabled || undefined} disabled={disabled} aria-label={value} title={value} aria-pressed={selectedValue === value} onClick={choose}>
               {image ? <Image src={productImages + '/' + encodeURIComponent(image)} alt="" width={28} height={28} unoptimized className="inline-block size-7 rounded-full object-cover"/>
-                : <>{color && <span className="ssc-product-color-swatch" style={{ backgroundColor: value }} aria-hidden="true"/>}{value}</>}
+                : value}
             </button>;
           })}</div>}
         </fieldset>;
