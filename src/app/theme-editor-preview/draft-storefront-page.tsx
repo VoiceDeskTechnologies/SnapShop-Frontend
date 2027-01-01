@@ -37,7 +37,7 @@ export function DraftStorefrontPage({ state, navigate }: {
       <p role="status" className="mt-4 text-sm text-stone-600">{draftProduct === null ? 'This product is no longer available. Choose another product from the preview menu.' : 'Loading product details…'}</p>
       <Link href={base + '/products'} className="mt-5 inline-block underline">Browse products</Link></main>;
     return <main className="ssc-pdp-wrap" style={storefrontStyle}><ProductDetailClient key={draftProduct.handle} slug={storeSlug} handle={draftProduct.handle} currency={currency}
-      product={draftProduct.product} blocks={state.presentation?.productBlocks} reviews={draftProduct.reviews}
+      product={draftProduct.product} blocks={state.presentation?.productBlocks} blockStyles={state.presentation?.productStyles} inspecting={state.interactive} selectedProduct={state.selectedProduct} reviews={draftProduct.reviews}
       related={products.filter(item => item.id !== draftProduct.handle).slice(0, 4).map(item => ({ title: item.title, href: item.href, price: item.price, image: item.image }))}
       theme={state.theme ?? 'fashion-snapshop'} translations={state.translations} locale={state.locale}
       imageBase={merchantProductId ? `/products/${encodeURIComponent(merchantProductId)}/images` : undefined}/></main>;

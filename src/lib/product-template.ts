@@ -23,6 +23,30 @@ export type ProductExtraBlock = keyof typeof productExtraBlocks;
 export type ProductBlockId = ProductInformationBlock | ProductExtraBlock;
 export type ProductTemplateBlock = { id: ProductBlockId; enabled: boolean };
 
+export const productInspectorLabels = {
+  layout: 'Product layout',
+  gallery: 'Product gallery',
+  ...productInformationBlocks,
+  ...productExtraBlocks,
+} as const;
+
+export type ProductInspectorTarget = keyof typeof productInspectorLabels;
+export type ProductBlockStyle = {
+  color?: string;
+  background?: string;
+  fontSize?: number;
+  padding?: number;
+  width?: number;
+  alignment?: 'start' | 'center' | 'end';
+  imageFit?: 'contain' | 'cover';
+  imageRatio?: 'square' | 'portrait' | 'landscape';
+};
+export type ProductBlockStyles = Partial<Record<Exclude<ProductInspectorTarget, 'layout'>, ProductBlockStyle>>;
+
+export function isProductInspectorTarget(value: unknown): value is ProductInspectorTarget {
+  return typeof value === 'string' && Object.hasOwn(productInspectorLabels, value);
+}
+
 export type ProductReviews = {
   average: number | null;
   count: number;

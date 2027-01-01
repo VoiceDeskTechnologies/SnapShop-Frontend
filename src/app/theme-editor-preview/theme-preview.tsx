@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ComponentProps, type DragEvent } from 'react';
 import { WishlistLauncher } from '@/components/storefront/storefront-wishlist';
 import { PagePresentationFrame } from '@/components/storefront/page-presentation';
+import { isProductInspectorTarget, type ProductInspectorTarget } from '@/lib/product-template';
 import type { PagePresentation } from '@/lib/storefront-page-layout';
 import { StorefrontCanvas } from '@/components/storefront/storefront-canvas';
 import { CartPageView, ShoppingBagProvider } from '@/components/theme-demo/shopping-bag';
@@ -23,6 +24,7 @@ export type ThemePreviewState = Omit<ComponentProps<typeof StorefrontCanvas>, 'o
   viewport: ComponentProps<typeof ShoppingBagProvider>['previewViewport'];
   nativePageSplit?: number;
   presentation?: PagePresentation;
+  selectedProduct?: ProductInspectorTarget;
   draftPage?: DraftPage;
   draftProduct?: PreviewProductDetail | null;
   merchantProductId?: string;
@@ -91,7 +93,7 @@ export function ThemePreview() {
 
   if (!state) return <p role="status" className="p-4 text-sm text-gray-600">Loading storefront preview…</p>;
   const { storeSlug, currency, cartSettings, viewport, commerce, pagePreview, wishlistEmbed, nativePageSplit, presentation,
-    draftPage, draftProduct, merchantProductId, catalogFilters, collectionProducts, checkoutValues, countryCode, policyBody, ...canvas } = state;
+    draftPage, draftProduct, merchantProductId, catalogFilters, collectionProducts, checkoutValues, countryCode, policyBody, selectedProduct, ...canvas } = state;
   const firstTemplate = canvas.sections.filter(section => sectionZone(section) === 'header').length;
   const firstFooter = canvas.sections.filter(section => sectionZone(section) !== 'footer').length;
   const splitAt = commerce?.position === 'after' ? firstTemplate : firstFooter;
@@ -108,6 +110,15 @@ export function ThemePreview() {
   const checkoutPreview = draftPage && draftPageKind(draftPage.path) === 'checkout';
   return <div className="ssc-theme-preview min-h-dvh" onClickCapture={event => {
     if (!(event.target instanceof Element)) return;
+    if (canvas.interactive && !event.target.closest('.ssc-pdp-lightbox')) {
+      const target = event.target.closest('[data-product-preview-block]')?.getAttribute('data-product-preview-block');
+      if (isProductInspectorTarget(target)) {
+        event.preventDefault();
+        event.stopPropagation();
+        send('select-product', { target });
+        return;
+      }
+    }
     const link = event.target.closest('a');
     if (!link || !link.href || link.getAttribute('href')?.startsWith('#')) return;
     if (canvas.interactive && link.closest('[data-slot]') && !link.matches('.snap-cart-toggle') && !link.closest('.ssc-header, .ssc-footer')) return;
@@ -153,7 +164,7 @@ export function ThemePreview() {
       </> : commerce ? <>
         <StorefrontCanvas {...canvas} sections={canvas.sections.slice(0, splitAt)} onSelect={onSelect}/>
         <PagePresentationFrame value={presentation} appearance={canvas.appearance}>{commerce.type === 'cart' ? <CartPageView/> : commerce.type === 'product' && detail
-          ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} reviews={detail.reviews} blocks={presentation?.productBlocks} related={canvas.products.filter(item => item.id !== detail.handle).slice(0, 4)} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'} translations={canvas.translations} locale={canvas.locale} imageBase={merchantProductId ? `/products/${encodeURIComponent(merchantProductId)}/images` : undefined}/></div>
+          ? <div className="ssc-pdp-wrap"><ProductDetailClient key={detail.handle} slug={storeSlug} handle={detail.handle} product={detail.product} reviews={detail.reviews} blocks={presentation?.productBlocks} blockStyles={presentation?.productStyles} inspecting={canvas.interactive} selectedProduct={selectedProduct} related={canvas.products.filter(item => item.id !== detail.handle).slice(0, 4)} currency={currency} theme={canvas.theme ?? 'fashion-snapshop'} translations={canvas.translations} locale={canvas.locale} imageBase={merchantProductId ? `/products/${encodeURIComponent(merchantProductId)}/images` : undefined}/></div>
           : <div className="border-y border-gray-200 bg-white p-6"><h1 className="text-2xl font-semibold">{commerce.contextName ?? (commerce.type === 'collection' ? 'Collection' : 'Product')}</h1>
             {commerce.type === 'product' && commerce.contextName && <p className="mt-2 text-sm text-gray-600">{commerce.product === null ? 'Product details are unavailable.' : 'Loading product details...'}</p>}
           </div>}</PagePresentationFrame>

@@ -1,14 +1,16 @@
 'use client';
 
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Images } from 'lucide-react';
-import { productExtraBlocks, productInformationBlocks, productTemplateBlocks, type ProductBlockId, type ProductTemplateBlock } from '@/lib/product-template';
+import { productExtraBlocks, productInformationBlocks, productTemplateBlocks, type ProductInspectorTarget, type ProductBlockId, type ProductTemplateBlock } from '@/lib/product-template';
 
 const labels: Record<ProductBlockId, string> = { ...productInformationBlocks, ...productExtraBlocks };
 const dragType = 'application/x-kwikpages-product-block';
 
-export function ProductTemplateEditor({ value, reviewsAvailable, onChange }: {
+export function ProductTemplateEditor({ value, reviewsAvailable, selected, onSelect, onChange }: {
   value?: ProductTemplateBlock[];
   reviewsAvailable: boolean;
+  selected?: ProductInspectorTarget;
+  onSelect: (target: ProductInspectorTarget) => void;
   onChange: (blocks: ProductTemplateBlock[]) => void;
 }) {
   const blocks = productTemplateBlocks(value);
@@ -34,7 +36,7 @@ export function ProductTemplateEditor({ value, reviewsAvailable, onChange }: {
           onDrop={event => { event.preventDefault(); move(event.dataTransfer.getData(dragType), block.id, group); }}
           className="flex min-h-10 items-center gap-1 rounded-lg border border-[#e7e3e0] bg-white px-2 text-xs">
           <GripVertical size={15} className="shrink-0 cursor-grab text-stone-400" aria-hidden="true" />
-          <span className={`min-w-0 flex-1 font-medium ${block.enabled ? '' : 'opacity-50'}`}>{labels[block.id]}</span>
+          <button type="button" aria-current={selected === block.id || undefined} onClick={() => onSelect(block.id)} className={`min-h-8 min-w-0 flex-1 rounded px-1 text-left font-medium hover:bg-[#fff1ec] aria-current:bg-[#ffe4da] ${block.enabled ? '' : 'opacity-60'}`}>{labels[block.id]}</button>
           <button type="button" className="grid size-7 shrink-0 place-items-center rounded text-stone-600 hover:bg-stone-100"
             aria-label={`${block.enabled ? 'Hide' : 'Show'} ${labels[block.id]}`}
             onClick={() => onChange(blocks.map(item => item.id === block.id ? { ...item, enabled: !item.enabled } : item))}>
@@ -54,9 +56,12 @@ export function ProductTemplateEditor({ value, reviewsAvailable, onChange }: {
   return <div className="space-y-3" role="region" aria-label="Product template">
     <section>
       <h4 className="mb-1.5 text-xs font-semibold">Product media</h4>
-      <p className="flex items-center gap-2 rounded-lg border border-[#e7e3e0] bg-white px-3 py-2 text-xs">
-        <Images size={15} aria-hidden="true" /> Gallery <span className="ml-auto text-stone-600">Layout in Page design</span>
-      </p>
+      <div className="grid gap-1.5">
+        <button type="button" aria-current={selected === 'layout' || undefined} className="rounded-lg border border-[#e7e3e0] bg-white px-3 py-2 text-left text-xs font-medium hover:bg-[#fff1ec] aria-current:bg-[#ffe4da]" onClick={() => onSelect('layout')}>Product layout</button>
+        <button type="button" aria-current={selected === 'gallery' || undefined} className="flex items-center gap-2 rounded-lg border border-[#e7e3e0] bg-white px-3 py-2 text-left text-xs font-medium hover:bg-[#fff1ec] aria-current:bg-[#ffe4da]" onClick={() => onSelect('gallery')}>
+          <Images size={15} aria-hidden="true" /> Product gallery
+        </button>
+      </div>
     </section>
     <section>
       <h4 className="mb-1.5 text-xs font-semibold">Product information</h4>
