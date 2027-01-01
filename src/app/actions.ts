@@ -152,6 +152,7 @@ export async function deleteOrders(_: FormState, data: FormData): Promise<FormSt
     body: { orderIds: orderIds.data },
   });
   if (!result.ok) {
+    if (result.error === 'order_deletion_migration_required') return { error: 'Order deletion will be available after the database update.' };
     if (result.status === 404) return { error: 'An order is unavailable. Refresh the list and try again.' };
     return { error: 'Could not delete the selected orders. Check your access and try again.' };
   }

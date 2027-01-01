@@ -22,7 +22,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   if (paymentStatus) params.set('paymentStatus', paymentStatus);
   if (fulfilmentStatus) params.set('fulfilmentStatus', fulfilmentStatus);
   const [res, productRes] = await Promise.all([
-    api<{ items: OrderRow[]; total: number; limit: number; offset: number; canManage: boolean }>(`/stores/${ctx.store.id}/orders?${params}`),
+    api<{ items: OrderRow[]; total: number; limit: number; offset: number; canManage: boolean; deletionAvailable?: boolean }>(`/stores/${ctx.store.id}/orders?${params}`),
     api<{ items: CatalogVariant[] }>(`/stores/${ctx.store.id}/order-products`),
   ]);
   const urlFor = (changes: Record<string, string | null>) => {
@@ -52,6 +52,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     </>}/>
     {manualPaymentConfirmed && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Manual payment marked as received.</p>}
     {paymentError && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{paymentError === 'insufficient_inventory' ? 'Payment was not marked as received because the order items no longer have enough available stock. Reconcile inventory or update the order before confirming payment.' : `Could not update the payment (${paymentError}). Refresh and try again.`}</p>}
+    {res.ok && res.data.canManage && res.data.deletionAvailable === false && <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+      Order deletion will be available after the database update. You can still view and manage orders.
+    </p>}
     <Card className="overflow-hidden p-0">
       <nav aria-label="Order views" className="flex max-w-full snap-x snap-proximity gap-1 overflow-x-auto overscroll-x-contain border-b border-gray-200 px-3 pt-2">{tabs.map((tab) => <Link key={tab.label} href={urlFor(tab.changes)} aria-current={activeTab === tab.label ? 'page' : undefined} className={`shrink-0 snap-start rounded-t-lg border-b-2 px-3 py-3 text-sm font-medium ${activeTab === tab.label ? 'border-[#FFA07A] text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-900'}`}>{tab.label}</Link>)}</nav>
       <form role="search" className="snap-filters border-b border-gray-100 p-4">
@@ -62,7 +65,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <button type="submit" className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-black">Search</button>
       </form>
       {!res.ok ? <div className="p-4"><ErrorState message={describeApiError(res.status, res.error)}/></div> : res.data.items.length === 0 ? <div className="p-4"><EmptyState title={hasFilters ? 'No orders match these filters' : 'No orders yet'} description={hasFilters ? 'Try another search or clear a filter to see more orders.' : 'Orders from storefront checkouts and orders you add manually will appear here with their payment and fulfillment details.'} action={hasFilters ? <Link href="/orders" className="text-sm font-medium text-brand-700">Clear filters</Link> : undefined}/></div> : <>
-        <OrdersTable key={params.toString()} rows={res.data.items} canManage={res.data.canManage}/>
+        <OrdersTable key={params.toString()} rows={res.data.items} canManage={res.data.canManage} deletionAvailable={res.data.deletionAvailable}/>
       </>}
       {res.ok && res.data.total > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 text-sm text-gray-500"><span>Showing {offset + 1}–{Math.min(offset + res.data.items.length, res.data.total)} of {res.data.total} orders</span><div className="flex gap-2"><Link aria-disabled={offset === 0} className={`inline-flex items-center gap-1 rounded-md border px-3 py-1.5 ${offset === 0 ? 'pointer-events-none text-gray-300' : 'text-gray-700 hover:bg-gray-50'}`} href={urlFor({ offset: String(Math.max(0, offset - 25)) })}><ChevronLeft size={15}/>Previous</Link><Link aria-disabled={offset + res.data.items.length >= res.data.total} className={`inline-flex items-center gap-1 rounded-md border px-3 py-1.5 ${offset + res.data.items.length >= res.data.total ? 'pointer-events-none text-gray-300' : 'text-gray-700 hover:bg-gray-50'}`} href={urlFor({ offset: String(offset + 25) })}>Next<ChevronRight size={15}/></Link></div></div>}
     </Card>

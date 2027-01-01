@@ -11,7 +11,7 @@ import type { OrdersTableRow } from './orders-table';
 
 const actionLink = 'flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-gray-800 hover:bg-gray-100';
 
-export function OrderActions({ order, canManage }: { order: OrdersTableRow; canManage: boolean }) {
+export function OrderActions({ order, canManage, canDelete }: { order: OrdersTableRow; canManage: boolean; canDelete: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const detail = '/orders/' + encodeURIComponent(order.id);
@@ -41,7 +41,7 @@ export function OrderActions({ order, canManage }: { order: OrdersTableRow; canM
           <MarkPaidButton order={order}/>
           <CancelManualOrderButton orderId={order.id}/>
         </div>}
-        {canManage && <div className="mt-2 border-t border-gray-100 pt-3">
+        {canDelete && <div className="mt-2 border-t border-gray-100 pt-3">
           <ActionForm action={deleteOrders} submitLabel="Delete order" submitVariant="danger"
             confirmMessage={`Delete order #${order.order_number} from the Orders list? Payments and shipments are kept.`}>
             <input type="hidden" name="orderId" value={order.id}/>
